@@ -1,0 +1,22 @@
+[Unit]
+Description=Optional Tesla Intelligence Core CUDA research worker
+After=network-online.target
+
+[Service]
+Type=simple
+User=__GHOST_USER__
+WorkingDirectory=/opt/ghost-tesla-ai
+EnvironmentFile=-/etc/ghost-tesla-ai/research.env
+ExecStart=/opt/ghost-tesla-ai/venv/bin/python -B -m ghost_tesla_ai.research_lab.engine work
+StateDirectory=ghost-research-lab
+StateDirectoryMode=0700
+CPUWeight=15
+MemoryMax=512M
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -47,19 +47,26 @@ def _merge_batch(batch: list[dict], fallback_car: str, attempts: int = 8):
         inserted = updated = 0
         try:
             with db.connect() as con:
+                con.execute('BEGIN IMMEDIATE')
                 for s0 in batch:
                     s = db.enrich_sample(s0)
                     ts = float(s.get('ts') or 0)
                     car = str(s.get('car_id') or fallback_car)
                     old = con.execute(
-                        'SELECT * FROM telemetry WHERE car_id=? AND ABS(ts-?) < 0.5 ORDER BY id LIMIT 1',
-                        (car, ts)
+                        '''SELECT * FROM telemetry WHERE car_id=? AND ts>? AND ts<?
+                           ORDER BY CASE WHEN source='tessie_history' THEN 1 ELSE 0 END,
+                                    ABS(ts-?),id LIMIT 1''',
+                        (car, ts - .5, ts + .5, ts)
                     ).fetchone()
                     if old:
+                        # A historical resample cannot fill fields in a live row
+                        # without losing the evidence's original provenance.
+                        if old['source'] != 'tessie_history':
+                            continue
                         sets=[]; vals=[]
                         for f in RICH_FIELDS:
                             v=s.get(f)
-                            if v is not None and (old[f] is None or f == 'raw_json'):
+                            if v is not None and old[f] is None:
                                 sets.append(f'{f}=?'); vals.append(v)
                         if sets:
                             vals.append(int(old['id']))
@@ -195,7 +202,7 @@ def import_history(days: int = 2500, interval: int = 300, train_after: bool = Fa
 
                 try:
                     sample = db.enrich_sample(
-                        parse_state(item, None, client.vin or 'tessie')
+                        parse_state(item, None, client.vin or 'tessie', require_timestamp=True)
                     )
                     sample['source'] = 'tessie_history'
                     samples.append(sample)

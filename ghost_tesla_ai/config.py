@@ -2,7 +2,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-DEFAULT_ENV = Path('/etc/ghost-tesla-ai/ghost.env')
+DEFAULT_ENV = Path(os.environ.get('GHOST_AI_ENV_FILE', '/etc/ghost-tesla-ai/ghost.env'))
 
 def _load_env_file(path: Path = DEFAULT_ENV) -> dict[str, str]:
     out: dict[str, str] = {}

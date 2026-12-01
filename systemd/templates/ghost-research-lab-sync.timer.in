@@ -1,0 +1,10 @@
+[Unit]
+Description=Sync private Research Lab evidence
+
+[Timer]
+OnBootSec=35s
+OnUnitInactiveSec=25s
+Unit=ghost-research-lab-sync.service
+
+[Install]
+WantedBy=timers.target

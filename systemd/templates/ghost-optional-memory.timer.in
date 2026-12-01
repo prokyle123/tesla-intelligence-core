@@ -1,0 +1,10 @@
+[Unit]
+Description=Capture evidence-grounded historical memory
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+Unit=ghost-optional-memory.service
+
+[Install]
+WantedBy=timers.target

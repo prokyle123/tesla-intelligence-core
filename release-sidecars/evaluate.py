@@ -267,7 +267,7 @@ def atomic_write(path, body):
 def main():
     p=argparse.ArgumentParser(description='Read-only retrospective forecast scoring')
     p.add_argument('--db',default=DEFAULT_DB)
-    p.add_argument('--output-dir',default='/home/ghost/ghost-forecast-quality')
+    p.add_argument('--output-dir',default='/var/lib/ghost-tesla-ai/quality')
     p.add_argument('--days',type=int,default=7)
     p.add_argument('--now',type=float,default=None,help='For tests only')
     a=p.parse_args()

@@ -7,7 +7,7 @@ import argparse, collections, datetime as dt, json, math, os, sqlite3, statistic
 from pathlib import Path
 from urllib.parse import quote
 
-ROOT=Path('/home/ghost/ghost-forecast-quality')
+ROOT=Path('/var/lib/ghost-tesla-ai/quality')
 DB=Path('/var/lib/ghost-tesla-ai/ghost_ai.sqlite3')
 MI_PER_KM=0.621371
 VERSION='3.0.0'
@@ -308,7 +308,7 @@ def run(db,sidecar,out,days,now=None):
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('--db',type=Path,default=DB);p.add_argument('--out',type=Path,default=ROOT)
-    p.add_argument('--sidecar',type=Path,default=Path('/home/ghost/ghost-trip-sequence/prediction-eval-v3.sqlite3'))
+    p.add_argument('--sidecar',type=Path,default=Path('/var/lib/ghost-tesla-ai/trip-shadow/prediction-eval-v3.sqlite3'))
     p.add_argument('--days',type=int,default=7);a=p.parse_args()
     if not 1<=a.days<=30:p.error('days must be 1..30')
     if not a.db.is_file():p.error('Database missing')

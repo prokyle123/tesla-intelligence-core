@@ -1,0 +1,19 @@
+[Unit]
+Description=Chronological V5 shadow research
+After=ghost-tesla-ai-web.service
+
+[Service]
+Type=oneshot
+User=__GHOST_USER__
+WorkingDirectory=/opt/ghost-tesla-ai
+Environment=PYTHONPATH=/opt/ghost-tesla-ai
+EnvironmentFile=-/etc/ghost-tesla-ai/ghost.env
+EnvironmentFile=-/etc/ghost-tesla-ai/research.env
+ExecStart=/opt/ghost-tesla-ai/venv/bin/python -B research-worker/v5/coordinator.py
+StateDirectory=ghost-tesla-research-v5
+StateDirectoryMode=0700
+TimeoutStartSec=120
+Nice=15
+NoNewPrivileges=true
+ProtectSystem=strict
+PrivateTmp=true

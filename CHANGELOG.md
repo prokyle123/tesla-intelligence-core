@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — guided V2 preview installer (preview.3 development)
+
+- Integrate the published preview.2 Pi and optional desktop source into main.
+- Default remote bootstrap now downloads main instead of silently cloning v1.
+- Guided fresh install with source choice, hidden token/password entry, optional history, automatic verified memory/briefings and research timers.
+- Refuse existing installations, keep advanced integrations opt-in, require a regular sudo-enabled user, and validate service startup and dashboard health.
+- Stable v1 remains available at its tag. Independent hardware and upgrade validation still open; no stable release or new tag is implied.
+
+
 ## v2.0.0-preview.2 — Adaptive Intelligence & Autonomous Research (2026-12-01)
 
 **Status:** [public integration prerelease published](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.2); reconciled Pi/desktop source, portable service templates, source staging and rollback, seven synthetic-input application captures, source archive and checksum manifest. The default branch's stable installer remains v1.0.0. Independent ARM64 hardware install, systemd upgrade/rollback and reboot checks remain open.

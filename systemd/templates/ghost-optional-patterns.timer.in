@@ -1,0 +1,10 @@
+[Unit]
+Description=Optional scheduled anomaly investigations
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+Unit=ghost-optional-patterns.service
+
+[Install]
+WantedBy=timers.target

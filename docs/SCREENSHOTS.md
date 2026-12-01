@@ -27,3 +27,7 @@ The capture helper saves four local PNG files under `Downloads\Ghost-v1-Release-
 Before publishing, check each image for VIN, coordinates, address, site registry, route geometry, private IP/host names, unique vehicle identity, tokens, or other personal data. Crop or redact anything private. Use neutral example data if exact live values would identify a specific owner. Keep the unredacted originals out of GitHub and public release attachments.
 
 After reviewing, add appropriately named images under `docs/images/`, update README image links, and explicitly caption which version was running. Do not substitute conceptual renders for verified screenshots.
+
+## December public preview
+
+The current app was captured in Chromium using synthetic inputs and a separate data directory. See the [seven-view gallery](../README.md#v200-preview2--adaptive-intelligence--autonomous-research).

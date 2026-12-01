@@ -1,0 +1,10 @@
+[Unit]
+Description=Record thermal forecast outcomes
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+Unit=ghost-thermal-range-recorder.service
+
+[Install]
+WantedBy=timers.target

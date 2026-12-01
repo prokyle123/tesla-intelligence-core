@@ -50,7 +50,7 @@
 ![Android companion](https://img.shields.io/badge/Android-companion%20v0.9.5-3DDC84?logo=android&logoColor=white)
 ![Tesla browser](https://img.shields.io/badge/in--car%20browser-PIN%20Funnel-43D8FF)
 
-**[December Research Lab update](#new-december-2026-development-update--ghost-research-lab) · [V2 preview.2 release](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.2) · [Current dashboard gallery](#current-v2-preview-dashboard-gallery) · [New AI + voice](#october-v66-intelligence-and-voice-features) · [Full features](docs/FEATURE_MATRIX.md) · [Changelog](CHANGELOG.md) · [Install v1](#quick-start) · [Docs](#documentation)**
+**[One-command V2 preview install](#quick-start) · [December Research Lab update](#new-december-2026-development-update--ghost-research-lab) · [V2 preview.2 release](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.2) · [Current dashboard gallery](#current-v2-preview-dashboard-gallery) · [New AI + voice](#october-v66-intelligence-and-voice-features) · [Full features](docs/FEATURE_MATRIX.md) · [Changelog](CHANGELOG.md) · [Install preview](#quick-start) · [Docs](#documentation)**
 
 ⭐ **If this project is useful to you, star the repository.** It is the simplest way to help other Tesla / EV tinkerers discover it.
 
@@ -139,7 +139,7 @@ The December 1 development deployment adds Adaptive Intelligence investigations 
 These are developer-reported archived comparisons, not independent prospective validation or fleet-wide performance. The parked comparison used six previously evaluated holdout visits; three-hour interval coverage remained below target (10 of 13 visits). CUDA paths count parameter evaluations, not independent vehicle observations. The worker may idle when no new scientific experiment qualifies.
 
 > [!IMPORTANT]
-> **Public integration prerelease now available.** [v2.0.0-preview.2](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.2) includes the reconciled Pi and optional desktop research source, isolated staging/rollback tooling, portable service templates and new application captures. Independent ARM64 bare-metal installation, systemd upgrade/rollback and reboot validation remain open. The default branch continues to serve the v1 installer; existing installations should not be upgraded to the preview in place. No experimental model has been promoted. The December 1–4 observation period remains undisturbed.
+> **Public integration prerelease now available.** [v2.0.0-preview.2](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.2) includes the reconciled Pi and optional desktop research source, isolated staging/rollback tooling, portable service templates and new application captures. Independent ARM64 bare-metal installation, systemd upgrade/rollback and reboot validation remain open. The default branch now contains the integrated V2 preview source and a guided fresh-install path. Existing installations must not be upgraded to the preview in place. No experimental model has been promoted. The December 1–4 observation period remains undisturbed.
 
 **[Download preview source](https://github.com/prokyle123/tesla-intelligence-core/releases/download/v2.0.0-preview.2/Tesla-Intelligence-Core-v2.0.0-preview.2-source.tar.gz) · [SHA256SUMS](https://github.com/prokyle123/tesla-intelligence-core/releases/download/v2.0.0-preview.2/SHA256SUMS) · [Full release notes](https://github.com/prokyle123/tesla-intelligence-core/blob/v2.0.0-preview.2/docs/V2_PREVIEW_2_RELEASE.md)**
 
@@ -485,33 +485,16 @@ A Pi 4 or other 64-bit Debian-class machine may work, but the project is develop
 
 ## One-command interactive install
 
-> [!IMPORTANT]
-> This command installs the public v1 baseline, **not** the current V6.6 guarded 4B system. Existing development installations should not be overwritten; the V2 installer is under integration testing. See [V2 release notes](docs/V2_RELEASE_NOTES_DRAFT.md).
-
+> [!CAUTION]
+> **V2 preview · fresh installations only.** Main now includes the integrated research source and guided installer. Independent ARM64 installation, upgrade and reboot validation is still open. Existing installations are refused. Use a clean 64-bit Raspberry Pi OS/Debian system.
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/prokyle123/tesla-intelligence-core/main/install.sh)
 ```
 
-The installer asks for what it needs as it goes:
+Choose Tessie or TeslaMate, enter your source credentials privately, select optional historical learning, and let the installer configure services. Standalone Pi research, memory and evidence briefings are installed automatically. The dashboard defaults to port 8766. An optional local language model, enrolled Tailscale Research Lab access and desktop CUDA worker require separate setup; none is necessary for core forecasting.
 
-1. Linux service user
-2. Timezone
-3. Tessie or TeslaMate
-4. Tessie token / optional VIN, or MQTT connection details
-5. Optional departure-time seed
-6. Historical backfill window
-7. Dashboard port
-8. Optional EcoFlow integration
-9. Optional Starlink support
-10. Optional PIN-protected Tailscale Funnel
-
-It then installs dependencies, creates the Python environment, builds the systemd services/timers, initializes the database, starts collection + dashboard services, and can begin historical learning immediately.
-
-> [!TIP]
-> For Tessie users, a historical backfill lets the system begin learning from prior driving/charging behavior instead of waiting weeks from a completely empty database.
-
-Full walkthrough: **[Installation guide](docs/INSTALL.md)**
+**[Installation and troubleshooting](docs/INSTALL.md) · [Stable v1 instructions](https://github.com/prokyle123/tesla-intelligence-core/blob/v1.0.0/docs/INSTALL.md)**
 
 ---
 
@@ -693,14 +676,9 @@ Do **not** point a public Funnel directly at `8766` if you expect the PIN gatewa
 
 # Updating
 
-If you cloned the repository:
+The V2 preview installer refuses existing installations. Stay on your current version until independent upgrade and rollback validation is completed.
 
-```bash
-git pull
-./update.sh
-```
-
-Runtime history, model artifacts and secrets live outside the code tree and are preserved by the installer/update path.
+Runtime history, model artifacts and secrets live outside the code tree. Do not use a fresh-install preview to overwrite existing state.
 
 See **[Installation → Updating](docs/INSTALL.md#updating)**.
 
@@ -720,9 +698,9 @@ The uninstaller asks before removing learned data, models and configuration.
 
 # Project status
 
-**Stable installable release: v1.0.0. Newest public integration prerelease: [v2.0.0-preview.2](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.2) — Adaptive Intelligence & Autonomous Research.**
+**Stable release: v1.0.0. Newest public integration prerelease: [v2.0.0-preview.2](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.2) — Adaptive Intelligence & Autonomous Research.**
 
-The December Research Lab source is published at the preview.2 release tag and on the release branch; the default branch retains the stable installer. The preview is for separate-directory testing, not an accepted production upgrade.
+The December Research Lab source is published at the preview.2 release tag and is now integrated into main with a guided fresh-install preview. The stable v1 installer is available from its release tag. The preview is for separate-directory testing, not an accepted production upgrade.
 
 The October preview.1 was a feature showcase; December preview.2 includes integrated source and staging tools. Independent hardware validation is still required before a stable V2 installer release.
 

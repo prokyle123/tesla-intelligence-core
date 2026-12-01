@@ -86,10 +86,33 @@ def score_measured(m):
 
     base = round(clamp(sum(x['points'] for x in components)),2)
     state = 'READY' if base >= 75 else 'WATCH' if base >= 55 else 'ACTION'
+    # State-only safety policy: the transparent 100-point weighted score is
+    # unchanged and remains directly comparable for NOW and NEXT DEPARTURE.
+    # This flags thermal limitations that charge alone can otherwise mask.
+    if pack_f <= 20 or soc < 20:
+        state = 'ACTION'
+    elif pack_f <= 32 and state == 'READY':
+        state = 'WATCH'
+    if system_penalties and state == 'READY':
+        state = 'WATCH'
     headline = 'CURRENT WINTER READY' if state=='READY' else 'CURRENT WINTER WATCH' if state=='WATCH' else 'CURRENT ACTION RECOMMENDED'
+    # Missing optional Tesla telemetry is not evidence of healthy systems.
+    missing_sensors=[key for key in ('not_enough_power_to_heat','battery_heater_no_power',
+                     'module_temp_min_c','module_temp_max_c') if m.get(key) is None]
     checks=[{'key':'now_basis','label':'CURRENT SCORE BASIS','state':'MEASURED','severity':'info',
              'detail':'Actual battery SOC, pack temperature and present vehicle limitations only. No next departure, learned commute, charging forecast or future weather.',
              'value':'LIVE INPUTS'}]
+    if missing_sensors:
+        checks.append({'key':'sensor_coverage','label':'VEHICLE SENSOR COVERAGE',
+                       'state':'PARTIAL','severity':'warn',
+                       'detail':'Optional heater-power/module readings are missing; no malfunction is assumed, but the vehicle-condition points are not proof of all-clear.',
+                       'value':f'{len(missing_sensors)} unavailable'})
+    if pack_f <= 32:
+        checks.append({'key':'thermal_state_override','label':'COLD PACK POLICY',
+                       'state':'ACTION' if pack_f <= 20 else 'WATCH',
+                       'severity':'bad' if pack_f <= 20 else 'warn',
+                       'detail':'An at-or-below-freezing pack blocks READY even when the overall numeric score is high.',
+                       'value':f'{pack_f:.1f}°F'})
     if soc < 40:
         checks.append({'key':'now_low_soc','label':'CURRENT BATTERY LEVEL','state':'WATCH','severity':'warn',
                        'detail':'Current charge is below 40%; range for a particular trip is not estimated by this score.',
@@ -116,6 +139,7 @@ def score_measured(m):
 
     return {
         'available':True, 'score':base, 'state':state, 'status':state, 'headline':headline,
+        'sensor_coverage':{'complete':not missing_sensors,'missing':missing_sensors},
         'action':action, 'current_soc':round(soc,1), 'pack_f':round(pack_f,1),
         'outside_f':None if outside_f is None else round(outside_f,1),
         'reference_soc_drop_pp':None,'reference_arrival_soc':None,

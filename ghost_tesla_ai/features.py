@@ -434,12 +434,21 @@ def row_to_features(row, feature_names=None, history=None) -> list[float]:
     fm=feature_map(row,history)
     return [float(fm.get(k,float('nan'))) for k in names]
 
-def live_vector(row, feature_names=None):
-    names=list(feature_names or LEGACY_FEATURES)
-    ts=float(_get(row,'ts') or time.time()); car=str(_get(row,'car_id') or '')
+def live_feature_map(row):
+    ts = float(_get(row, 'ts') or time.time())
+    car = str(_get(row, 'car_id') or '')
+    columns = ','.join(field for field in db.TELEMETRY_FIELDS if field != 'raw_json')
     with db.connect() as con:
-        hist=con.execute('SELECT * FROM telemetry WHERE car_id=? AND ts BETWEEN ? AND ? ORDER BY ts',(car,ts-3600,ts)).fetchall()
-    return row_to_features(row,names,hist)
+        history = con.execute(
+            f'SELECT {columns} FROM telemetry WHERE car_id=? AND ts BETWEEN ? AND ? ORDER BY ts,id',
+            (car, ts-3600, ts),
+        ).fetchall()
+    return feature_map(row, history)
+
+
+def live_vector(row, feature_names=None):
+    features = live_feature_map(row)
+    return [float(features.get(name, math.nan)) for name in (feature_names or LEGACY_FEATURES)]
 
 def _regime_match(spec_regime,row,prev,nxt):
     if not spec_regime: return True
@@ -512,38 +521,86 @@ def _specialist_window_ok(model_name: str, rows, times, i: int, j: int) -> bool:
     return True
 
 
-def build_dataset(model_name: str):
+def _conditional_window_barriers(regime, rows, times):
+    """Cumulative count of unsupported samples or discontinuities."""
+    if regime not in {'cold_soak', 'l1_charging'}:
+        return None
+    unsupported = [0]
+    breaks = [0]
+    for i, row in enumerate(rows):
+        if regime == 'cold_soak':
+            eligible = _parked_unplugged_unheated(row) and all(
+                _get(row, key) == 0 for key in ('climate_on', 'battery_heater_on', 'preconditioning'))
+        else:
+            eligible = classify_regime(row) == 'l1_charging' or (
+                _get(row, 'plugged_in') == 1
+                and str(_get(row, 'shift_state') or '').upper() == 'P'
+                and str(_get(row, 'charging_state') or '').lower() in {'complete', 'completed'}
+                and classify_regime(row) in {'parked', 'cold_soak', 'sleeping'}
+            )
+        discontinuity = i > 0 and (
+            times[i] - times[i-1] > _SPECIALIST_MAX_GAP_S or row['source'] != rows[i-1]['source'])
+        unsupported.append(unsupported[-1] + int(not eligible))
+        breaks.append(breaks[-1] + int(discontinuity))
+    return unsupported, breaks
+
+
+def build_dataset(model_name: str, *, evaluation_evidence=False):
     spec=MODEL_SPECS[model_name]; horizon=int(spec['horizon'])*60
     cutoff=time.time()-config.TRAIN_LOOKBACK_DAYS*86400
     car_id=db.latest_car_id() or str(config.CAR_ID)
     with db.connect() as con:
-        rows=con.execute('SELECT * FROM telemetry WHERE ts>=? AND car_id=? ORDER BY ts ASC',(cutoff,car_id)).fetchall()
-    if not rows: return [],[],[],[]
+        columns = ','.join(['id', *(field for field in db.TELEMETRY_FIELDS if field != 'raw_json')])
+        rows=con.execute(f'SELECT {columns} FROM telemetry WHERE car_id=? AND ts>=? ORDER BY ts,id',
+                         (car_id,cutoff)).fetchall()
+    if not rows:
+        return ([], [], [], [], []) if evaluation_evidence else ([], [], [], [])
     times=[float(r['ts']) for r in rows]
-    X=[]; y=[]; source_ids=[]; source_ts=[]
+    X=[]; y=[]; source_ids=[]; source_ts=[]; evidence=[]
     target=spec['target']; tolerance=max(300,horizon*0.25); regime=spec.get('regime')
+    barriers = _conditional_window_barriers(regime, rows, times) if evaluation_evidence else None
+    sessions = []
+    if evaluation_evidence:
+        previous = None
+        for row in rows:
+            context = (row['source'], classify_regime(row))
+            if previous is None or previous[0] != context or row['ts'] - previous[1] > 1200:
+                session_start = row['ts']
+            sessions.append((context[1], session_start))
+            previous = context, row['ts']
     for i,row in enumerate(rows):
-        if _get(row,target) is None: continue
+        if _finite(_get(row,target)) is None: continue
         prev=rows[i-1] if i else None; nxt=rows[i+1] if i+1<len(rows) else None
-        if not _regime_match(regime,row,prev,nxt): continue
+        if evaluation_evidence:
+            if not spec_applicable(spec, row): continue
+        elif not _regime_match(regime,row,prev,nxt): continue
         want=times[i]+horizon
         j=bisect.bisect_left(times,want,i+1)
         if j>=len(rows) or times[j]-want>tolerance: continue
         if model_name in {'park_soc_180m', 'precondition_pack_30m'}:
             if times[j]-want > _SPECIALIST_TARGET_LATE_S: continue
             if not _specialist_window_ok(model_name, rows, times, i, j): continue
-        if _get(rows[j],target) is None: continue
+        if _finite(_get(rows[j],target)) is None: continue
+        if barriers is not None:
+            unsupported, breaks = barriers
+            if unsupported[j+1] != unsupported[i] or breaks[j+1] != breaks[i+1]:
+                continue
         # Regime-specific models should not train across an intervening drive, which
         # otherwise makes parked/cold predictions deceptively easy or noisy.
-        if regime in {'cold_soak','parked','l1_charging'}:
-            target_reg=classify_regime(rows[j], rows[j-1] if j else None, rows[j+1] if j+1<len(rows) else None)
+        if barriers is None and regime in {'cold_soak','parked','l1_charging'}:
+            target_reg = classify_regime(rows[j]) if evaluation_evidence else classify_regime(
+                rows[j], rows[j-1] if j else None, rows[j+1] if j+1<len(rows) else None)
             if regime=='parked' and target_reg not in {'parked','sleeping','cold_soak'}: continue
             if regime=='cold_soak' and target_reg not in {'cold_soak','sleeping','parked'}: continue
             if regime=='l1_charging' and target_reg not in {'l1_charging','parked'}: continue
         h0=bisect.bisect_left(times,times[i]-3600,0,i+1)
         history=rows[h0:i+1]
         X.append(row_to_features(row,V3_FEATURES,history)); y.append(float(rows[j][target])); source_ids.append(int(row['id'])); source_ts.append(float(row['ts']))
-    return X,y,source_ids,source_ts
+        if evaluation_evidence:
+            current_regime, session = sessions[i]
+            evidence.append((times[j], row['source'] == rows[j]['source'] == 'tessie_api',
+                             current_regime, session))
+    return (X,y,source_ids,source_ts,evidence) if evaluation_evidence else (X,y,source_ids,source_ts)
 
 def spec_applicable(spec: dict, row) -> bool:
     regime=spec.get('regime') if spec else None

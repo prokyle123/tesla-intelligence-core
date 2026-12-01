@@ -5,7 +5,7 @@ import math,time
 
 def _version():
     try:
-        return Path("/opt/ghost-tesla-ai/VERSION").read_text().strip() or "0.4.1"
+        return (Path(__file__).resolve().parent.parent / "VERSION").read_text().strip() or "0.4.1"
     except Exception:
         return "0.4.1"
 from flask import Blueprint,jsonify,request
@@ -15,6 +15,7 @@ from .readiness import current_readiness,snapshot_readiness,readiness_history
 from .departure_learning import learn_schedule,schedule_status
 from .event_models import model_status as trip_model_status
 from .winter_board import build_winter_board
+from .winter_intelligence import recent_findings
 from .winter_score_history import attach_score_history
 from .trip_energy_preview_v1 import preview as trip_energy_preview
 
@@ -54,7 +55,7 @@ def overview():
 @bp.get('/api/v3/events')
 def events():
     limit=request.args.get('limit',80,type=int) or 80
-    return jsonify({'summary':event_summary(),'routine':routine_profile(),'departure_learning':schedule_status(),'dynamics':learned_dynamics(),'events':recent_events(limit)})
+    return jsonify({'summary':event_summary(),'routine':routine_profile(),'departure_learning':schedule_status(),'dynamics':learned_dynamics(),'events':recent_events(limit),'winter_intelligence':recent_findings()})
 
 @bp.get('/api/v3/readiness')
 def readiness():
@@ -70,6 +71,7 @@ def rebuild():
 
 @bp.get('/api/v3/winter')
 def winter_board():
-    board = attach_score_history(build_winter_board())
+    board = attach_score_history(build_winter_board(record=True))
     board['trip_energy_preview'] = trip_energy_preview()
+    board['timeline'] = sorted((board.get('timeline') or []) + [{'ts':e['observed_at'],'type':'thermal','text':e['severity']+': '+e['message']} for e in recent_findings()[:12]], key=lambda e:e.get('ts',0), reverse=True)
     return jsonify(board)

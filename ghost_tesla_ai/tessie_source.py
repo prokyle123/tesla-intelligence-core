@@ -1,5 +1,6 @@
 from __future__ import annotations
 import json
+import math
 import time
 import urllib.error
 import urllib.parse
@@ -145,7 +146,18 @@ class TessieClient:
             self.discover_vehicle()
         return self.get(f'/{urllib.parse.quote(self.vin)}/status')
 
-def parse_state(state_payload: Any, battery_payload: Any = None, vin: str = '') -> dict[str, Any]:
+def source_timestamp(state_payload):
+    """Return Tessie vehicle time in epoch seconds, when present."""
+    timestamp = _num(_first(state_payload, [('timestamp',), ('vehicle_state','timestamp'), ('drive_state','timestamp'), ('charge_state','timestamp')]))
+    if timestamp and timestamp > 10_000_000_000:
+        timestamp /= 1000.0
+    if timestamp is not None and (not math.isfinite(timestamp) or timestamp <= 0):
+        timestamp = None
+    return timestamp
+
+
+def parse_state(state_payload: Any, battery_payload: Any = None, vin: str = '',
+                *, require_timestamp=False) -> dict[str, Any]:
     state_payload = _unwrap(state_payload)
     if not isinstance(state_payload, dict):
         raise TessieError('Tessie state response was not an object')
@@ -182,7 +194,11 @@ def parse_state(state_payload: Any, battery_payload: Any = None, vin: str = '') 
     charging_state = _first(state_payload, [('charge_state','charging_state'), ('charging_state',)])
     plugged = _first(state_payload, [('charge_state','plugged_in'), ('plugged_in',)])
     if plugged is None and charging_state is not None:
-        plugged = str(charging_state).lower() not in {'disconnected', 'nopower'}
+        charge_label = str(charging_state).strip().lower()
+        if charge_label == 'disconnected':
+            plugged = False
+        elif charge_label in {'charging', 'stopped', 'complete', 'completed', 'starting'}:
+            plugged = True
 
     batt_temp = None
     if battery_payload is not None:
@@ -198,9 +214,10 @@ def parse_state(state_payload: Any, battery_payload: Any = None, vin: str = '') 
     if batt_temp is None and module_min is not None and module_max is not None:
         batt_temp = (module_min + module_max) / 2.0
 
-    timestamp = _num(_first(state_payload, [('timestamp',), ('vehicle_state','timestamp'), ('drive_state','timestamp'), ('charge_state','timestamp')]))
-    if timestamp and timestamp > 10_000_000_000:
-        timestamp /= 1000.0
+    timestamp = source_timestamp(state_payload)
+    if require_timestamp and timestamp is None:
+        raise TessieError('Historical Tessie observation lacks a source timestamp')
+
 
     raw_state = _first(state_payload, [('state',), ('status',), ('vehicle_state','state')])
     power_kw = _num(_first(state_payload, [('drive_state','power'), ('power',)]))

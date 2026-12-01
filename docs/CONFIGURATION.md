@@ -162,3 +162,18 @@ sudo systemctl start ghost-tesla-ai-collector.service ghost-tesla-ai-web.service
 ```
 
 That archive can contain highly sensitive telemetry and credentials. Protect it accordingly.
+
+## V2 preview research configuration
+
+| Setting | Default or use |
+|---|---|
+| `GHOST_AI_ENV_FILE` | Configuration file path. Defaults to the installed product configuration. |
+| `GHOST_RESEARCH_SSH` | Blank for standalone Pi. Use a host-key-pinned SSH alias for optional desktop dispatch. |
+| `GHOST_RESEARCH_STATE` | Private Pi Research Lab state directory. |
+| `GHOST_WORKER_SSH_COMMAND` | `ghost-research-lab`. Keep the Pi and desktop launcher values identical. |
+| `GHOST_WORKER_DB` | Private desktop worker ledger. |
+| `GHOST_CALIBRATION_DIR` | Separate local recorder output directory. |
+| `GHOST_WINTER_API` | The recorder's local Pi Winter endpoint. |
+| `GHOST_BRIEFING_URL` | Local optional briefing server endpoint. |
+| `GHOST_OLLAMA_URL` | Optional configured inference endpoint. Blank by default. |
+| `GHOST_LLAMA_SERVER`, `GHOST_LLAMA_MODEL` | Local executable and model paths for the optional fallback bridge. |

@@ -48,7 +48,7 @@ main{padding:14px 12px 30px;max-width:none;width:100%;margin:0 auto}.view{displa
 @media(max-width:980px){.winter-hit-list{grid-template-columns:1fr}.winter-check-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:620px){.winter-check-grid{grid-template-columns:1fr}}
 .winter-score-wrap{text-align:center}.winter-score-ring{--score:0;width:160px;height:160px;margin:auto;border-radius:50%;background:conic-gradient(var(--green) calc(var(--score)*1%),#173342 0);position:relative;box-shadow:0 0 28px rgba(89,224,165,.12)}.winter-score-ring:after{content:"";position:absolute;inset:13px;border-radius:50%;background:#071827;border:1px solid #24495c}.winter-score-ring>div{position:absolute;z-index:2;inset:0;display:grid;place-content:center}.winter-score-ring b{font-size:48px;line-height:1}.winter-score-ring span{font-size:9px;letter-spacing:1px;color:#85b7cf;margin-top:7px}.winter-score-state{color:var(--green);font-weight:900;font-size:15px;margin-top:13px}.winter-score-note{font-size:9px;color:#6f93a7;margin-top:5px}
-.winter-forecast-panel{padding:20px;border-left:5px solid var(--amber)}.winter-forecast-panel h2{margin:0;font-size:19px}.winter-forecast-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.winter-forecast-card{border:1px solid #254a60;background:linear-gradient(145deg,#102432,#0b1d2b);border-radius:13px;padding:14px;min-height:135px;position:relative}.winter-forecast-card>div:first-child{display:flex;flex-direction:column}.winter-forecast-card>div:first-child b{font-size:14px}.winter-forecast-card small{color:#7db7dc;margin-top:3px}.winter-forecast-card>strong{position:absolute;right:13px;top:15px;font-size:21px;color:var(--green)}.winter-forecast-card.coldest>strong{color:var(--amber)}.forecast-kv{display:flex;justify-content:space-between;gap:8px;margin-top:10px;font-size:10px;color:#8fb6cd}.forecast-kv b{color:#edf7ff;text-align:right}.winter-source-line{border-top:1px solid #1c4052;margin-top:12px;padding-top:9px;display:flex;justify-content:space-between;gap:10px;color:#75a7c2;font-size:9px}
+.winter-forecast-panel{padding:20px;border-left:5px solid var(--amber)}.winter-forecast-panel h2{margin:0;font-size:19px}.winter-forecast-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.winter-forecast-card{border:1px solid #254a60;background:linear-gradient(145deg,#102432,#0b1d2b);border-radius:13px;padding:14px;min-height:135px;position:relative}.winter-forecast-card>div:first-child{display:flex;flex-direction:column}.winter-forecast-card>div:first-child b{font-size:14px}.winter-forecast-card small{color:#7db7dc;margin-top:3px}.winter-forecast-card>strong{position:absolute;right:13px;top:15px;font-size:21px;color:var(--green)}.winter-forecast-card.coldest>strong{color:var(--amber)}.forecast-kv{display:flex;justify-content:space-between;gap:8px;margin-top:10px;font-size:10px;color:#8fb6cd}.forecast-kv b{color:#edf7ff;text-align:right}.winter-forecast-card .forecast-kv+.forecast-kv{margin-top:6px}.winter-source-line{border-top:1px solid #1c4052;margin-top:12px;padding-top:9px;display:flex;justify-content:space-between;gap:10px;color:#75a7c2;font-size:9px}
 .winter-state-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:16px}.winter-state-card{padding:22px;border-left:5px solid var(--green);min-height:315px}.winter-state-card.amber-card{border-left-color:var(--amber)}.winter-state-card.blue-card{border-left-color:#789cce}.state-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.state-head h2{margin:0;font-size:18px}.state-big{font-size:28px;font-weight:950;line-height:1.03;margin:25px 0 10px}.state-big.good{color:var(--green)}.state-big.amber{color:var(--amber)}.state-big.blue{color:#79a1d8}.winter-state-card p,.winter-plan-card p{color:#c4dded;line-height:1.5;margin:0 0 14px}.state-callout{padding:11px 12px;border-radius:10px;font-weight:800;font-size:11px;margin:12px 0 14px}.state-callout.good{border:1px solid #248667;background:rgba(31,105,84,.17)}.state-callout.amber{border:1px solid #88712b;background:rgba(126,91,24,.18)}.state-kv{border-top:1px solid #1b3d4e;padding:10px 0;display:flex;justify-content:space-between;gap:8px;color:#85aed0}.state-kv b{color:#fff;text-align:right}.power-path{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:6px;margin:24px 0 14px}.power-path>div{border:1px solid #244459;border-radius:12px;padding:15px 5px;text-align:center}.power-path b{display:block;font-size:20px}.power-path span{font-size:8px;color:#6e9bb5}.power-path i{font-style:normal;color:#6d9fc4}
 .live-warmup-inline{margin-top:15px;padding-top:13px;border-top:1px solid #1b3d4e}
 .live-warmup-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
@@ -410,6 +410,19 @@ html.tic-companion.tic-companion-more #ticCompanionMore{
 })();
 </script>
 
+<style>
+/* Reuse the existing right-hand AI status slot, including on narrow screens. */
+.online-pill.ghost-ai-pill{position:relative;overflow:hidden}
+.online-pill.ghost-ai-pill::before{content:"● AI ONLINE";visibility:hidden}
+.ghost-ai-content{position:absolute;inset:0 8px;display:grid;grid-template-rows:11px 11px;align-content:center;gap:1px}
+.ghost-ai-label,.ghost-ai-state{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;line-height:11px;font-size:10px}
+.ghost-ai-label{letter-spacing:.06em}
+.ghost-ai-label .health-dot{display:inline-block;margin-right:5px;width:6px;height:6px}
+.ghost-ai-state{color:#b2cedd;font-weight:650}
+.ghost-ai-pill:not([data-state="ready"]):not([data-state="research"]){border-color:#44616d;color:#b9d2de;background:#10252e}
+.ghost-ai-pill:not([data-state="ready"]):not([data-state="research"]) .health-dot{background:#d8ae64;box-shadow:none}
+
+</style>
 <!-- HEADER-COMPACT-LOGO-ONLY-V1 -->
 <style>
 .brand-title,
@@ -456,6 +469,122 @@ html.tic-companion.tic-companion-more #ticCompanionMore{
 }
 </style>
 
+
+<!-- GHOST-INLINE-INTELLIGENCE-V1 CSS -->
+<style>
+/* GHOST-INLINE-INTELLIGENCE-V1 */
+#gaiDock{width:100%;max-width:820px;margin:0 0 17px;padding:10px 13px;background:linear-gradient(100deg,rgba(7,31,48,.95),rgba(9,29,45,.91));border:1px solid rgba(78,183,220,.48);border-left:3px solid #51e3b2;border-radius:11px;box-shadow:0 8px 30px rgba(0,0,0,.15);color:#e6f5ff;min-width:0;font-family:inherit;line-height:1.45}
+#gaiDock *{box-sizing:border-box}
+#gaiDock .gaiHead{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+#gaiDock .gaiDot{width:7px;height:7px;background:#5fe6b3;border-radius:50%;box-shadow:0 0 10px #5fe6b375;flex:0 0 7px}
+#gaiDock .gaiTitle{font-size:12px;letter-spacing:.08em;font-weight:850;color:#65eac1;white-space:nowrap}
+#gaiDock .gaiState{font-size:10px;color:#8db8cb;flex:0 0 auto;min-width:0;max-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#gaiDock .gaiActions{display:flex;gap:5px;margin-left:auto;flex-wrap:wrap}
+#gaiDock button,#gaiDock a.gaiButton{border:1px solid #315b75;color:#d3f0ff;background:#102d41;font-family:inherit;font-size:11px;line-height:1.3;font-weight:700;padding:6px 9px;border-radius:6px;text-decoration:none;cursor:pointer;white-space:nowrap}
+#gaiDock button:hover,#gaiDock a.gaiButton:hover{border-color:#56cbea;background:#173c55}
+#gaiDock .gaiSummary{margin-top:8px;font-size:13px;color:#e1f1fd;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#gaiDock.gaiExpanded .gaiSummary{display:block;-webkit-line-clamp:unset;overflow:visible}
+#gaiDock .gaiMore,#gaiDock .gaiAsk,#gaiDock .gaiAnswer{display:none}
+#gaiDock.gaiExpanded .gaiMore,#gaiDock.gaiAsking .gaiAsk,#gaiDock.gaiHasAnswer .gaiAnswer{display:block}
+#gaiDock .gaiMore{border-top:1px solid #24465c;margin-top:9px;padding-top:9px;font-size:12px;color:#a8c7dc;white-space:pre-line}
+#gaiDock .gaiAsk{border-top:1px solid #24465c;padding-top:9px;margin-top:9px}
+#gaiDock .gaiAskLine{display:flex;gap:7px}
+#gaiDock .gaiQuestion{flex:1;min-width:0;max-width:100%;border-radius:7px;background:#051a2b;border:1px solid #37657f;color:#e6f5ff;padding:9px 10px;font-family:inherit;font-size:13px}
+#gaiDock .gaiQuestion::placeholder{color:#80a7bc}
+#gaiDock .gaiAskLine button{background:#14506a;border-color:#439bc0}
+#gaiDock .gaiAnswer{margin-top:9px;border-top:1px solid #24465c;padding-top:8px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;color:#ebf7ff;max-height:280px;overflow-y:auto}
+#gaiDock .gaiSource{display:block;margin-top:7px;font-size:10px;color:#83a8bd}
+@media(max-width:720px){ #gaiDock{margin-bottom:11px;padding:10px}#gaiDock .gaiState{min-width:0;max-width:105px}#gaiDock .gaiTitle{font-size:11px}#gaiDock button,#gaiDock a.gaiButton{padding:6px 7px}#gaiDock .gaiAskLine{flex-wrap:wrap}#gaiDock .gaiQuestion{min-width:100%}}
+
+</style>
+
+<!-- GHOST-VOICE-ALERTS-V1 STYLE -->
+<style>
+/* GHOST-VOICE-ALERTS-V1: optional browser-side voice and visual alert panel */
+#gvaPanel{margin:9px 0 8px;border:1px solid rgba(80,166,197,.46);border-radius:9px;background:rgba(8,32,49,.7);padding:8px 10px;color:#d7effc;font-family:inherit;line-height:1.35}
+#gvaPanel *{box-sizing:border-box}
+#gvaPanel .gvaBar{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#gvaPanel .gvaTitle{font-size:11px;font-weight:800;letter-spacing:.075em;color:#72e6c5;white-space:nowrap}
+#gvaPanel .gvaStatus{font-size:11px;color:#9fc1d2;flex:1;min-width:100px}
+#gvaPanel .gvaCount{border:1px solid #31566b;border-radius:16px;padding:2px 7px;color:#c5e2ee;font-size:10px;white-space:nowrap}
+#gvaPanel .gvaCount.gvaWarn{color:#ffcb75;border-color:#aa7945;background:rgba(160,100,26,.15)}
+#gvaPanel button{border:1px solid #3b657b;border-radius:6px;background:#10344b;color:#dbf1fd;padding:5px 9px;font:700 11px/1.3 inherit;cursor:pointer}
+#gvaPanel button:hover{border-color:#6ac9e8}
+#gvaPanel #gvaToggle[aria-pressed="true"]{background:#17644f;border-color:#58dbab;color:white}
+#gvaPanel #gvaToggle[aria-pressed="false"]{background:#3b2a32;border-color:#926077;color:#ffe3df}
+#gvaPanel .gvaDetails{display:none;margin-top:9px;border-top:1px solid #294d60;padding-top:9px}
+#gvaPanel.gvaOpen .gvaDetails{display:block}
+#gvaPanel .gvaSettings{display:flex;align-items:center;flex-wrap:wrap;gap:11px;font-size:11px;color:#b5d6e8}
+#gvaPanel .gvaSettings label{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+#gvaPanel .gvaSettings input[type=range]{width:110px;accent-color:#55dbaa}
+#gvaPanel .gvaSettings input[type=checkbox]{accent-color:#55dbaa}
+#gvaPanel .gvaHelp{color:#9bb9cb;font-size:10px;margin-top:7px}
+#gvaPanel .gvaEvents{margin:8px 0 0;padding:0;list-style:none;max-height:130px;overflow:auto;color:#d2e8f3;font-size:11px}
+#gvaPanel .gvaEvents li{margin:0;padding:5px 0;border-top:1px solid rgba(87,146,175,.15)}
+#gvaPanel .gvaEvents li.gvaSevere{color:#ffd097}
+#gvaPanel .gvaIndicator{display:inline-block;width:7px;height:7px;border-radius:50%;background:#5bdfa9;margin-right:4px}
+#gvaPanel .gvaIndicator.gvaAmber{background:#ffb765}
+@media (max-width:720px) { #gvaPanel{padding:7px}#gvaPanel .gvaStatus{min-width:90px}#gvaPanel button{padding:5px 6px}#gvaPanel .gvaSettings{gap:9px} }
+
+</style>
+
+<!-- GHOST-VOICE-HOURLY-V2 STYLE -->
+<style>
+/* GHOST-VOICE-HOURLY-V2: minimal additive styles */
+#gvaPanel #gvaVoiceSelect{max-width:250px;min-width:170px;color:#e2f6ff;background:#0b293d;border:1px solid #45768f;border-radius:6px;padding:5px;font:500 11px inherit}
+#gvaPanel #gvaHourlyInfo{color:#8cdbc6}
+#gaiDock .gaiVerifiedIntro{color:#e2f5ff;font-size:12px;line-height:1.45;padding:8px 9px;margin-top:8px;background:rgba(25,81,91,.19);border-left:2px solid rgba(101,234,193,.7);border-radius:5px;max-height:6.3em;overflow:hidden}
+#gaiDock .gaiVerifiedIntro:before{content:'LATEST VERIFIED READINGS';display:block;font-size:10px;letter-spacing:.065em;color:#71d7ba;font-weight:800;margin-bottom:3px}
+#gaiDock.gaiExpanded .gaiVerifiedIntro{max-height:none;overflow:visible}
+@media (max-width:720px) { #gvaPanel #gvaVoiceSelect{max-width:180px;min-width:145px}#gaiDock .gaiVerifiedIntro{font-size:11px} }
+</style>
+
+<!-- GHOST-AI-COMPACT-V4 -->
+<style>
+/* GHOST-AI-COMPACT-V4: Layout-only, current-state-first. */
+/* No change to voice/alert monitoring, model inference, or sensor data. */
+#gaiDock{padding:8px 10px;margin-bottom:10px}
+#gaiDock .gaiHead{gap:6px}
+#gaiDock .gaiActions{gap:4px}
+#gaiDock .gaiState{font-size:10px}
+#gaiDock button,#gaiDock a.gaiButton{padding:5px 7px}
+#gvaPanel{margin:6px 0 4px;padding:6px 8px}
+#gvaPanel .gvaBar{gap:6px}
+/* In compact mode, show the verified data first and just a Qwen teaser. */
+#gaiDock:not(.gaiExpanded):not(.gaiAsking) .gaiVerifiedIntro{
+  margin-top:5px;padding:5px 8px;font-size:11px;line-height:1.35;
+  max-height:4.55em;overflow:hidden;
+}
+#gaiDock:not(.gaiExpanded):not(.gaiAsking) .gaiVerifiedIntro:before{
+  font-size:10px;margin-bottom:2px;
+}
+#gaiDock:not(.gaiExpanded):not(.gaiAsking) .gaiSummary{
+  margin-top:5px!important;font-size:11px;line-height:1.35!important;
+  white-space:normal!important;display:-webkit-box!important;
+  -webkit-box-orient:vertical!important;-webkit-line-clamp:1!important;
+  max-height:1.4em;overflow:hidden!important;
+}
+/* Expanded state retains the full verified paragraph, Qwen prose, Ask, and alerts. */
+@media (max-width:720px) {
+  #gaiDock{padding:7px 8px;margin-bottom:8px}
+  #gaiDock .gaiHead{gap:5px}
+  #gaiDock .gaiActions{gap:3px}
+  #gaiDock button,#gaiDock a.gaiButton{padding:5px 6px}
+  #gvaPanel{margin:4px 0 3px;padding:5px 6px}
+  #gaiDock:not(.gaiExpanded):not(.gaiAsking) .gaiVerifiedIntro{font-size:11px;max-height:4.55em}
+}
+</style>
+
+<!-- GHOST-TESSIE-DEEP-V5 browser alert layer; model data remains local -->
+<link rel="stylesheet" href="/winter-assets/winter-intelligence.css?v=1">
+<script src="/winter-assets/winter-intelligence.js?v=local-qwen1" defer></script>
+<script src="/winter-assets/intelligence-repair.js?v=local-qwen1" defer></script>
+
+<!-- GHOST-AI-HEADER-HIDDEN-V1: HIDE ONLY THE TOP GHOST AI INSIGHT STRIP -->
+<style>
+/* GHOST-AI-HEADER-HIDDEN-V1: remove the header row, leaving the Voice & Alerts panel and all other content alone. */
+#gaiDock > .gaiHead { display: none !important; }
+</style>
 </head>
 <body>
 <!-- WINTER-READINESS-V032 -->
@@ -491,7 +620,12 @@ html.tic-companion.tic-companion-more #ticCompanionMore{
       <div class="health-item ops-item river3-item"><div class="health-label"><span id="topDeltaDot" class="health-dot warn"></span>DELTA 3 MAX</div><div id="topDelta" class="health-val">WAITING</div><div id="topDeltaMeta" class="health-meta">EcoFlow telemetry</div></div>
       <div class="health-item ops-item"><div class="health-label"><span id="topPiDot" class="health-dot warn"></span>GHOST PI</div><div id="topPi" class="health-val">—</div><div id="topPiMeta" class="health-meta">system health</div></div>
     </div>
-    <div id="onlinePill" class="online-pill">● AI ONLINE</div>
+    <div id="onlinePill" class="online-pill ghost-ai-pill" data-state="unknown" tabindex="0" aria-label="GHOST AI status unknown" title="Waiting for verified desktop status">
+      <span class="ghost-ai-content">
+        <span class="ghost-ai-label"><span class="health-dot"></span>GHOST AI</span>
+        <span id="ghostAiState" class="ghost-ai-state">Unknown</span>
+      </span>
+    </div>
   </div>
   <div class="navrow">
     <div class="tabs">
@@ -501,6 +635,7 @@ html.tic-companion.tic-companion-more #ticCompanionMore{
       <a class="tab" href="/forecast-quality" style="display:inline-flex;align-items:center;text-decoration:none">Forecast Quality</a>
       <a class="tab" href="/trip-quality" style="display:inline-flex;align-items:center;text-decoration:none">Trip Quality</a>
       <a class="tab" href="/vehicle-sensors" style="display:inline-flex;align-items:center;text-decoration:none">Vehicle Sensors</a>
+      <a class="tab" href="/hive" style="display:inline-flex;align-items:center;text-decoration:none">Hive</a>
       <button class="tab" data-view="sources">Sources</button>
       <button class="tab active" data-view="morning">Home</button>
       <button class="tab" data-view="events">Events</button>
@@ -663,10 +798,10 @@ html.tic-companion.tic-companion-more #ticCompanionMore{
     <section class="panel winter-forecast-panel">
       <div class="section-title"><div><h2>Future pack-temperature outlook</h2><div class="section-desc">Pack, outside air and estimated thermal margin</div></div><span id="winterConfidence" class="tiny-pill">LEARNING</span></div>
       <div class="winter-forecast-grid">
-        <div class="winter-forecast-card"><div><b>In 1 hour</b><small id="wf1time">—</small></div><strong id="wf1pack">—</strong><div class="forecast-kv"><span>Outside</span><b id="wf1outside">—</b></div><div class="forecast-kv"><span>Above outside</span><b id="wf1margin">—</b></div><div class="forecast-kv"><span>Estimate range</span><b id="wf1range">—</b></div></div>
-        <div class="winter-forecast-card"><div><b>In 3 hours</b><small id="wf3time">—</small></div><strong id="wf3pack">—</strong><div class="forecast-kv"><span>Outside</span><b id="wf3outside">—</b></div><div class="forecast-kv"><span>Above outside</span><b id="wf3margin">—</b></div><div class="forecast-kv"><span>Estimate range</span><b id="wf3range">—</b></div></div>
-        <div class="winter-forecast-card"><div><b>In 6 hours</b><small id="wf6time">—</small></div><strong id="wf6pack">—</strong><div class="forecast-kv"><span>Outside</span><b id="wf6outside">—</b></div><div class="forecast-kv"><span>Above outside</span><b id="wf6margin">—</b></div><div class="forecast-kv"><span>Estimate range</span><b id="wf6range">—</b></div></div>
-        <div class="winter-forecast-card coldest"><div><b>Forecast coldest</b><small id="wfcoldtime">—</small></div><strong id="wfcoldpack">—</strong><div class="forecast-kv"><span>Outside</span><b id="wfcoldoutside">—</b></div><div class="forecast-kv"><span>Above outside</span><b id="wfcoldmargin">—</b></div><div class="forecast-kv"><span>Estimate range</span><b id="wfcoldrange">—</b></div></div>
+        <div class="winter-forecast-card"><div><b>In 1 hour</b><small id="wf1time">—</small></div><strong id="wf1pack">—</strong><div class="forecast-kv"><span>Outside</span><b id="wf1outside">—</b></div><div class="forecast-kv"><span>Above outside</span><b id="wf1margin">—</b></div><div class="forecast-kv"><span>Change</span><b id="wf1delta">—</b></div><div class="forecast-kv"><span>Estimate range</span><b id="wf1range">—</b></div></div>
+        <div class="winter-forecast-card"><div><b>In 3 hours</b><small id="wf3time">—</small></div><strong id="wf3pack">—</strong><div class="forecast-kv"><span>Outside</span><b id="wf3outside">—</b></div><div class="forecast-kv"><span>Above outside</span><b id="wf3margin">—</b></div><div class="forecast-kv"><span>Change</span><b id="wf3delta">—</b></div><div class="forecast-kv"><span>Estimate range</span><b id="wf3range">—</b></div></div>
+        <div class="winter-forecast-card"><div><b>In 6 hours</b><small id="wf6time">—</small></div><strong id="wf6pack">—</strong><div class="forecast-kv"><span>Outside</span><b id="wf6outside">—</b></div><div class="forecast-kv"><span>Above outside</span><b id="wf6margin">—</b></div><div class="forecast-kv"><span>Change</span><b id="wf6delta">—</b></div><div class="forecast-kv"><span>Estimate range</span><b id="wf6range">—</b></div></div>
+        <div class="winter-forecast-card coldest"><div><b>Forecast coldest</b><small id="wfcoldtime">—</small></div><strong id="wfcoldpack">—</strong><div class="forecast-kv"><span>Outside</span><b id="wfcoldoutside">—</b></div><div class="forecast-kv"><span>Above outside</span><b id="wfcoldmargin">—</b></div><div class="forecast-kv"><span>Change</span><b id="wfcolddelta">—</b></div><div class="forecast-kv"><span>Estimate range</span><b id="wfcoldrange">—</b></div></div>
       </div>
       <div class="winter-source-line"><span id="winterWeatherSource">Weather · loading</span><span id="winterThermalSource">Thermal retention · learning</span></div>
       <!-- GHOST-WEATHER-STRIP-V1: live 3/6/12h outdoor conditions -->
@@ -682,9 +817,9 @@ html.tic-companion.tic-companion-more #ticCompanionMore{
   </div>
 
   <div class="winter-state-grid">
-    <section class="panel winter-state-card good-card"><div class="state-head"><h2>Battery heater</h2><span id="heaterBadge" class="tiny-pill good">DIRECT SENSOR</span></div><div id="heaterHeadline" class="state-big good">HEATER STATUS</div><p id="heaterExplain">Waiting for battery-heater telemetry.</p><div id="heaterCallout" class="state-callout good">Direct sensor state is available.</div><div class="state-kv"><span>Direct state</span><b id="heaterDirect">—</b></div><div class="state-kv"><span>Preconditioning</span><b id="heaterPre">—</b></div><div class="state-kv"><span>Pack electrical flow</span><b id="heaterPackPower">—</b></div><div class="state-kv"><span>Warm-up status</span><b id="heaterNeed">—</b></div></section>
+    <section class="panel winter-state-card good-card"><div class="state-head"><h2>Battery heater</h2><span id="heaterBadge" class="tiny-pill good">DIRECT SENSOR</span></div><div id="heaterHeadline" class="state-big good">HEATER STATUS</div><p id="heaterExplain">Waiting for battery-heater telemetry.</p><div id="heaterCallout" class="state-callout good">Direct sensor state is available.</div><div class="state-kv"><span>Direct state</span><b id="heaterDirect">—</b></div><div class="state-kv"><span>Tesla conditioning flag</span><b id="heaterPre">—</b></div><div class="state-kv"><span>Pack electrical flow</span><b id="heaterPackPower">—</b></div><div class="state-kv"><span>Warm-up status</span><b id="heaterNeed">—</b></div></section>
     <section class="panel winter-state-card good-card"><div class="state-head"><h2>Battery pack state</h2><span id="packBadge" class="tiny-pill good">STABLE</span></div><div id="packHeadline" class="state-big good">PACK STATE</div><p id="packExplain">Waiting for pack thermal context.</p><div id="packCallout" class="state-callout good">Module-temperature evidence is local.</div><div class="state-kv"><span>Pack average</span><b id="packAverage">—</b></div><div class="state-kv"><span>Module range</span><b id="packRange">—</b></div><div class="state-kv"><span>Module spread</span><b id="packSpread">—</b></div><div class="state-kv"><span>Observed movement</span><b id="packMove">—</b></div></section>
-    <section class="panel winter-state-card amber-card"><div class="state-head"><h2>Cabin HVAC</h2><span id="hvacBadge" class="tiny-pill">—</span></div><div id="hvacHeadline" class="state-big amber">HVAC STATE</div><p id="hvacExplain">Waiting for cabin context.</p><div id="hvacCallout" class="state-callout amber">Cabin state helps separate comfort load from pack conditioning.</div><div class="state-kv"><span>Cabin → target</span><b id="hvacTemps">—</b></div><div class="state-kv"><span>Direct command</span><b id="hvacDirect">—</b></div><div class="state-kv"><span>Preconditioning</span><b id="hvacPre">—</b></div><div class="state-kv"><span>Climate state</span><b id="hvacClimate">—</b></div></section>
+    <section class="panel winter-state-card amber-card"><div class="state-head"><h2>Cabin HVAC</h2><span id="hvacBadge" class="tiny-pill">—</span></div><div id="hvacHeadline" class="state-big amber">HVAC STATE</div><p id="hvacExplain">Waiting for cabin context.</p><div id="hvacCallout" class="state-callout amber">Cabin state helps separate comfort load from pack conditioning.</div><div class="state-kv"><span>Cabin → target</span><b id="hvacTemps">—</b></div><div class="state-kv"><span>Direct command</span><b id="hvacDirect">—</b></div><div class="state-kv"><span>Tesla conditioning flag</span><b id="hvacPre">—</b></div><div class="state-kv"><span>Climate state</span><b id="hvacClimate">—</b></div></section>
     <section class="panel winter-state-card blue-card"><div class="state-head"><h2>Thermal power path</h2><span id="powerBadge" class="tiny-pill">LIVE</span></div><div id="powerHeadline" class="state-big blue">POWER FLOW</div><p id="powerExplain">How Level 1 input is split right now.</p><div class="power-path"><div><b id="wallKw">—</b><span>WALL</span></div><i>→</i><div><b id="nonpackKw">—</b><span>NON-PACK</span></div><i>→</i><div><b id="packKw">—</b><span>PACK</span></div></div><div class="state-kv"><span>Pack share</span><b id="packShare">—</b></div><div class="state-kv"><span>Pack V / A</span><b id="packVA">—</b></div><div class="live-warmup-inline"><div class="live-warmup-head"><span>Live warm-up</span><b id="warmupState">IDLE</b></div><div class="live-warmup-grid"><div class="live-warmup-metric"><span>Pack now</span><b id="warmupPack">—</b></div><div class="live-warmup-metric"><span>20-min movement</span><b id="warmupMove">—</b></div><div class="live-warmup-metric"><span>Heat rate</span><b id="warmupRate">—</b></div><div class="live-warmup-metric"><span>Elapsed</span><b id="warmupElapsed">—</b></div></div></div></section>
   </div>
 
@@ -726,8 +861,9 @@ html.tic-companion.tic-companion-more #ticCompanionMore{
 <div class="section-desc" id="tripDemandNote" style="margin-top:4px;font-size:10px;color:#83adc0">Read-only historical route scenario; does not affect Winter Score.</div></section>
   </div>
 
+<section class="wi-panel" id="wiIntelligence" aria-label="Winter intelligence"><div class="section-title"><h2>WINTER INTELLIGENCE</h2><span id="wiFresh" class="wi-meta">Waiting for measured data</span></div><div class="wi-grid"><div><p class="wi-summary" id="wiSummary">Existing local engines continue measuring and forecasting.</p><p id="wiActive">Checking supported observations.</p></div><div><p class="wi-ai" id="wiAI">Local Qwen briefing pending; verified local monitoring remains active.</p><p id="wiAIMeta" class="wi-meta"></p></div></div><details><summary>Confirmed findings and recoveries</summary><ul class="wi-events" id="wiEvents"></ul></details><p class="wi-meta">Immediate alerts use confirmed local evidence, never an AI decision. Browser voice requires this dashboard to stay open; suspended tabs or phone lock can delay speech. Existing voice on/off, category and volume settings apply.</p></section>
   <div class="winter-history-grid">
-    <section class="panel section-pad"><div class="section-title"><div><h2>Thermal history</h2><div class="section-desc">Pack, cabin and outside temperature context · last 24 hours</div></div><span id="winterSamples" class="tiny-pill">0 SAMPLES</span></div><div class="winter-chart-wrap"><svg id="winterHistoryChart" viewBox="0 0 900 280" preserveAspectRatio="none"></svg></div><div class="legend"><span class="lg pack">Pack</span><span class="lg cabin">Cabin</span><span class="lg outside">Outside</span></div></section>
+    <section class="panel section-pad"><div class="section-title"><div><h2>Thermal history</h2><div class="section-desc">Measured temperature history and local forecast horizons</div></div><span id="wiSamples" class="tiny-pill">0 SAMPLES</span></div><div class="wi-tools"><div id="wiRanges" aria-label="History range"><button data-hours="6">6H</button><button data-hours="12">12H</button><button data-hours="24" aria-pressed="true">24H</button><button data-hours="48">48H</button></div><label>Forecast horizon <select id="wiHorizon"><option value="0">Available horizons</option></select></label></div><details><summary>Temperature lines and event overlays</summary><div id="wiOverlays"></div><div class="wi-tools"><label>Previously recorded issue <select id="wiIssue"></select></label></div></details><svg id="wiChart" role="img" tabindex="0" aria-label="Measured temperatures and distinct dashed future predictions. Arrow keys inspect real samples."></svg><div class="wi-legend"><span>━ Measured pack</span><span>┄ Future local forecast</span><span>× Frozen previous prediction</span><span>│ NOW</span></div><p id="wiInspect" role="status">Hover, touch or use arrow keys to inspect real observations and forecast sources.</p><p class="wi-meta" id="wiLegacyAccuracy"></p><p class="wi-meta" id="wiAccuracy">Forward accuracy collecting; no historical prediction is invented.</p><p class="wi-meta">Dashed lines are conditional local estimates. Smooth historical curves are visual interpolation between real samples; gaps remain unconnected. Sunrise/sunset requires an existing verified source.</p><details class="wi-legacy"><summary>Original 24-hour graph · pack, cabin and outside context</summary><span id="winterSamples" class="tiny-pill">0 SAMPLES</span><div class="winter-chart-wrap"><svg id="winterHistoryChart" viewBox="0 0 900 280" preserveAspectRatio="none"></svg></div><div class="legend"><span class="lg pack">Pack</span><span class="lg cabin">Cabin</span><span class="lg outside">Outside</span></div></details></section>
     <section class="panel section-pad"><div class="section-title"><div><h2>Thermal event timeline</h2><div class="section-desc">Charging, driving and meaningful pack-temperature changes</div></div><span id="winterEventCount" class="tiny-pill">0 EVENTS</span></div><div id="winterTimeline" class="winter-timeline"></div></section>
   </div>
 
@@ -947,9 +1083,63 @@ function renderEventRows(e){const rows=e?.events||[];$('eventTimeline').innerHTM
 function wf(v){return v==null?'—':`${Number(v).toFixed(1)}°F`}
 function wkw(v){return v==null?'—':`${Number(v).toFixed(2)} kW`}
 function welapsed(sec){if(sec==null||!Number.isFinite(Number(sec)))return'—';const s=Math.max(0,Math.round(Number(sec))),m=Math.floor(s/60),r=s%60;return`${String(m).padStart(2,'0')}:${String(r).padStart(2,'0')}`}
-function wrange(v){return !v||v.length<2?'—':`${Number(v[0]).toFixed(0)}°–${Number(v[1]).toFixed(0)}°`}
+function wrange(v){
+  return Array.isArray(v)&&v.length===2&&v.every(Number.isFinite)?`${v[0].toFixed(1)}°–${v[1].toFixed(1)}°F`:'—';
+}
+function wrangeInfo(el,evidence,range){
+  if(!el)return;
+  const status=evidence?.status||'UNAVAILABLE';
+  const label={EXPERIMENTAL:'Experimental',PROVISIONAL:'Provisional',DEVELOPING:'Developing',CALIBRATED:'Validated'}[status];
+  el.dataset.rangeStatus=status;
+  el.style.color=({EXPERIMENTAL:'var(--amber)',PROVISIONAL:'var(--amber)',DEVELOPING:'#56a0ff',CALIBRATED:'#82e6ba'})[status]||'';
+  const count=evidence?.scored!=null?`${evidence.scored} ${status==='CALIBRATED'?'scored':'independent'} forecasts across ${evidence.days} days.`:'';
+  const measured=status==='CALIBRATED'&&Number.isFinite(evidence?.holdout_coverage)
+    ?`${Math.round(evidence.holdout_coverage*100)}% measured holdout coverage.`:'';
+  el.title=label?[`${label}${evidence.confidence?` · ${evidence.confidence} confidence`:''}`,range&&wrange(range),
+    count,evidence.basis,evidence.note,measured].filter(Boolean).join(' '):'No matching estimate range available.';
+}
 function renderWinterHistory(series){const svg=$('winterHistoryChart');if(!svg)return;if(!series||series.length<2){svg.innerHTML='<text x="450" y="140" text-anchor="middle" fill="#6f9caf" font-size="13">Waiting for thermal history…</text>';return}const vals=[];for(const p of series)for(const k of ['pack_f','cabin_f','outside_f'])if(p[k]!=null)vals.push(Number(p[k]));if(!vals.length)return;let lo=Math.floor(Math.min(...vals)/10)*10-5,hi=Math.ceil(Math.max(...vals)/10)*10+5;if(hi-lo<30){hi+=15;lo-=15}const L=48,R=15,T=15,B=34,W=900,H=280,w=W-L-R,h=H-T-B,minT=series[0].ts,maxT=series[series.length-1].ts,x=t=>L+(t-minT)/Math.max(1,maxT-minT)*w,y=v=>T+(hi-v)/(hi-lo)*h;let g='';for(let i=0;i<=4;i++){const yy=T+h*i/4,temp=hi-(hi-lo)*i/4;g+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="#183746"/><text x="${L-7}" y="${yy+3}" text-anchor="end" fill="#6e9db4" font-size="9">${temp.toFixed(0)}°</text>`}const path=k=>series.filter(p=>p[k]!=null).map((p,i)=>`${i?'L':'M'}${x(p.ts).toFixed(1)},${y(Number(p[k])).toFixed(1)}`).join(' ');g+=`<path d="${path('pack_f')}" fill="none" stroke="#ff9d4f" stroke-width="3"/><path d="${path('cabin_f')}" fill="none" stroke="#42d9eb" stroke-width="2.4"/><path d="${path('outside_f')}" fill="none" stroke="#56a0ff" stroke-width="2" stroke-dasharray="7 6"/>`;svg.innerHTML=g}
-function renderForecastCard(prefix,x){$(prefix+'time').textContent=x?.target_ts?tm(x.target_ts):'—';$(prefix+'pack').textContent=wf(x?.pack_f);$(prefix+'outside').textContent=wf(x?.outside_f);$(prefix+'margin').textContent=x?.margin_f==null?'—':`${x.margin_f>=0?'+':''}${Number(x.margin_f).toFixed(1)}°F`;$(prefix+'range').textContent=wrange(x?.range_f)}
+function forecastDelta(value){
+  return Number.isFinite(value)?`${value>0?'+':''}${value.toFixed(1)}°F`:'—';
+}
+function renderForecastCard(prefix,x){
+  $(prefix+'time').textContent=x?.target_ts?tm(x.target_ts):'—';
+  $(prefix+'pack').textContent=wf(x?.pack_f);
+  $(prefix+'outside').textContent=wf(x?.outside_f);
+  $(prefix+'margin').textContent=x?.margin_f==null?'—':`${x.margin_f>=0?'+':''}${Number(x.margin_f).toFixed(1)}°F`;
+  $(prefix+'delta').textContent=forecastDelta(x?.delta_from_now_f);
+  $(prefix+'range').textContent=wrange(x?.range_f);
+  wrangeInfo($(prefix+'range'),x?.range_evidence);
+}
+function experimentalLevel1Card(card,currentPack,coldest){
+  const candidate=card?.charging_model;
+  const pack=coldest?candidate?.candidate_coldest_12h_f:candidate?.candidate_pack_f;
+  const stamp=coldest?candidate?.candidate_coldest_12h_ts:card?.target_ts;
+  const outside=coldest?candidate?.candidate_coldest_12h_outside_f:card?.outside_f;
+  if(![pack,stamp,outside,currentPack].every(Number.isFinite))return null;
+  const measured=Number(currentPack.toFixed(1));
+  return {...card,pack_f:pack,target_ts:stamp,outside_f:outside,
+    margin_f:Number((pack-outside).toFixed(1)),delta_from_now_f:Number((pack-measured).toFixed(1)),
+    range_f:candidate.range_f,range_evidence:candidate.range_evidence};
+}
+function renderWinterForecasts(w){
+  const forecasts=w.forecast||[], weather=w.weather||{};
+  const panels=[['wf1',forecasts.find(x=>x.hours===1)],['wf3',forecasts.find(x=>x.hours===3)],
+    ['wf6',forecasts.find(x=>x.hours===6)],['wfcold',w.coldest]];
+  let experimental=0;
+  for(const [prefix,card] of panels){
+    const display=w.observed_thermal_state==='passive_level1'
+      ?experimentalLevel1Card(card,w.current?.pack_f,prefix==='wfcold'):null;
+    if(display)experimental++;
+    renderForecastCard(prefix,display||card);
+  }
+  $('winterWeatherSource').textContent=`Weather · ${weather.source||'ambient fallback'}${weather.status?` · ${weather.status}`:''}`;
+  const source=({retention:'retention',approved_retention:'approved retention',charging_retention:'Level 1 charging retention',persistence:'persistence'})[forecasts[0]?.model]||'unavailable';
+  $('winterThermalSource').textContent=experimental
+    ?`${experimental<panels.length?'Some cards: ':''}Experimental Level 1 · LOW · assumes continued charging`
+    :`Thermal · ${source} · ${w.thermal_learning?.independent_sessions||0} verified sessions`;
+  return experimental>0;
+}
 /* READINESS-COCKPIT-V08275: fixed compact cockpit; hover a tile for detail. */
 function renderRichReadiness(w){
  const rc=w?.readiness_context||{},cp=rc.charging_path||{},ts=rc.thermal_support||{},pb=rc.pack_balance||{};
@@ -969,7 +1159,7 @@ function renderRichReadiness(w){
 
  set('richThermalBadge',ts.state||'CHECKING');
  set('richThermalHeadline',ts.state==='POWER LIMITED'?'POWER LIMITED':ts.state==='HEATING'?'BATTERY HEATING':ts.state==='BATTERY ONLY'?'BATTERY POWER':'HEAT POWER AVAILABLE');
- set('richThermalHeater',ts.battery_heater_on?'ON':ts.preconditioning?'PRECONDITIONING':'OFF');
+ set('richThermalHeater',ts.battery_heater_on==null?'UNKNOWN':ts.battery_heater_on?'ON':'OFF');
  set('richThermalLimit',ts.not_enough_power_to_heat?'NOT ENOUGH AC POWER':ts.battery_heater_no_power?'HEATER NO POWER':'NONE REPORTED');
  const aux=n(ts.aux_load),def=n(ts.defrost_mode),impact=n(rc.score_penalty);
  set('richThermalAux',aux==null&&def==null?'—':`${aux==null?'0':aux.toFixed(0)} load${def==null?'':` • defrost ${def.toFixed(0)}`}`);
@@ -1278,9 +1468,10 @@ function renderWinterBoard(sourceBoard){if(!sourceBoard)return;ghostRenderWeathe
   if(w.__nowUnavailable){if(winterScoreFrame!=null){cancelAnimationFrame(winterScoreFrame);winterScoreFrame=null;}winterScoreShown=null;$('winterScore').textContent='—';$('winterScoreRing').style.setProperty('--score',0);$('winterSparkFoot').textContent='Waiting for current vehicle measurements';}
   else if(winterMode==='now'){$('winterSparkSvg').setAttribute('aria-label','Actual recorded measured-only Right Now readiness history');}
   else {$('winterSparkSvg').setAttribute('aria-label','Actual recorded learned Next Departure readiness history');}
-  /* Level/status label handled by winterApplyReadinessTheme(). */$('winterConfidence').textContent=`${w.confidence_label||'LOW'} CONFIDENCE`;$('winterConfidence').className=`tiny-pill ${w.confidence_label==='HIGH'?'good':''}`;$('winterSubline').textContent=`Pack ${wf(c.pack_f)} · outside ${wf(c.outside_f)} · ${t.current_margin_f==null?'margin learning':`${t.current_margin_f>=0?'+':''}${Number(t.current_margin_f).toFixed(1)}°F above outside`}`;winterRenderSmartBanner(w);$('winterNowMeta').textContent=`● Now · pack ${wf(c.pack_f)} · outside ${wf(c.outside_f)}`;$('winterHeaterMeta').textContent=`● Heater · ${c.heater_on?'ON':'OFF'}${c.preconditioning?' · preconditioning':''}`;$('winterDepartureMeta').textContent=`● Departure · ${d.departure_ts?tm(d.departure_ts):'learning'}`;
+  const forecastConfidence=renderWinterForecasts(w)?'LOW':w.confidence_label||'LOW';
+  /* Level/status label handled by winterApplyReadinessTheme(). */$('winterConfidence').textContent=`${forecastConfidence} CONFIDENCE`;$('winterConfidence').className=`tiny-pill ${forecastConfidence==='HIGH'?'good':''}`;$('winterSubline').textContent=`Pack ${wf(c.pack_f)} · outside ${wf(c.outside_f)} · ${t.current_margin_f==null?'margin learning':`${t.current_margin_f>=0?'+':''}${Number(t.current_margin_f).toFixed(1)}°F above outside`}`;winterRenderSmartBanner(w);$('winterNowMeta').textContent=`● Now · pack ${wf(c.pack_f)} · outside ${wf(c.outside_f)}`;$('winterHeaterMeta').textContent=`● Heater · ${c.heater_on===true?'ON':c.heater_on===false?'OFF':'UNKNOWN'}${c.preconditioning?' · preconditioning':''}`;$('winterDepartureMeta').textContent=`● Departure · ${d.departure_ts?tm(d.departure_ts):'learning'}`;
   const sb=w.score_breakdown||{},parts=Array.isArray(sb.components)?sb.components:[],penalty=Number(sb.total_penalty||0),human=Array.isArray(sb.human_penalties)?sb.human_penalties:[],checks=Array.isArray(sb.human_checks)?sb.human_checks:[];const pt=$('winterPenaltyTotal');if(pt){pt.textContent=penalty<.05?'NO SCORE HITS':`-${penalty.toFixed(1)} POINT${Math.abs(penalty-1)<.05?'':'S'}`;pt.className=penalty<.05?'full':'';}const hn=$('winterHumanNote');if(hn){hn.innerHTML=penalty<.05?'<b>No active readiness limiters.</b> GHOST is awarding the full available Winter Score.':`<b>These are the active conditions reducing winter readiness.</b> Every point hit below adds up to the score shown at right.`;}if(winterMode==='now'&&w.__nowReferenceNote&&hn)hn.innerHTML+='<br><small>Current thermal/SOC inputs; arrival reserve is a conditional reference commute, not a verified route.</small>';const pl=$('winterPenaltyList');if(pl){pl.innerHTML=human.length?human.map(x=>`<div class="winter-hit ${esc(x.severity||'warn')}"><div class="winter-hit-top"><span class="winter-hit-label">${esc(x.label||'READINESS LIMITER')}</span><strong class="winter-hit-points">-${Number(x.score_penalty||0).toFixed(1)} PTS</strong></div><span class="winter-hit-value">${esc(x.value||x.state||'')}</span><small class="winter-hit-detail">${esc(x.detail||'')}</small></div>`).join(''):'<div class="winter-hit"><div class="winter-hit-top"><span class="winter-hit-label">NO ACTIVE READINESS LIMITERS</span><strong class="winter-hit-points" style="color:#64e9ac">FULL</strong></div><span class="winter-hit-value">100-point conditions satisfied</span><small class="winter-hit-detail">GHOST is not subtracting points from the Winter Score right now.</small></div>';}const liveChecks=checks.filter(x=>!String(x.key||'').startsWith('score_'));const sideKeys=new Set(['pack_forecast','outside_air','departure_pack','arrival_reserve','departure_soc','schedule','next_trip','telemetry','power_state']);const card=x=>`<div class="winter-check ${esc(x.severity||'info')}" data-key="${esc(x.key||'')}" title="${esc(x.detail||'')}"><div class="winter-check-head"><span class="winter-check-label">${esc(x.label||'CHECK')}</span><span class="winter-check-state">${esc(x.state||'MONITOR')}</span></div><strong class="winter-check-value">${esc(x.value==null?'—':String(x.value))}</strong><small class="winter-check-detail">${esc(x.detail||'')}</small></div>`;const mainChecks=liveChecks.filter(x=>!sideKeys.has(String(x.key||''))),sideChecks=liveChecks.filter(x=>sideKeys.has(String(x.key||'')));const cgm=$('winterCheckGridMain');if(cgm)cgm.innerHTML=mainChecks.length?mainChecks.map(card).join(''):'<div class="empty">Supporting readiness checks are still learning.</div>';const cgs=$('winterCheckGridSide');if(cgs)cgs.innerHTML=sideChecks.length?sideChecks.map(card).join(''):'<div class="empty">Live conditions are still learning.</div>';const sm=$('winterScoreMath');if(sm){sm.innerHTML=`GHOST ${winterMode==='now'?'Right Now':'Next Departure'} Score: <b>100</b> − <b>${penalty.toFixed(1)}</b> = <b>${Number(sb.score_unrounded ?? w.score ?? 0).toFixed(1)}</b> · exact score; only active readiness limiters reduce it.`;}
-  const ff=w.forecast||[];renderForecastCard('wf1',ff.find(x=>x.hours===1));renderForecastCard('wf3',ff.find(x=>x.hours===3));renderForecastCard('wf6',ff.find(x=>x.hours===6));const cold=w.coldest||{};$('wfcoldtime').textContent=cold.target_ts?tm(cold.target_ts):'—';$('wfcoldpack').textContent=wf(cold.pack_f);$('wfcoldoutside').textContent=wf(cold.outside_f);$('wfcoldmargin').textContent=cold.margin_f==null?'—':`${cold.margin_f>=0?'+':''}${Number(cold.margin_f).toFixed(1)}°F`;$('wfcoldrange').textContent=wrange(cold.range_f);$('winterWeatherSource').textContent=`Weather · ${weather.source||'ambient fallback'}${weather.status?` · ${weather.status}`:''}`;$('winterThermalSource').textContent=`Thermal retention · ${t.retention_samples||0} parked events`;
+  const cold=w.coldest||{};
   $('heaterDirect').textContent=c.heater_on?'ON':'OFF';$('heaterPre').textContent=c.preconditioning?'ON':'OFF';$('heaterPackPower').textContent=wkw(c.pack_kw);$('heaterNeed').textContent=d.precondition_start_ts?'RECOMMENDED':c.heater_on?'ACTIVE':'NOT NEEDED';$('heaterHeadline').textContent=c.heater_on?'HEATER ACTIVE':d.precondition_start_ts?'WARM-UP RECOMMENDED':'HEATER OFF · NOT NEEDED';$('heaterExplain').textContent=`Pack ${wf(c.pack_f)} · ${t.current_margin_f==null?'ambient margin learning':`${Number(t.current_margin_f).toFixed(1)}°F above outside`}.`;$('heaterCallout').textContent=c.heater_on?'Direct battery-heater sensor confirms ON.':d.precondition_start_ts?`Suggested start ${tm(d.precondition_start_ts)} based on learned thermal behavior.`:'Direct heater sensor confirms OFF.';
   $('packAverage').textContent=wf(c.pack_f);$('packRange').textContent=c.module_min_f==null||c.module_max_f==null?'—':`${wf(c.module_min_f)} → ${wf(c.module_max_f)}`;$('packSpread').textContent=wf(c.module_spread_f);$('packMove').textContent=c.pack_move_30m_f==null?'—':`${c.pack_move_30m_f>=0?'+':''}${Number(c.pack_move_30m_f).toFixed(1)}°F over 30 min`;$('packHeadline').textContent=c.pack_f!=null&&c.outside_f!=null&&c.pack_f>c.outside_f+5?'PACK WARM AND STABLE':'PACK TRACKING AMBIENT';$('packExplain').textContent=`Pack is ${wf(c.pack_f)} with ${wf(c.module_spread_f)} module spread.`;
   $('hvacBadge').textContent=c.climate_on?'ON':'OFF';$('hvacHeadline').textContent=c.climate_on?'CABIN HVAC ACTIVE':'CABIN HVAC OFF';$('hvacTemps').textContent=`${wf(c.cabin_f)} → ${wf(c.cabin_target_f)}`;$('hvacDirect').textContent=c.climate_on?'ON':'OFF';$('hvacPre').textContent=c.preconditioning?'ON':'OFF';$('hvacClimate').textContent=c.climate_on?'ACTIVE':'IDLE';$('hvacExplain').textContent=c.cabin_target_f==null?`Cabin ${wf(c.cabin_f)}.`:`Cabin ${wf(c.cabin_f)} versus ${wf(c.cabin_target_f)} target.`;
@@ -1288,7 +1479,7 @@ function renderWinterBoard(sourceBoard){if(!sourceBoard)return;ghostRenderWeathe
   const wu=w.live_warmup||{};const wuMove=wu.move_20m_f==null?'—':`${Number(wu.move_20m_f)>=0?'+':''}${Number(wu.move_20m_f).toFixed(1)}°F`;const wuRate=wu.heat_rate_f_per_hr==null?'—':`${Number(wu.heat_rate_f_per_hr)>=0?'+':''}${Number(wu.heat_rate_f_per_hr).toFixed(1)}°F/hr`;$('warmupState').textContent=wu.active?'ACTIVE':'IDLE';$('warmupState').style.color=wu.active?'#69e8b2':'#75a6bd';$('warmupPack').textContent=wf(wu.pack_f??c.pack_f);$('warmupMove').textContent=wuMove;$('warmupMove').className=wu.move_20m_f!=null&&Number(wu.move_20m_f)>0?'good':'';$('warmupRate').textContent=wuRate;$('warmupRate').className=wu.heat_rate_f_per_hr!=null&&Number(wu.heat_rate_f_per_hr)>0?'hot':'';$('warmupElapsed').textContent=wu.active?welapsed(wu.elapsed_sec):'—';
   $('thermalPlanBadge').textContent=w.confidence_label||'LEARNING';$('thermalPlanHeadline').textContent=t.coldest_margin_f!=null&&t.coldest_margin_f>5?'PACK RETAINS A STRONG OUTSIDE-AIR MARGIN':'MONITOR PACK-TO-AIR MARGIN';$('thermalPlanExplain').textContent=t.coldest_margin_f==null?'GHOST is still learning thermal retention.':`Coolest estimate ${wf(cold.pack_f)} · ${cold.margin_f>=0?'+':''}${Number(cold.margin_f).toFixed(1)}°F versus outside.`;$('thermalPlanCallout').textContent=w.action||'Thermal plan is learning.';$('thermalCoolest').textContent=cold.target_ts?`${tm(cold.target_ts)} · ${wf(cold.pack_f)}`:'—';$('thermalMargin').textContent=cold.margin_f==null?'—':`${cold.margin_f>=0?'+':''}${Number(cold.margin_f).toFixed(1)}°F`;$('thermalRetention').textContent=t.retention_k_per_hr==null?'LEARNING':`${Number(t.retention_k_per_hr).toFixed(4)}/h · ${t.retention_samples} events`;
   $('seasonBadge').textContent=t.season||'SEASON';$('seasonHeadline').textContent=c.pack_f!=null&&c.outside_f!=null&&c.pack_f>=c.outside_f?'PACK TEMPERATURE NORMAL':'PACK BELOW OUTSIDE AIR';$('seasonExplain').textContent=`Pack ${wf(c.pack_f)}; forecast low ${wf(weather.forecast_low_f)}.`;$('seasonMargin').textContent=t.current_margin_f==null?'—':`${t.current_margin_f>=0?'+':''}${Number(t.current_margin_f).toFixed(1)}°F`;$('seasonLow').textContent=wf(weather.forecast_low_f);$('seasonWeather').textContent=weather.source||'ambient fallback';$('seasonCallout').textContent=w.action||'No action calculated.';
-  $('departureBadge').textContent=d.status||'LEARNING';$('departureHeadline').textContent=d.arrival_soc!=null&&d.arrival_soc>=20?'SOC AND THERMAL PLAN READY':'DEPARTURE PLAN LEARNING';$('departureWhen').textContent=d.departure_ts?dt(d.departure_ts):'LEARNING';const dl=d.departure_learning||{};$('departureSchedule').textContent=dl.routine_text?`${dl.routine_text} · ${Number(dl.confidence||0).toFixed(0)}% learned`:(dl.anchor_text?`${dl.anchor_text} seed · learning`:'LEARNING');$('departurePattern').textContent=d.probability==null?(d.departure_class||'LEARNING'):`${d.departure_class||'LIKELY'} · ${(Number(d.probability)*100).toFixed(0)}%`;$('departureSocTarget').textContent=d.departure_soc==null?'—':`${Number(d.departure_soc).toFixed(0)}% → target ${Number(d.charge_target_soc||80).toFixed(0)}%`;$('departureArrival').textContent=d.arrival_soc==null?'—':`${Number(d.arrival_soc).toFixed(0)}%`;$('departurePack').textContent=wf(d.departure_pack_f);$('departureWarmup').textContent=d.precondition_start_ts?`${tm(d.precondition_start_ts)} · ${d.precondition_minutes||'—'} min`:'NOT EXPECTED';
+  $('departureBadge').textContent=d.status||'LEARNING';$('departureHeadline').textContent=d.arrival_soc!=null&&d.arrival_soc>=20?'SOC AND THERMAL PLAN READY':'DEPARTURE PLAN LEARNING';$('departureWhen').textContent=d.departure_ts?dt(d.departure_ts):'LEARNING';const dl=d.departure_learning||{};$('departureSchedule').textContent=dl.routine_text?`${dl.routine_text} · ${Number(dl.confidence||0).toFixed(0)}% learned`:(dl.anchor_text?`${dl.anchor_text} seed · learning`:'LEARNING');$('departurePattern').textContent=d.probability==null?(d.departure_class||'LEARNING'):`${d.departure_class||'LIKELY'} · ${(Number(d.probability)*100).toFixed(0)}%`;$('departureSocTarget').textContent=d.departure_soc==null?'—':`${Number(d.departure_soc).toFixed(0)}% → target ${Number(d.charge_target_soc||80).toFixed(0)}%`;$('departureArrival').textContent=d.arrival_soc==null?'—':`${Number(d.arrival_soc).toFixed(0)}%`;$('departurePack').textContent=wf(d.departure_pack_f);wrangeInfo($('departurePack'),d.range_evidence,d.range_f);$('departureWarmup').textContent=d.precondition_start_ts?`${tm(d.precondition_start_ts)} · ${d.precondition_minutes||'—'} min`:'NOT EXPECTED';
   const tripPreview=w.trip_energy_preview||{};
   if($('tripDemand24h'))$('tripDemand24h').textContent=tripPreview.route_soc_demand_pp!=null?`${Number(tripPreview.route_soc_demand_pp).toFixed(1)}% demand · ${tripPreview.trip_count} leg${tripPreview.trip_count===1?'':'s'} · ${tripPreview.mode==='DIRECT_OBSERVED_ORIGIN'?'DIRECT':'CONDITIONAL'}`:'INSUFFICIENT ROUTE EVIDENCE';
   if($('tripDemandNote'))$('tripDemandNote').textContent=tripPreview.note||'Read-only historical route scenario. Not used in Winter Score.';$('departureExplain').textContent=dl.message||((d.reasons||[])[0])||'Learned charge, thermal and commute margins look normal.';
@@ -7425,7 +7616,7 @@ function renderDelta3(d){
   }
 }
 
-function render(d){DATA=d;const l=d.latest||{},src=d.source||{},sum=d.summary||{};renderTopOps(d);renderDelta3(d);const sourceOk=['connected','collecting'].includes(src.status);$('sourceDot').className=`health-dot ${sourceOk?'':'warn'}`;$('sourceHealth').textContent=sourceOk?'SOURCE CONNECTED':'SOURCE CHECK';$('sourceHealthSub').textContent=src.active==='tessie_api'?'Tessie API • cached reads':src.active==='teslamate_mqtt'?'TeslaMate MQTT':(src.status||'waiting for telemetry');$('dbHealthSub').textContent=`SQLite • ${bytes(sum.db_size_bytes)} • ${nfmt(d.telemetry_rows)} rows`;$('trainHealthSub').textContent=sum.last_train_at?`${ago(sum.last_train_at)} • ${nfmt(d.models.reduce((a,m)=>a+(m.rows||0),0))} model rows`:'waiting for first cycle';$('trainDot').className=`health-dot ${d.training?.status==='running'?'warn':''}`;$('onlinePill').textContent='● AI ONLINE';
+function render(d){DATA=d;const l=d.latest||{},src=d.source||{},sum=d.summary||{};renderTopOps(d);renderDelta3(d);const sourceOk=['connected','collecting'].includes(src.status);$('sourceDot').className=`health-dot ${sourceOk?'':'warn'}`;$('sourceHealth').textContent=sourceOk?'SOURCE CONNECTED':'SOURCE CHECK';$('sourceHealthSub').textContent=src.active==='tessie_api'?'Tessie API • cached reads':src.active==='teslamate_mqtt'?'TeslaMate MQTT':(src.status||'waiting for telemetry');$('dbHealthSub').textContent=`SQLite • ${bytes(sum.db_size_bytes)} • ${nfmt(d.telemetry_rows)} rows`;$('trainHealthSub').textContent=sum.last_train_at?`${ago(sum.last_train_at)} • ${nfmt(d.models.reduce((a,m)=>a+(m.rows||0),0))} model rows`:'waiting for first cycle';$('trainDot').className=`health-dot ${d.training?.status==='running'?'warn':''}`;
 $('liveBadge').textContent=l.age_seconds==null?'WAITING':l.age_seconds<300?'LIVE':'CACHED';$('heroSoc').textContent=val(l.battery_level,'%');$('heroSocBar').style.width=`${Math.max(0,Math.min(100,Number(l.battery_level||0)))}%`;$('heroOutside').textContent=val(l.outside_temp_f,'°F');$('heroCabin').textContent=val(l.inside_temp_f,'°F');$('heroPack').textContent=val(l.battery_temp_f,'°F');$('heroClimate').textContent=`climate ${l.climate_on?'ON':'OFF'} • ${l.preconditioning?'preconditioning':'idle'}`;setPredictionHero(d.predictions);
 $('kReadiness').textContent=`${sum.readiness||0}%`;$('kReadinessSub').textContent=(sum.promoted_models||0)?`${sum.promoted_models} production model${sum.promoted_models===1?'':'s'}`:'collecting evidence';$('kPipeline').textContent=d.training?.status==='running'?'TRAINING':'READY';$('kPipelineSub').textContent=d.training?.status==='running'?'AI cycle in progress':'local pipeline nominal';$('kProduction').textContent=sum.promoted_models||0;$('kProductionSub').textContent=`${d.models.length-(sum.promoted_models||0)} learning / validating`;$('kImproving').textContent=sum.improving_models||0;$('kEvidence').textContent=nfmt(sum.training_evidence);$('kEvidenceSub').textContent=`${Number(d.dataset_span_days||0).toFixed(1)} days of local span`;const lm=sum.latest_model;$('kLatest').textContent=lm?lm.label:'—';$('kLatestSub').textContent=lm?`Gen ${lm.generation} • ${ago(lm.trained_at)}`:'no training run yet';
 const cps=d.checkpoints||[];renderTrend(cps);if(cps.length>=2){const a=cps[cps.length-2].overall||0,b=cps[cps.length-1].overall||0;$('trendBadge').textContent=`${b>=a?'↑':'↓'} ${Math.abs(b-a)} pts latest`;$('trendBadge').className=`tiny-pill ${b>=a?'good':''}`}else{$('trendBadge').textContent=cps.length?'1 CHECKPOINT':'NO CHECKPOINTS';$('trendBadge').className='tiny-pill'}$('modelGrid').innerHTML=d.models.map(m=>modelCard(m)).join('');renderHeatmap(d);renderPipeline(d);renderInsights(d);renderSecondary(d);renderTruth(d);renderThermal(d)}
@@ -7468,8 +7659,14 @@ function applyRequestedViewFromUrl(){
     }
   }catch(e){console.warn('view URL handling failed',e)}
 }
-document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>switchView(t.dataset.view)));
-document.querySelectorAll('[data-jump]').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.jump)));
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{
+  switchView(t.dataset.view);
+  if(t.dataset.view==='neural4'&&!document.hidden)refreshNeuralV4();
+}));
+document.querySelectorAll('[data-jump]').forEach(b=>b.addEventListener('click',()=>{
+  switchView(b.dataset.jump);
+  if(b.dataset.jump==='neural4'&&!document.hidden)refreshNeuralV4();
+}));
 $('trainBtn').addEventListener('click',trainNow);
 $('refreshBtn').addEventListener('click',refresh);
 for(const id of ['backfillBtn','backfillBtn2','backfillBtn3'])if($(id))$(id).addEventListener('click',backfillNow);
@@ -7478,14 +7675,14 @@ if($('n4TrainBtn'))$('n4TrainBtn').addEventListener('click',trainNeuralV4);
 applyRequestedViewFromUrl();
 const TIC_COMPANION_MODE=document.documentElement.classList.contains('tic-companion');
 refresh();
-if(!TIC_COMPANION_MODE||document.getElementById('view-neural4')?.classList.contains('active'))refreshNeuralV4();
+if(!document.hidden&&document.getElementById('view-neural4')?.classList.contains('active'))refreshNeuralV4();
 
-setInterval(refresh,TIC_COMPANION_MODE?10000:5000);
+setInterval(()=>{if(!document.hidden)refresh();},TIC_COMPANION_MODE?10000:15000);
 setInterval(()=>{
-  if(!TIC_COMPANION_MODE||document.getElementById('view-neural4')?.classList.contains('active')){
+  if(!document.hidden&&document.getElementById('view-neural4')?.classList.contains('active')){
     refreshNeuralV4();
   }
-},TIC_COMPANION_MODE?5000:2000);
+},30000);
 
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)return;
@@ -7523,5 +7720,918 @@ document.addEventListener('visibilitychange',()=>{
   <a id="ticNavThermal" href="/?companion=1&view=thermal">Thermal</a>
   <a id="ticNavMore" href="/?companion=1&view=morning&menu=1">More</a>
 </nav>
+
+<!-- GHOST-INLINE-INTELLIGENCE-V1 DOCK -->
+<script>
+/* GHOST-INLINE-INTELLIGENCE-V1 */
+(()=>{
+'use strict';
+const INTEL_URL=location.origin;
+const $=(s,root=document)=>root.querySelector(s);
+let pending=null,bridge=null,latest=null,run=0;
+function findAnchor(){
+ const scope=$('#view-morning') || document;
+ const els=scope.querySelectorAll('div,span,p,small,strong,h1,h2,h3');
+ for(const e of els){
+  if(e.children.length || !e.textContent)continue;
+  const t=e.textContent.replace(/\s+/g,' ').trim();
+  if(/WINTER READINESS/i.test(t)&&/FIRST PRIORITY/i.test(t)&&t.length<130)return e;
+ }
+ return null;
+}
+function safeNum(v,d=1){const n=Number(v);return v===null||v===undefined||!Number.isFinite(n)?null:n.toFixed(d)}
+function unit(v,u,d=1){const n=safeNum(v,d);return n===null?'unknown':n+u}
+function makeDock(){
+ const caption=findAnchor();
+ if(!caption)return null;
+ const root=document.createElement('section'); root.id='gaiDock';root.setAttribute('aria-label','GHOST Intelligence');
+ root.innerHTML=`<div class="gaiHead"><span class="gaiDot"></span><span class="gaiTitle">GHOST AI INSIGHT</span><span class="gaiState" id="gaiState">Reading live telemetry…</span><div class="gaiActions"><button type="button" id="gaiExpand" aria-expanded="false">Expand ▾</button><button type="button" id="gaiAskToggle">Ask AI</button><a class="gaiButton" href="${INTEL_URL}/" target="_blank" rel="noopener noreferrer">Full AI ↗</a></div></div><div class="gaiSummary" id="gaiSummary">Connecting to GHOST winter readiness…</div><div class="gaiMore" id="gaiMore"></div><form class="gaiAsk" id="gaiForm"><div class="gaiAskLine"><input id="gaiQuestion" class="gaiQuestion" autocomplete="off" maxlength="350" placeholder="Ask about charging, temperatures, trips, models…" aria-label="Ask GHOST AI"/><button type="submit" id="gaiSend">Ask GHOST →</button></div><span class="gaiSource">Questions are answered by the separate private GHOST Intelligence service. A temporary tab may open to reach the local model securely.</span></form><div class="gaiAnswer" id="gaiAnswer" role="status" aria-live="polite"></div>`;
+ caption.parentNode.insertBefore(root,caption);
+ $('#gaiExpand',root).onclick=()=>{const open=root.classList.toggle('gaiExpanded');$('#gaiExpand',root).textContent=open?'Collapse ▴':'Expand ▾';$('#gaiExpand',root).setAttribute('aria-expanded',String(open));};
+ $('#gaiAskToggle',root).onclick=()=>{root.classList.toggle('gaiAsking');root.classList.add('gaiExpanded');$('#gaiExpand',root).textContent='Collapse ▴';$('#gaiExpand',root).setAttribute('aria-expanded','true');if(root.classList.contains('gaiAsking'))$('#gaiQuestion',root).focus();};
+ $('#gaiForm',root).onsubmit=sendQuestion;
+ return root;
+}
+/* GHOST-INLINE-POWER-ANOMALY-V2: same-origin winter data only. */
+function gaiLiveChecks(w){
+ const c=w.current||{},ctx=w.readiness_context||{},cp=ctx.charging_path||{},ts=ctx.thermal_support||{};
+ const items=[];let line='';const details=[];
+ const num=v=>(v===null||v===undefined||!Number.isFinite(Number(v)))?null:Number(v);
+ const state=String(c.charging_state||'').toLowerCase();
+ if(state==='charging'){
+  const wall=num(c.wall_kw),pack=num(c.pack_kw),aux=num(c.nonpack_kw);
+  if(wall!==null&&wall>0){
+   line=`Charging input ~${Math.round(wall*1000).toLocaleString()} W.`;
+   let sentence=`CHARGING POWER  GHOST-reported AC charging input: ~${Math.round(wall*1000).toLocaleString()} W (${wall.toFixed(2)} kW). This is vehicle-derived, not an independent wall meter.`;
+   if(pack!==null)sentence+=` Net battery-pack electrical flow: ${(pack*1000).toFixed(0)} W (not wall input).`;
+   if(aux!==null)sentence+=` Estimated non-pack portion: ${(aux*1000).toFixed(0)} W.`;
+   details.push(sentence);
+  }else{
+   line='Charging reported; watts unavailable from winter telemetry.';
+   details.push('CHARGING POWER  Charging is reported but this winter report lacks a usable input-power value. Ask GHOST for a voltage × current estimate if the source fields are available.');
+  }
+ }else if(state){details.push(`CHARGING POWER  Tesla currently reports ${state}; do not use pack power as a wall charging estimate.`);}
+ if(ts.not_enough_power_to_heat===true)items.push('Tesla reports insufficient power to heat while charging.');
+ if(ts.battery_heater_no_power===true)items.push('Tesla reports battery-heater power unavailable.');
+ const spread=num(c.module_spread_f);
+ if(spread!==null&&spread>12)items.push(`Battery module temperature spread is ${spread.toFixed(1)}°F (watch for persistence).`);
+ else if(spread!==null&&spread>6)items.push(`Battery module temperature spread is elevated at ${spread.toFixed(1)}°F.`);
+ if(String(cp.state||'').toUpperCase()==='LIMITED' && state==='charging')items.push('Charging path reports LIMITED; review actual versus requested current.');
+ if(w.parked_scenario_active===true && (c.heater_on===true||c.climate_on===true))items.push('Check scenario consistency: passive forecast while climate or heater reports ON.');
+ // Preconditioning plus cabin HVAC with heater OFF is normal and never flagged.
+ details.push('ANOMALY SCAN  '+(items.length?items.map((v,i)=>`${i+1}. ${v}`).join('  |  '):'No flags in the available live thermal/charging rules. This does not rule out other faults.'));
+ if(items.length)line+=` ${items.length} anomaly watch item${items.length===1?'':'s'}.`;
+ return {summary:line.trim(),details};
+}
+
+function formatReport(w){
+ const c=w.current||{}, f=Array.isArray(w.forecast)?w.forecast:[], t=w.thermal||{};
+ const pack=safeNum(c.pack_f),outside=safeNum(c.outside_f),soc=safeNum(c.soc,0),score=safeNum(w.now_score?.score);
+ const now=[];
+ if(pack!==null)now.push(`Pack ${pack}°F`);
+ if(outside!==null)now.push(`outside ${outside}°F`);
+ if(soc!==null)now.push(`battery ${soc}%`);
+ if(score!==null)now.push(`readiness ${score}/100`);
+ let line=now.length?now.join(' · ')+'.':'Waiting for measured pack and readiness values.';
+ const warnings=[];
+ if(c.heater_on===true)warnings.push('The direct battery-heater signal reports ON.');
+ else if(c.heater_on===false && c.climate_on===true)warnings.push('Cabin climate is active; the direct battery heater is OFF.');
+ else if(c.heater_on===false)warnings.push('Direct battery heater reports OFF.');
+ if(c.preconditioning===true && c.heater_on!==true)warnings.push('Tesla conditioning alone is not evidence of battery heating.');
+ const mode=String(w.parked_scenario_kind||'none');
+ if(mode!=='none')warnings.push(`The current outlook uses the ${mode.replaceAll('_',' ')} scenario.`);
+ if(warnings.length)line+=' '+warnings.join(' ');
+ const forecasts=f.filter(x=>[1,3,6].includes(Number(x.hours))).map(x=>`${x.hours}h: ${unit(x.pack_f,'°F')}`).join('  ·  ');
+ const details=[];
+ if(forecasts)details.push(`PACK OUTLOOK  ${forecasts}`);
+ if(mode!=='none')details.push('Forecasts are conditional on the vehicle maintaining the current parking, climate and charging state.');
+ const learning=w.thermal_learning||{};if(learning.status)details.push(`THERMAL EVIDENCE  ${learning.independent_sessions||0} independent parking sessions · ${learning.status.toLowerCase()}.`);
+ const exp=w.departure||{}; if(exp.departure_ts){const when=new Date(Number(exp.departure_ts)*1000);if(!Number.isNaN(when.getTime()))details.push(`NEXT DEPARTURE  ${when.toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'})}; forecast is distinct from the current readiness score.`)}
+ const checks=gaiLiveChecks(w);
+ if(checks.summary)line+=' '+checks.summary;
+ details.push(...checks.details);
+ return {short:line,more:details.join('\n\n')};
+}
+async function update(){
+ const root=$('#gaiDock');if(!root)return;
+ const seq=++run;
+ try{
+  const response=await fetch('/api/v3/winter',{cache:'no-store',credentials:'same-origin'});
+  if(!response.ok)throw Error(`HTTP ${response.status}`);
+  const data=await response.json();if(seq!==run)return;
+  latest=data;
+  const report=formatReport(data); // GHOST-INLINE-BRIEFING-V3
+  let ai=null;
+  try { const ar=await fetch('/api/v3/intelligence/briefing',{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(3500)});if(ar.ok)ai=await ar.json();}catch(e){}
+  // GHOST-INSIGHT-READABLE-V3.1: prose and current facts are deliberately separate.
+  const text=typeof ai?.text==='string'?ai.text.trim():'';
+  const badFormat=/\*\*|(^|\n)\s*[-*#]\s|(^|\n)\s*\d+[.)]\s/.test(text);
+  const usable=ai&&ai.mode==='local_qwen'&&ai.stale===false&&text&&!badFormat;
+  const rightNow=safeNum(data.now_score?.score,1);
+  const departure=safeNum(data.score,1);
+  const c=data.current||{},powerKw=Number(c.wall_kw),packKw=Number(c.pack_kw);
+  const isCharging=String(c.charging_state||'').toLowerCase()==='charging';
+  const verified=[];
+  verified.push(`Right Now readiness: ${rightNow===null?'unavailable':rightNow+'/100'}. Next Departure projection: ${departure===null?'unavailable':departure+'/100'}.`);
+  if(isCharging&&c.wall_kw!=null&&Number.isFinite(powerKw)&&powerKw>0){
+    verified.push(`Vehicle-reported charging input: approximately ${Math.round(powerKw*1000).toLocaleString()} watts (not a wall-meter measurement).`);
+  }else{
+    verified.push(`Charging input: ${isCharging?'not established from current readings':'vehicle not reporting active charging'}.`);
+  }
+  if(isCharging&&c.pack_kw!=null&&Number.isFinite(packKw)){
+    verified.push(`Separate net battery-pack electrical flow: ${Math.round(packKw*1000).toLocaleString()} watts (not charger input).`);
+  }
+  verified.push(`Direct battery heater: ${c.heater_on===true?'ON':c.heater_on===false?'OFF':'unknown'}; cabin climate: ${c.climate_on===true?'ON':c.climate_on===false?'OFF':'unknown'}.`);
+  const retained=report.more.split('\n\n').filter(s=>!/^CHARGING POWER\s|^ANOMALY SCAN\s/.test(s));
+  const checks=typeof gaiLiveChecks==='function'?gaiLiveChecks(data):{details:[]};
+  const scan=checks.details.find(s=>s.startsWith('ANOMALY SCAN'))||'ANOMALY REVIEW  No additional live rule findings available.';
+  $('#gaiSummary',root).style.whiteSpace='pre-line';
+  $('#gaiSummary',root).style.lineHeight='1.65';
+  if(!window.ghostWinterIntelligence)$('#gaiSummary',root).textContent=report.short;
+  window.GhostAnalysis?.render(window.ghostWinterIntelligence);
+  $('#gaiMore',root).textContent='VERIFIED LIVE READINGS\n'+verified.join('\n')+'\n\n'+scan.replace('ANOMALY SCAN  ','ANOMALY REVIEW\n')+(retained.length?'\n\n'+retained.join('\n\n'):'');
+  $('#gaiMore',root).style.lineHeight='1.7';
+  const recorded=Number(ai?.generated_at);
+  const aiTime=Number.isFinite(recorded)&&recorded>0?new Date(recorded*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'unknown time';
+  if(!window.ghostWinterIntelligence)$('#gaiState',root).textContent='LOCAL QWEN · WAITING';
+ }catch(e){$('#gaiState',root).textContent='INSIGHT WAITING';$('#gaiSummary',root).textContent='The intelligence strip could not read the current winter report. Existing readiness remains unchanged.';}
+}
+function setAnswer(text){const root=$('#gaiDock');if(!root)return;root.classList.add('gaiHasAnswer','gaiExpanded');$('#gaiAnswer',root).textContent=text;$('#gaiExpand',root).textContent='Collapse ▴';$('#gaiExpand',root).setAttribute('aria-expanded','true');}
+function sendQuestion(e){
+ e.preventDefault();const root=$('#gaiDock'),input=$('#gaiQuestion',root);
+ const question=input.value.trim();if(!question)return;
+ if(pending){setAnswer('An answer is already in progress. Please wait.');return;}
+ const token=String(Date.now())+'-'+Math.random().toString(36).slice(2);
+ const url=new URL(INTEL_URL+'/');url.searchParams.set('ghost_bridge','1');url.searchParams.set('origin',location.origin);url.searchParams.set('token',token);
+ bridge=window.open(url.toString(),'ghost_ai_'+token,'popup,width=520,height=460');
+ if(!bridge){setAnswer('Your browser blocked the temporary AI tab. Allow popups for this dashboard or open Full AI.');return;}
+ pending={token,question,win:bridge};setAnswer('GHOST AI is reviewing verified telemetry. Waiting for the local model…');
+ setTimeout(()=>{if(pending&&pending.token===token){pending=null;setAnswer('The local AI did not answer in time. Use Full AI to continue; your readiness dashboard is unaffected.');}},360000);
+}
+window.addEventListener('message',e=>{
+ if(!pending||e.origin!==new URL(INTEL_URL).origin||e.source!==pending.win)return;
+ const msg=e.data;
+ if(!msg||msg.token!==pending.token||typeof msg.type!=='string')return;
+ if(msg.type==='ghost-ai-bridge-ready'){
+  try{pending.win.postMessage({type:'ghost-ai-bridge-question',token:pending.token,question:pending.question},e.origin)}catch(err){setAnswer('Unable to send the question to local GHOST AI.');pending=null;}
+ }else if(msg.type==='ghost-ai-bridge-result'){
+  const answer=String(msg.answer||'No answer returned.').replace(/\*\*([^*]+)\*\*/g,'$1').replace(/^\s*-\s+/gm,'• ').replace(/\n{3,}/g,'\n\n');
+  setAnswer(msg.error?`GHOST AI: ${msg.error}`:`${msg.mode==='local_qwen'?'LOCAL QWEN':'VERIFIED EVIDENCE'} · ${answer}`);
+  pending=null;
+ }
+});
+function boot(){
+ if($('#gaiDock'))return;
+ if(!makeDock()){setTimeout(boot,1500);return;}
+ update();setInterval(update,60000);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
+})();
+
+</script>
+
+<!-- GHOST-VOICE-ALERTS-V1 SCRIPT -->
+<script>
+/* GHOST-VOICE-ALERTS-V1 */
+(() => {
+'use strict';
+const TAG='GHOST-VOICE-ALERTS-V1';
+const STORE='ghost-voice-alerts-v1-settings';
+const HISTORY='ghost-voice-alerts-v1-history';
+const POLL_MS=60000; // Tesla samples have been approximately once per minute.
+const HOUR_MS=3600000;
+const VOICE_PREF=['Microsoft Aria','Microsoft Jenny','Microsoft Ava','Google US English','Samantha','Karen','Microsoft Zira','Victoria','Tessa'];
+const $=(sel,root=document)=>root.querySelector(sel);
+const numeric=v=>(v===null||v===undefined||v===''||!Number.isFinite(Number(v)))?null:Number(v);
+function safeLoad(key,fallback){try{const o=JSON.parse(localStorage.getItem(key));return o&&typeof o==='object'?o:fallback;}catch(_){return fallback;}}
+function save(key,obj){try{localStorage.setItem(key,JSON.stringify(obj));}catch(_){}}
+let settings=Object.assign({volume:.75,charging:true,thermal:true,system:true,voice:'auto',hourly:false},safeLoad(STORE,{}));
+let history=safeLoad(HISTORY,[]);if(!Array.isArray(history))history=[];
+let speechArmed=(typeof window!=='undefined'&&'speechSynthesis' in window&&'SpeechSynthesisUtterance' in window), ready=false, activeWarnings=new Map(), latest=null;
+let chargingHits=0, confirmedCharging=false, stoppedHits=0, stopNotified=false;
+let failedPolls=0, inflight=false, hourlyDue=0, lastAlertAt=0, hourlyTimer=null, hourlyClaiming=false;
+let root=null;
+const elapsedLabel=ts=>{try{return new Date(ts).toLocaleString([],{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'});}catch(_){return 'recent';}};
+function record(kind,message,severity){
+  if(history.some(x=>x.message===message&&Date.now()-Number(x.ts||0)<300000))return;
+  history.unshift({kind,message,severity,ts:Date.now()});history=history.slice(0,15);lastAlertAt=Date.now();
+  save(HISTORY,history);renderHistory();
+  if(speechArmed&&settings[kind]!==false) speak('GHOST alert. '+message,kind);
+}
+function spokenVoices(){
+  if(!('speechSynthesis' in window))return [];
+  try{return window.speechSynthesis.getVoices().filter(v=>/^en(?:[-_]|$)/i.test(v.lang||''));}catch(_){return [];}
+}
+function preferredVoice(voices){
+  for(const label of VOICE_PREF){const v=voices.find(x=>(x.name||'').toLowerCase().includes(label.toLowerCase()));if(v)return v;}
+  return voices.find(x=>/^en[-_]US$/i.test(x.lang||''))||voices[0]||null;
+}
+function selectedVoice(){
+  const voices=spokenVoices();
+  if(settings.voice!=='auto')return voices.find(v=>v.voiceURI===settings.voice)||voices.find(v=>v.name===settings.voice)||preferredVoice(voices);
+  return preferredVoice(voices);
+}
+function populateVoices(){
+  const sel=$('#gvaVoiceSelect',root);if(!sel)return;
+  const voices=spokenVoices();sel.replaceChildren();
+  const add=(label,val)=>{const o=document.createElement('option');o.textContent=label;o.value=val;sel.appendChild(o);};
+  add('Automatic · female preferred','auto');
+  for(const voice of voices)add(voice.name+' ('+voice.lang+')'+(voice.localService?'':' · online'),voice.voiceURI||voice.name);
+  sel.value=settings.voice;
+  if(sel.selectedIndex<0){add(voices.length?'Saved voice unavailable · automatic fallback':'Saved voice · waiting for device voices',settings.voice);sel.value=settings.voice;}
+  const meta=$('#gvaVoiceInfo',root);
+  if(meta)meta.textContent=voices.length
+    ? 'Voices come from this device/browser. Preview to choose the most natural female-sounding option.'
+    : 'Browser voices are still loading or unavailable. Voice selection will update when supported.';
+}
+function speak(text,kind,options={}){
+  if(!speechArmed||!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window))return false;
+  // Per-browser deduplication reduces duplicate speech from multiple open tabs.
+  const key='ghost-voice-spoken-'+kind+'-'+text.slice(0,64);
+  if(!options.simulated)try{
+    const last=Number(localStorage.getItem(key)||0);
+    if(kind!=='briefing'&&Date.now()-last<120000)return false;
+    localStorage.setItem(key,String(Date.now()));
+  }catch(_){}
+  try{
+    if(!options.simulated)window.speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text.slice(0,kind==='briefing'?2400:900));
+    const voice=selectedVoice();if(voice)u.voice=voice;
+    u.lang=voice?.lang||'en-US';u.rate=.96;u.pitch=1.02;u.volume=Math.max(0,Math.min(1,Number.isFinite(Number(settings.volume))?Number(settings.volume):.75));
+    if(options.simulated){
+      u.onstart=()=>demoStatus('SIMULATED playback started · selected voice and volume');
+      u.onend=()=>demoStatus('SIMULATED playback completed · test can be repeated');
+      u.onerror=()=>demoStatus('SIMULATED playback could not finish. Check browser audio permission, voice availability and device volume, then retry.');
+    }
+    if(!options.simulated){
+      u.onstart=()=>status('Speaking '+(kind==='briefing'?'verified briefing':'confirmed alert'));
+      u.onend=()=>status('Playback complete');
+      u.onerror=()=>status('Playback interrupted or unavailable; check device audio permission');
+    }
+    window.speechSynthesis.speak(u);
+    return true;
+  }catch(_){return false;}
+}
+// User-triggered simulations share speak(), but never record() or suppression state.
+const SIMULATED_CRITICAL_MESSAGE="Sky, GHOST intelligence systems are online. This is a simulated critical charging alert. I've detected an unexpected interruption in charging power. Your vehicle is not experiencing an actual problem. All monitoring systems are operating normally.";
+function demoStatus(text){const el=$('#gvaDemoStatus',root);if(el)el.textContent=text;}
+function playSimulation(text){
+  if(!speechArmed){demoStatus('Voice OFF. Turn Voice On before playing a SIMULATED test.');return false;}
+  const el=$('#gvaDemoMessage',root);if(el)el.textContent=text;
+  demoStatus('SIMULATED test queued; no real alert or telemetry is created.');
+  if(!speak(text,'simulated',{simulated:true})){demoStatus('SIMULATED test could not start speech in this browser.');return false;}
+  return true;
+}
+function testGhostVoice(){return playSimulation(SIMULATED_CRITICAL_MESSAGE);}
+
+// Shared speech bridge: existing user controls remain authoritative.
+window.ghostWinterVoice={announce(event){
+ const at=Number(event?.observed_at),age=Date.now()/1000-at;
+ if(!Number.isFinite(at)||age<0||age>300)return true;
+ const category=['thermal','charging','system'].includes(event.category)?event.category:'system';
+ if(speechArmed&&settings[category]!==false&&window.speechSynthesis?.speaking&&event.severity!=='CRITICAL')return false;
+ record(category,event.severity+'. '+String(event.message||'').slice(0,650),event.severity==='CRITICAL'?'critical':event.severity==='RECOVERY'?'info':'warning');
+ return true;
+}};
+window.ghostWinterVoice.readCalibration=()=>{
+ if(!speechArmed){status('Turn voice on first');return;}
+ const text=window.GhostAnalysis?.calibrationText(window.ghostWinterIntelligence);
+ if(text)speak(text,'briefing');
+};
+function ageValid(w){
+  const readings=Array.isArray(w?.history)?w.history:[];
+  const observed=Number(w?.source_observed_at)||Math.max(0,...readings.map(p=>Number(p.ts)||0));
+  if(!observed||Date.now()/1000-observed<0||Date.now()/1000-observed>300)return false;
+  const generated=numeric(w?.generated_at),now=Date.now()/1000;
+  return generated!==null&&generated>1e9&&generated<=now+60&&(now-generated)<600;
+}
+function showF(v,n=1){const x=numeric(v);return x===null?'unknown':x.toFixed(n);}
+function departureTime(w){
+  const ts=numeric(w?.departure?.departure_ts);
+  if(ts===null||ts<1000000000||ts*1000<Date.now()-120000)return '';
+  return new Date(ts*1000).toLocaleString([],{weekday:'long',hour:'numeric',minute:'2-digit'});
+}
+function makeStatus(w,short=false){
+  if(!ageValid(w))return short?'GHOST hourly update skipped because Tesla telemetry is not current.':'GHOST is waiting for fresh Tesla telemetry; the readings below may not represent current conditions.';
+  const c=w.current||{},s=String(c.charging_state||'').toLowerCase();
+  const input=numeric(c.wall_kw),pack=numeric(c.pack_f),outside=numeric(c.outside_f);
+  const now=numeric(w?.now_score?.score),future=numeric(w?.score),depart=departureTime(w);
+  const parts=[];
+  if(s==='charging')parts.push(input!==null&&input>=0?'Your Tesla is charging at approximately '+Math.round(input*1000).toLocaleString()+' watts.':'Your Tesla is currently charging.');
+  else if(['complete','charging_complete','fully_charged'].includes(s))parts.push('Your Tesla reports charging is complete.');
+  else if(s)parts.push('Your Tesla is not currently reporting active charging.');
+  else parts.push('Tesla charging status is not available.');
+  if(pack!==null&&outside!==null){
+    const diff=pack-outside;
+    parts.push('The battery pack is '+pack.toFixed(1)+' degrees Fahrenheit, '+(Math.abs(diff)<=1?'about the same as':Math.abs(diff).toFixed(1)+' degrees '+(diff>0?'warmer':'cooler')+' than')+' the outside air'+(short?'.':' at '+outside.toFixed(1)+' degrees.'));
+  }else if(pack!==null)parts.push('The battery pack is '+pack.toFixed(1)+' degrees Fahrenheit.');
+  if(c.heater_on===true)parts.push('The battery heater is on.');
+  else if(c.heater_on===false)parts.push('The battery heater is off.');
+  else parts.push('Battery-heater status is not confirmed.');
+  if(now!==null)parts.push('Right Now readiness is '+now.toFixed(1)+' out of 100.');
+  if(future!==null)parts.push('The projected next-departure readiness is '+future.toFixed(1)+' out of 100'+(depart?' for '+depart:'; the departure time is not available')+'.');
+  else if(depart)parts.push('The next departure is scheduled for '+depart+'.');
+  if(short){const ai=window.ghostWinterIntelligence?.ai,age=Date.now()/1000-Number(ai?.observed_at);const interpretation=window.GhostAnalysis?.speakable(ai,window.ghostWinterIntelligence)?' '+String(ai.text||''):'';return 'GHOST hourly update. '+parts.slice(0,6).join(' ')+interpretation;}
+  return parts.join(' ');
+}
+/* GHOST-VOICE-NATURAL-V2: verified, useful 2–4 sentence status.
+   No Qwen hallucination, no stale claims, no changes to alert decisions. */
+function makeSpokenStatus(w){
+  if(!ageValid(w))return '';
+  const c=w.current||{},state=String(c.charging_state||'').toLowerCase();
+  const pack=numeric(c.pack_f),outside=numeric(c.outside_f),soc=numeric(c.soc),kw=numeric(c.wall_kw);
+  const sentences=[];
+  if(state==='charging'){
+    let line=(kw!==null&&kw>0&&kw<350)
+      ?'Your Tesla is charging at about '+Math.round(kw*1000).toLocaleString()+' watts'
+      :'Your Tesla is charging';
+    if(soc!==null&&soc>=0&&soc<=100)line+=', with '+Math.round(soc)+' percent battery';
+    sentences.push(line+'.');
+  }else if(['complete','charging_complete','fully_charged'].includes(state)){
+    sentences.push('Your Tesla reports charging is complete'+(soc!==null?', at '+Math.round(soc)+' percent battery':'')+'.');
+  }else if(state){
+    sentences.push('Your Tesla is not currently charging'+(soc!==null?', with '+Math.round(soc)+' percent battery':'')+'.');
+  }else if(soc!==null){
+    sentences.push('Your Tesla is at '+Math.round(soc)+' percent battery.');
+  }else{
+    sentences.push('GHOST has fresh vehicle readings, but charging status is unavailable.');
+  }
+  if(pack!==null&&outside!==null){
+    const diff=pack-outside;
+    if(diff>2)sentences.push('The battery pack is around '+Math.round(pack)+' degrees Fahrenheit, about '+Math.round(diff)+' degrees warmer than outside.');
+    else if(diff< -2)sentences.push('The battery pack is around '+Math.round(pack)+' degrees Fahrenheit, about '+Math.round(-diff)+' degrees cooler than outside.');
+    else sentences.push('The battery pack is around '+Math.round(pack)+' degrees Fahrenheit, close to the outside temperature.');
+  }else if(pack!==null){
+    sentences.push('The battery pack is around '+Math.round(pack)+' degrees Fahrenheit.');
+  }
+  // Only treat intelligence findings as current when the live monitoring API
+  // declares fresh telemetry. Do not speak an older cached Qwen commentary.
+  const intel=window.ghostWinterIntelligence;
+  const q=intel?.quality||{},observed=numeric(q.observed_at),generated=numeric(intel?.generated_at);
+  const now=Date.now()/1000;
+  const intelFresh=!!(q.fresh===true&&observed!==null&&generated!==null&&
+    now-observed>=0&&now-observed<=300&&now-generated>=0&&now-generated<=90);
+  const findings=intelFresh&&Array.isArray(intel.active)?intel.active.filter(a=>a&&a.severity!=='RECOVERY'):[];
+  const browserWarnings=[...activeWarnings.values()].filter(x=>x.confirmed);
+  const thermal=findings.some(x=>x.key==='accelerated-cold-soak');
+  if(thermal){
+    sentences.push('GHOST has flagged unusually fast pack cooling; its cause is not confirmed, so check the alert details.');
+  }else if(findings.length||browserWarnings.length){
+    sentences.push('GHOST has an active monitoring alert worth checking on the dashboard.');
+  }else if(c.heater_on===true){
+    sentences.push('The battery heater is running.');
+  }else{
+    const forecast=numeric(w?.score),depart=numeric(w?.departure?.departure_ts);
+    const hours=depart===null?null:(depart-now)/3600;
+    if(hours!==null&&hours>=0&&hours<=12&&forecast!==null&&forecast<80){
+      sentences.push('Next-departure readiness is forecast at about '+Math.round(forecast)+' out of 100.');
+    }else if(c.heater_on===false){
+      sentences.push('The battery heater is off.');
+    }else if(intelFresh){
+      sentences.push('No active findings are reported by the current monitoring checks.');
+    }
+  }
+  return sentences.join(' ');
+}
+function updateStatusLead(w){
+  const dock=$('#gaiDock'),summary=$('#gaiSummary',dock);
+  if(!dock||!summary)return;
+  let intro=$('#gaiVerifiedIntro',dock);
+  if(!intro){intro=document.createElement('div');intro.id='gaiVerifiedIntro';intro.className='gaiVerifiedIntro';intro.setAttribute('aria-label','Live verified vehicle status');summary.insertAdjacentElement('beforebegin',intro);}
+  intro.textContent=makeStatus(w,false);
+}
+/* GHOST-VOICE-CLOCK-HOURLY-V2.2: local top-of-hour, one per hour per browser. */
+const HOURLY_SLOT='ghost-voice-v22-spoken-hour';
+function nextLocalHour(now=Date.now()){
+  const d=new Date(now);
+  d.setHours(d.getHours()+1,0,0,0);
+  return d.getTime();
+}
+function localHourKey(ts){
+  const d=new Date(ts);
+  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),
+    String(d.getDate()).padStart(2,'0'),String(d.getHours()).padStart(2,'0'),
+    String(d.getTimezoneOffset())].join('-');
+}
+function updateHourlyBadge(){
+  const badge=$('#gvaHourlyInfo',root);if(!badge)return;
+  if(!settings.hourly){badge.textContent='Hourly briefing OFF';return;}
+  if(!speechArmed){badge.textContent='Hourly enabled · Voice Off';return;}
+  const ts=hourlyDue||nextLocalHour();
+  badge.textContent='Next short readout at '+new Date(ts).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+' (local time)';
+}
+function scheduleHourlyTick(){
+  if(hourlyTimer!==null){clearTimeout(hourlyTimer);hourlyTimer=null;}
+  if(!speechArmed||!settings.hourly||!hourlyDue)return;
+  hourlyTimer=setTimeout(()=>{
+    hourlyTimer=null;
+    // Request fresh GHOST measurements when the hour arrives, never reuse cached AI text.
+    poll();
+  },Math.max(100,Math.min(HOUR_MS+1000,hourlyDue-Date.now()+300)));
+}
+function armHourly(){
+  // Never speak when the tab first opens or the setting is toggled on.
+  hourlyDue=(speechArmed&&settings.hourly)?nextLocalHour():0;
+  updateHourlyBadge();scheduleHourlyTick();
+}
+async function maybeHourly(w){
+  if(!speechArmed||!settings.hourly||!ready||!hourlyDue||hourlyClaiming)return;
+  const now=Date.now();
+  if(now<hourlyDue)return;
+  // No catch-up speech after waking a suspended tab long after the top of the hour.
+  if(now-hourlyDue>4*60000){armHourly();return;}
+  if(!ageValid(w))return;
+  if(now-lastAlertAt<120000||window.speechSynthesis?.speaking)return;
+  hourlyClaiming=true;
+  const due=hourlyDue,slot=localHourKey(due);
+  const once=()=>{
+    try{
+      if(localStorage.getItem(HOURLY_SLOT)===slot){armHourly();return;}
+      // Mark BEFORE attempting playback so tabs cannot both announce the same hour.
+      localStorage.setItem(HOURLY_SLOT,slot);
+    }catch(_){
+      // Some browsers disable storage; speech still works but tab-level dedupe is limited.
+    }
+    if(speak(makeSpokenStatus(w),'hourly')){
+      armHourly();
+    }else{
+      try{if(localStorage.getItem(HOURLY_SLOT)===slot)localStorage.removeItem(HOURLY_SLOT);}catch(_){}
+    }
+  };
+  try{
+    // Web Locks serialize announcements between tabs when supported.
+    if(typeof navigator!=='undefined'&&navigator.locks?.request){
+      await navigator.locks.request('ghost-voice-hourly-claim',{ifAvailable:true},lock=>{if(lock)once();});
+    }else once();
+  }catch(_){/* A blocked browser lock must not break regular monitoring. */}
+  finally{hourlyClaiming=false;updateHourlyBadge();}
+}
+/* GHOST-VOICE-NATURAL-V1: Manual voice summarizes the same fresh verified telemetry. */
+function readVerifiedStatus(){
+  if(!speechArmed){status('Turn voice on first');return;}
+  if(!latest||!ageValid(latest)){
+    status('Waiting for fresh Tesla readings; nothing was spoken.');
+    poll();
+    return;
+  }
+  // Visible exact readings remain available; short speech uses the same verified source.
+  // Speak directly on the click gesture; an asynchronous fetch can lose speech permission.
+  const txt=makeSpokenStatus(latest);
+  if(!txt){status('No verified readings are available');return;}
+  if(!speak(txt,'briefing'))status('This browser could not start speech');
+}
+function readAIAnalysis(){
+  // GHOST-LIVE-ANALYSIS-VOICE-V1: a fresh measured status is always speakable
+  // even if the slower Qwen briefing remains historical. Never read stale
+  // cached Qwen as though it describes current vehicle conditions.
+  if(!speechArmed){status('Turn voice on first');return;}
+  if(!latest||!ageValid(latest)){
+    status('Waiting for fresh Tesla readings. Older analysis was not spoken.');
+    poll();window.GhostAnalysis?.requestRefresh?.();return;
+  }
+  const current=makeSpokenStatus(latest);
+  if(!current){status('No verified current readings are available');return;}
+  const intel=window.ghostWinterIntelligence;
+  const ai=intel?.ai;
+  const story=typeof freshCoolingStory==='function'?freshCoolingStory(intel,latest):null;
+  const qwenFresh=window.GhostAnalysis?.speakable?.(ai,intel)===true;
+  const now=Date.now()/1000,quality=intel?.quality||{};
+  const observed=numeric(quality.observed_at),generated=numeric(intel?.generated_at);
+  const vehicleObserved=numeric(latest.source_observed_at);
+  const intelFresh=quality.fresh===true && observed!==null && generated!==null &&
+    vehicleObserved!==null && now-observed>=0 && now-observed<=300 &&
+    now-generated>=0 && now-generated<=90 && Math.abs(vehicleObserved-observed)<=300;
+  let spoken=current;
+  if(qwenFresh&&!story){
+    // The original local-Qwen evidence/freshness gate remains authoritative.
+    // Older Qwen text never reaches speech; current measurements always lead.
+    const detail=String(ai.text||'').trim();
+    if(detail)spoken+=' Here is the latest verified local analysis. '+detail.slice(0,480);
+  }else if(intelFresh){
+    const findings=Array.isArray(intel.active)?intel.active.filter(a=>a&&a.severity!=='RECOVERY'):[];
+    const browserWarnings=[...activeWarnings.values()].some(a=>a?.confirmed);
+    // A weather-cooling explanation is already included in makeSpokenStatus
+    // when verified by the existing matching/freshness checks.
+    if(!story&&!findings.length&&!browserWarnings){
+      spoken+=' The latest monitoring checks have no confirmed active alerts.';
+    }
+  }else{
+    spoken+=' A fresh detailed anomaly assessment is not available yet, so I am using current vehicle readings only.';
+  }
+  if(!speak(spoken,'briefing'))status('This browser could not start speech; check voice and audio permissions');
+  else status('Reading fresh verified analysis. Historical Qwen text is not spoken as current.');
+}
+function status(message){const e=$('#gvaStatus',root);if(e)e.textContent=message;}
+function displayCoolingAlert(message){
+  const text=String(message||'');
+  if(!/comparable recorded median\s+-?0(?:\.0+)?°F per hour/i.test(text))return text;
+  return text.replace(/comparable recorded median\s+-?0(?:\.0+)?°F per hour\. Cooling is faster than this baseline, without a confirmed explanation\./i,
+    'Short-interval history has a near-flat median at sensor precision, so a reliable usual cooling rate is not established. Confirm persistence; cause unconfirmed.');
+}
+function renderHistory(){
+  if(!root)return;
+  const list=$('#gvaEvents',root);if(!list)return;
+  list.replaceChildren();
+  if(!history.length){const li=document.createElement('li');li.textContent='No alerts recorded in this browser.';list.appendChild(li);return;}
+  for(const item of history.slice(0,10)){
+    const li=document.createElement('li');if(item.severity==='warning')li.className='gvaSevere';
+    li.textContent=elapsedLabel(item.ts)+' · '+displayCoolingAlert(item.message);li.title=String(item.message||'');list.appendChild(li);
+  }
+}
+function renderActive(){
+  if(!root)return;
+  const active=[...activeWarnings.values()].filter(x=>x.confirmed).map(x=>x.definition)
+    .sort((a,b)=>Number(b.severity==='warning')-Number(a.severity==='warning'));
+  const n=active.length;
+  const cnt=$('#gvaCount',root);if(cnt){cnt.textContent=n?n+' finding'+(n===1?'':'s'):'No active warnings';cnt.classList.toggle('gvaWarn',n>0);}
+  status(!ready?'Waiting for telemetry':speechArmed?'Voice ON · monitoring':'Voice OFF · monitoring');
+  const current=$('#gvaCurrent',root);if(!current)return;
+  current.textContent=n?'Current: '+active.map(x=>x.message).join('  |  '):'Current: No issues detected by available checks.';
+}
+/* GHOST-ANOMALY-EXPANSION-V3: browser-side advisory checks using existing Winter API only.
+   Flags are evidence-qualified; never infer battery heating from Tesla's preconditioning flag. */
+function warningDefinitions(w){
+  const c=w?.current||{},ctx=w?.readiness_context||{},ts=ctx.thermal_support||{},cp=ctx.charging_path||{};
+  const charging=String(c.charging_state||'').toLowerCase()==='charging';
+  const spread=numeric(c.module_spread_f),soc=numeric(c.soc), pack=numeric(c.pack_f);
+  const packMin=numeric(c.module_min_f),packMax=numeric(c.module_max_f);
+  const actual=numeric(cp.actual_a),requested=numeric(cp.requested_a),pilot=numeric(cp.pilot_a);
+  const utilization=numeric(cp.utilization_pct),input=numeric(c.wall_kw),move30=numeric(c.pack_move_30m_f);
+  const departurePack=numeric(w?.departure?.departure_pack_f), arrivalSoc=numeric(w?.departure?.arrival_soc);
+  const departTs=numeric(w?.departure?.departure_ts),until=departTs===null?null:(departTs-Date.now()/1000)/3600;
+  const soon=until!==null&&until>=0&&until<=12;
+  const passive=w?.parked_scenario_active===true&&c.heater_on===false&&c.climate_on===false;
+  const weatherStatus=String(w?.weather?.status||'').toLowerCase();
+  const eligible=(on,key,kind,severity,message,options={})=>({key,kind,severity,on:!!on,eligible:options.eligible!==false,message,samples:options.samples||2});
+  const d=[];
+  d.push(eligible(ts.battery_heater_no_power===true||ts.not_enough_power_to_heat===true,'heater-power','thermal','warning',
+    'Tesla reports a battery-heating power limitation. Check the charging and thermal status.',
+    {eligible:ts.battery_heater_no_power!==undefined||ts.not_enough_power_to_heat!==undefined}));
+  d.push(eligible(spread!==null&&spread>12,'module-spread','thermal','warning',
+    'Battery module temperature spread exceeds twelve degrees Fahrenheit.',{eligible:spread!==null}));
+  d.push(eligible(spread!==null&&spread>6&&spread<=12,'module-spread-watch','thermal','info',
+    'Battery module spread is over six degrees Fahrenheit. GHOST is watching the difference.',{eligible:spread!==null}));
+  d.push(eligible(charging&&String(cp.state||'').toUpperCase()==='LIMITED','charge-limited','charging','warning',
+    'Tesla charging delivery is reported as limited.',{eligible:!!cp.state}));
+  d.push(eligible(charging&&requested!==null&&actual!==null&&requested>=5&&actual>=0&&requested-actual>=4,
+    'charge-current-gap','charging','warning','Charging current is at least four amps below the vehicle request.',
+    {eligible:charging&&requested!==null&&actual!==null&&requested>=5,samples:3}));
+  d.push(eligible(charging&&c.plugged_in===true&&input!==null&&input<0.12&&actual!==null&&actual<1,
+    'charging-near-zero','charging','warning','Tesla reports charging but measured input and actual current are near zero.',
+    {eligible:charging&&input!==null&&actual!==null,samples:3}));
+  d.push(eligible(charging&&requested!==null&&actual!==null&&pilot!==null&&pilot>=5&&requested>pilot+3,
+    'charge-request-pilot','charging','info','Requested charging current exceeds the available pilot current. Check the requested charging settings.',
+    {eligible:charging&&requested!==null&&actual!==null&&pilot!==null,samples:3}));
+  d.push(eligible(charging&&utilization!==null&&utilization>=0&&utilization<0.55&&requested!==null&&requested>=5,
+    'low-charge-utilization','charging','info','Charging current utilization is below fifty-five percent of the reported available request.',
+    {eligible:charging&&utilization!==null&&requested!==null,samples:3}));
+  d.push(eligible(w?.parked_scenario_active===true&&(c.heater_on===true||c.climate_on===true),
+    'passive-mismatch','system','warning','The passive thermal forecast conflicts with an active heater or cabin climate signal.',
+    {eligible:typeof w?.parked_scenario_active==='boolean'&&typeof c.heater_on==='boolean'&&typeof c.climate_on==='boolean'}));
+  d.push(eligible(soc!==null&&soc<=10&&!charging,'critical-charge','charging','warning',
+    'Tesla battery charge is at or below ten percent and the car is not reporting charging.',{eligible:soc!==null&&!!c.charging_state}));
+  d.push(eligible(soc!==null&&soc>10&&soc<=20&&!charging,'low-charge','charging','info',
+    'Tesla battery charge is at or below twenty percent and the car is not reporting charging.',{eligible:soc!==null&&!!c.charging_state}));
+  d.push(eligible(soon&&arrivalSoc!==null&&arrivalSoc<15,'arrival-soc-low','charging','warning',
+    'GHOST projects arrival charge below fifteen percent for the next trip. This is a forecast, not a measured outcome.',
+    {eligible:soon&&arrivalSoc!==null,samples:3}));
+  d.push(eligible(soon&&departurePack!==null&&departurePack<40,'departure-cold-pack','thermal','info',
+    'GHOST projects a battery pack below forty degrees Fahrenheit at the next departure. This is a conditional forecast.',
+    {eligible:soon&&departurePack!==null,samples:3}));
+  d.push(eligible(pack!==null&&packMin!==null&&packMax!==null&&packMin<=packMax&&
+    (pack<packMin-5||pack>packMax+5),'pack-module-disagreement','thermal','warning',
+    'Average pack temperature differs by more than five degrees from the reported module temperature range.',
+    {eligible:pack!==null&&packMin!==null&&packMax!==null&&packMin<=packMax,samples:3}));
+  d.push(eligible(pack!==null&&(pack< -45||pack>160),'pack-reading-extreme','thermal','warning',
+    'Battery temperature reading is outside the normal monitoring range. Confirm the sensor data.',
+    {eligible:pack!==null,samples:3}));
+  d.push(eligible(passive&&move30!==null&&Math.abs(move30)>=12,'passive-pack-change','thermal','info',
+    'Pack temperature changed at least twelve degrees in thirty minutes while passive conditions were reported. Review the trend.',
+    {eligible:passive&&move30!==null,samples:3}));
+  d.push(eligible(weatherStatus.length>0&&/(error|unavailable|failed|stale)/.test(weatherStatus),
+    'weather-source','system','info','Weather data source reports a problem; outside-air forecasts may be less reliable.',
+    {eligible:weatherStatus.length>0,samples:3}));
+  return d;
+}
+function processWarnings(w){
+  const defs=warningDefinitions(w);
+  for(const d of defs){
+    const x=activeWarnings.get(d.key)||{hits:0,clearHits:0,confirmed:false,definition:d};
+    const previous=x.confirmed;
+    if(!d.eligible){x.hits=0;x.clearHits=0;x.confirmed=false;}
+    else if(d.on){x.hits=Math.min(x.hits+1,5);x.clearHits=0;if(x.hits>=d.samples)x.confirmed=true;}
+    else{x.hits=0;x.clearHits=Math.min(x.clearHits+1,3);if(x.clearHits>=2)x.confirmed=false;}
+    x.definition=d;
+    activeWarnings.set(d.key,x);
+    if(ready&&!previous&&x.confirmed){const map={'module-spread':'module-spread','heater-power':'heater-power','pack-module-disagreement':'pack-module-disagreement','passive-pack-change':'sudden-pack-change'};const covered=window.ghostWinterIntelligence?.quality?.fresh&&(window.ghostWinterIntelligence?.active||[]).some(a=>a.key===map[d.key]);if(!covered)record(d.kind,d.message,d.severity);}
+  }
+  const covered=defs.filter(d=>d.eligible).length;
+  const coverage=$('#gvaSignalCoverage',root);
+  if(coverage)coverage.textContent='Signal checks: '+covered+' of '+defs.length+' currently supported by this report. Missing data is skipped, not treated as normal.';
+}
+function observationId(w){
+  // Prefer an actual Tesla temperature history timestamp instead of dashboard render time.
+  const points=Array.isArray(w?.history)?w.history:[];
+  let ts=null;
+  for(const p of points){const t=numeric(p?.ts);if(t!==null&&t>1e9&&t<Date.now()/1000+120)ts=ts===null?t:Math.max(ts,t);}
+  if(ts!==null)return 'sample:'+Math.round(ts);
+  // Fallback: treat separate minute polls as observations, not five-second page refreshes.
+  return 'minute:'+Math.floor(Date.now()/60000);
+}
+let lastEvaluatedObservation=null;
+function processCharging(w){
+  const c=w?.current||{},state=String(c.charging_state||'').toLowerCase();
+  const charging=state==='charging';
+  const plugged=c.plugged_in===true;
+  if(charging){
+    chargingHits=Math.min(3,chargingHits+1);
+    if(chargingHits>=2){
+      if(ready&&stopNotified)record('charging','Tesla reports that charging has resumed.','info');
+      confirmedCharging=true;stopNotified=false;
+    }
+    stoppedHits=0;
+    return;
+  }
+  chargingHits=0;
+  if(!plugged||state==='complete'||state==='charging_complete'||state==='fully_charged'){
+    if(ready&&confirmedCharging&&plugged&&['complete','charging_complete','fully_charged'].includes(state))
+      record('charging','Tesla reports that charging is complete.','info');
+    confirmedCharging=false;stoppedHits=0;stopNotified=false;return;
+  }
+  if(!confirmedCharging||!plugged||!state)return;
+  stoppedHits++;
+  if(stoppedHits<2||stopNotified)return;
+  stopNotified=true;confirmedCharging=false;
+  const soc=numeric(c.soc);
+  // Do not assert unexpected interruption: target SOC may be unavailable here.
+  const msg=soc===null
+      ? 'Charging stopped while Tesla remains plugged in. Check whether this was expected.'
+      : 'Charging stopped while Tesla remains plugged in at approximately '+Math.round(soc)+' percent. Check whether the charge target was reached.';
+  if(!(window.ghostWinterIntelligence?.quality?.fresh&&(window.ghostWinterIntelligence.active||[]).some(a=>a.key==='charging-interruption')))record('charging',msg,'warning');
+}
+/* GHOST-TESSIE-DEEP-V5: cached, evidence-gated historical warnings.
+   No new Tesla API calls or raw telemetry exposure. Read only the sanitized
+   summary inside GHOST's existing same-origin Intelligence briefing relay.
+   The prior warning system remains in charge of charging-stop and thermal alerts.
+*/
+let ghostV5Baseline=false;
+let ghostV5InFlight=false;
+let ghostV5LastGeneration=0;
+async function ghostV5HistoryAlerts(){
+  if(ghostV5InFlight)return;
+  ghostV5InFlight=true;
+  try{
+    const resp=await fetch('/api/v3/intelligence/briefing',{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(4500)});
+    if(!resp.ok)return;
+    const b=await resp.json();
+    const gen=Number(b?.generated_at);
+    if(!Number.isFinite(gen)||gen<=ghostV5LastGeneration||Date.now()/1000-gen>2400)return;
+    ghostV5LastGeneration=gen;
+    const anomalies=b?.verified?.deep_evidence?.observations;
+    if(!Array.isArray(anomalies))return;
+    const fresh=anomalies.filter(a=>a&&(a.severity==='warning'||a.key==='historical-trip-energy')&&/^[a-z0-9-]{3,60}$/i.test(String(a.key||'')));
+    if(!ghostV5Baseline){ghostV5Baseline=true;return;} // open page establishes baseline; don't announce old alerts
+    for(const a of fresh.slice(0,3)){
+      const name=String(a.title||'Historical sensor anomaly').slice(0,90);
+      const detail=String(a.detail||'Check live measurements.').slice(0,190);
+      const key='ghost-v5-historical-'+String(a.key);
+      let prev=0;
+      try{prev=Number(localStorage.getItem(key)||0)}catch(_){}
+      if(Date.now()-prev<6*3600000)continue;
+      try{localStorage.setItem(key,String(Date.now()))}catch(_){}
+      record('system',name+'. '+detail,a.severity==='warning'?'warning':'info');
+    }
+  }catch(_){/* historical monitor fails silently; existing live alarm monitoring continues */}
+  finally{ghostV5InFlight=false;}
+}
+
+async function poll(){
+  if(!root||inflight)return;
+  inflight=true;
+  try{
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),12000);
+    let response;
+    try{response=await fetch('/api/v3/winter',{cache:'no-store',credentials:'same-origin',signal:controller.signal});}
+    finally{clearTimeout(timer);}
+    if(!response.ok)throw new Error('HTTP '+response.status);
+    const w=await response.json();
+    if(!w||typeof w!=='object'||!w.current||typeof w.current!=='object')throw new Error('Missing vehicle fields');
+    latest=w;
+    updateStatusLead(w);
+    const observation=observationId(w);
+    if(observation!==lastEvaluatedObservation&&ageValid(w)){
+      lastEvaluatedObservation=observation;
+      processCharging(w);
+      processWarnings(w);
+    }
+    // The first distinct observation establishes a baseline; no initial spoken alarm.
+    ready=true;failedPolls=0;
+    renderActive();maybeHourly(w);ghostV5HistoryAlerts();
+  }catch(_){
+    failedPolls++;
+    if(failedPolls>=3){status('Monitoring delayed · API unavailable');}
+    else status('Checking GHOST telemetry…');
+    // Never claim the vehicle is in trouble merely because an HTTP request fails.
+  }finally{inflight=false;}
+}
+function build(){
+  const dock=$('#gaiDock');if(!dock||$('#gvaPanel'))return !!$('#gvaPanel');
+  root=document.createElement('section');root.id='gvaPanel';root.setAttribute('aria-label','GHOST voice and alerts');
+  root.innerHTML=`<div class="gvaBar"><span class="gvaTitle"><span class="gvaIndicator" id="gvaDot"></span>VOICE &amp; ALERTS</span><span class="gvaStatus" id="gvaStatus">Connecting…</span><span class="gvaCount" id="gvaCount">Checking</span><button type="button" id="gvaToggle" aria-pressed="false">Voice Off</button><button type="button" id="gvaMore" aria-expanded="false">Options ▾</button></div><div class="gvaDetails" id="gvaDetails"><div class="gvaSettings"><label>Volume <input id="gvaVolume" type="range" min="0.1" max="1" step="0.1" value="0.7" aria-label="Voice volume"></label><label>Voice <select id="gvaVoiceSelect" aria-label="Choose speech voice"><option value="auto">Auto · female preferred</option></select></label><label><input type="checkbox" id="gvaHourly">Hourly short briefing</label><label><input type="checkbox" id="gvaCharging" checked>Charging</label><label><input type="checkbox" id="gvaThermal" checked>Thermal</label><label><input type="checkbox" id="gvaSystem" checked>System</label><button id="gvaTest" type="button">Test GHOST Voice</button><button id="gvaRead" type="button">Read latest status</button><button id="gvaReadAI" type="button">Read AI analysis</button><button id="gvaStop" type="button">Stop speaking</button></div><p class="gvaHelp">Advisory signals are checked once per fresh observation and require repeated confirmation. Missing inputs are skipped; they do not mean healthy. Voice starts On when the page opens. Some browsers require one tap on Test GHOST Voice to enable audio. The tab must stay active; phone lock may stop speech. Charging-stop alerts require an observed charging-to-stopped transition.</p><p id="gvaDemoStatus" class="gvaHelp" role="status">SIMULATED tests only: no real alert, notifications or vehicle changes. Voice On is required for playback.</p><p id="gvaDemoMessage" class="gvaHelp" style="white-space:pre-line;overflow-wrap:anywhere"></p><p id="gvaVoiceInfo" class="gvaHelp">Female voice depends on available device voices.</p><p id="gvaHourlyInfo" class="gvaHelp">Hourly briefing OFF</p><p id="gvaCurrent" class="gvaHelp">Current: awaiting the first Tesla reading.</p><p id="gvaSignalCoverage" class="gvaHelp">Checking available anomaly signals…</p><ul class="gvaEvents" id="gvaEvents"></ul></div>`;
+  const toggle=$('#gvaToggle',root);toggle.textContent=speechArmed?'Voice On':'Voice Off';toggle.setAttribute('aria-pressed',String(speechArmed));
+  const header=$('.gaiHead',dock);
+  if(header)header.insertAdjacentElement('afterend',root);else dock.prepend(root);
+  const vol=$('#gvaVolume',root);vol.value=String(settings.volume);
+  for(const [key,id] of [['charging','gvaCharging'],['thermal','gvaThermal'],['system','gvaSystem']]){
+    const box=$('#'+id,root);box.checked=settings[key]!==false;box.addEventListener('change',()=>{settings[key]=box.checked;save(STORE,settings);});
+  }
+  vol.addEventListener('input',()=>{settings.volume=Number(vol.value);save(STORE,settings);});
+  const voiceSel=$('#gvaVoiceSelect',root);voiceSel.addEventListener('change',()=>{settings.voice=voiceSel.value;save(STORE,settings);});
+  const hourly=$('#gvaHourly',root);hourly.checked=!!settings.hourly;hourly.addEventListener('change',()=>{settings.hourly=hourly.checked;save(STORE,settings);armHourly();});
+  populateVoices();if('speechSynthesis' in window)window.speechSynthesis.addEventListener?.('voiceschanged',populateVoices);armHourly();
+  $('#gvaMore',root).addEventListener('click',()=>{const open=root.classList.toggle('gvaOpen');$('#gvaMore',root).textContent=open?'Options ▴':'Options ▾';$('#gvaMore',root).setAttribute('aria-expanded',String(open));});
+  $('#gvaToggle',root).addEventListener('click',()=>{
+    if(!speechArmed&&(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window))){status('Voice unsupported in this browser');return;}
+    speechArmed=!speechArmed;
+    if(!speechArmed){try{window.speechSynthesis.cancel();}catch(_){}}
+    $('#gvaToggle',root).textContent=speechArmed?'Voice On':'Voice Off';
+    $('#gvaToggle',root).setAttribute('aria-pressed',String(speechArmed));
+    armHourly();renderActive();
+  });
+  $('#gvaTest',root).addEventListener('click',testGhostVoice);
+  $('#gvaRead',root).addEventListener('click',readVerifiedStatus);
+  $('#gvaReadAI',root).addEventListener('click',readAIAnalysis);
+  $('#gvaStop',root).addEventListener('click',()=>{try{window.speechSynthesis.cancel();}catch(_){}});
+  renderHistory();renderActive();
+  return true;
+}
+function boot(){
+  if(!build()){setTimeout(boot,1500);return;}
+  poll();setInterval(poll,POLL_MS);
+}
+if(typeof document==='undefined'){
+  if(typeof module!=='undefined')module.exports={warningDefinitions};
+  return;
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
+})();
+
+</script>
+
+<!-- GHOST-V62-THERMAL-CALIBRATION -->
+<script>
+/* GHOST-V62-THERMAL-CALIBRATION: status only, not an estimated range. */
+(()=>{
+  'use strict';
+  function place(){
+    if(document.getElementById('ghostThermalCalibrationV62'))return;
+    const elements=document.querySelectorAll('h1,h2,h3,h4,h5,div,span,p');
+    let heading=null;
+    for(const el of elements){
+      if(el.children.length || !el.textContent)continue;
+      if(el.textContent.trim().toLowerCase()==='future pack-temperature outlook'){
+        heading=el;break;
+      }
+    }
+    if(!heading || !heading.parentElement)return;
+    const badge=document.createElement('div');
+    badge.id='ghostThermalCalibrationV62';
+    badge.textContent='Temperature ranges · validated and provisional labels shown per forecast';
+    badge.title='Validated ranges require explicit approval. Hover over an estimate range for its evidence.';
+    badge.style.cssText='font-size:11px;line-height:1.35;color:#8bd7f5;opacity:.93;margin:3px 0 7px;';
+    heading.insertAdjacentElement('afterend',badge);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',place,{once:true});
+  else place();
+  setInterval(place,45000);
+})();
+
+</script>
+<!-- GHOST-PATTERN-DISCOVERY-V0.2 -->
+<style>
+#gaiDock:not(.gaiExpanded) #gpdExpandedBlock{display:none!important}
+#gaiDock #gpdExpandedBlock{margin-top:16px;padding:17px;border:1px solid rgba(86,181,223,.35);
+ background:linear-gradient(135deg,rgba(28,54,77,.8),rgba(16,29,42,.94));border-radius:14px;color:#dbeafa}
+#gpdExpandedBlock .gpdHead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#gpdExpandedBlock .gpdTitle{font-weight:800;letter-spacing:.03em;font-size:14px;color:#c7eaff}
+#gpdExpandedBlock .gpdTag{font-size:10px;padding:5px 8px;border:1px solid #386372;border-radius:100px;color:#9de0cc}
+#gpdExpandedBlock .gpdBriefing{font-size:13px;line-height:1.6;white-space:pre-line;margin:12px 0;color:#e3edf9}
+#gpdExpandedBlock .gpdMeta{font-size:11px;color:#96b3c9;margin:9px 0}
+#gpdExpandedBlock .gpdList{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+#gpdExpandedBlock .gpdCard{border:1px solid #37526a;background:rgba(8,21,36,.5);border-radius:10px;padding:12px}
+#gpdExpandedBlock .gpdCard strong{display:block;font-size:12px;color:#e6f3ff;margin-bottom:7px}
+#gpdExpandedBlock .gpdCard p{font-size:12px;line-height:1.55;color:#b9cbda;margin:5px 0}
+#gpdExpandedBlock .gpdEvidence{font-size:11px;color:#8ebed4;line-height:1.5;overflow-wrap:anywhere}
+#gpdExpandedBlock .gpdFooter{font-size:10px;color:#8a9fb2;margin-top:10px}
+</style>
+<script>
+/* GHOST-PATTERN-DISCOVERY-V0.2: additive, no changes to current briefing scripts. */
+(()=>{
+ 'use strict';
+ let busy=false, last=0;
+ const make=(tag,cls,value)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(value!==undefined)e.textContent=String(value);return e};
+ const set=(id,text)=>{const x=document.getElementById(id);if(x)x.textContent=text};
+ function setup(){
+   const dock=document.getElementById('gaiDock');if(!dock)return false;
+   if(document.getElementById('gpdExpandedBlock'))return true;
+   const root=make('section');root.id='gpdExpandedBlock';root.setAttribute('aria-label','GHOST pattern discoveries');
+   const head=make('div','gpdHead');head.append(make('span','gpdTitle','◇ PATTERN DISCOVERY'));
+   const tag=make('span','gpdTag','READ-ONLY ANALYSIS');head.append(tag);root.append(head);
+   const brief=make('div','gpdBriefing','Checking historical patterns…');brief.id='gpdBriefing';root.append(brief);
+   const meta=make('div','gpdMeta','');meta.id='gpdMeta';root.append(meta);
+   const list=make('div','gpdList');list.id='gpdList';root.append(list);
+   root.append(make('div','gpdFooter','Candidate observations, not confirmed faults. Qwen interpretation is separate from measured evidence.'));
+   dock.append(root);return true;
+ }
+ function card(item){
+   const root=make('article','gpdCard');root.append(make('strong','',item.title||'Observation'));
+   if(item.hypothesis)root.append(make('p','',item.hypothesis));
+   const details=Object.entries(item.evidence||{}).map(([k,v])=>k.replaceAll('_',' ')+': '+v).join(' · ');
+   if(details)root.append(make('div','gpdEvidence',details));
+   if(item.next_check)root.append(make('p','', 'Next check: '+item.next_check));
+   return root;
+ }
+ async function refresh(){
+   if(!setup()||busy||Date.now()-last<60000)return;
+   busy=true;last=Date.now();
+   try{
+     const response=await fetch('/api/v3/intelligence/patterns',{
+       cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(5000)});
+     if(!response.ok)throw Error('analysis pending');
+     const d=await response.json();if(!d.ok)throw Error('data pending');
+     set('gpdBriefing',d.briefing||'No commentary available.');
+     const m=d.metadata||{};
+     const updated=d.generated_at?new Date(d.generated_at).toLocaleString():'unknown';
+     set('gpdMeta','Updated '+updated+' · Weather: '+(m.weather_source||'unavailable')+
+       ' · Forecast hours: '+(m.weather_points??0)+' · Charging windows: '+(m.charging_window_count??0)+
+       ' · Qwen: '+(d.qwen_status||'unknown'));
+     const list=document.getElementById('gpdList');list.replaceChildren();
+     const events=d.findings||[];
+     if(!events.length)list.append(make('div','gpdCard','No qualifying findings in this scan.'));
+     else events.forEach(x=>list.append(card(x)));
+   }catch(e){set('gpdBriefing','Pattern analysis pending. Existing readiness remains unchanged.');}
+   finally{busy=false;}
+ }
+ setInterval(()=>{if(!document.hidden&&setup())refresh();},3500);
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{if(setup())refresh()});
+ else if(setup())refresh();
+})();
+</script>
+
+<script>
+(() => {
+  const badge = document.getElementById('onlinePill');
+  const line = document.getElementById('ghostAiState');
+  const names = {ready:'Ready',research:'Research active',paused:'Research paused',
+    'worker-only':'Worker ready','reasoning-only':'Qwen ready',reconnecting:'Reconnecting',
+    local:'Local fallback',unavailable:'Unavailable',unknown:'Unknown'};
+  let snapshot;
+  const exact = (value) => value ? new Date(value * 1000).toLocaleString([], {hour:'numeric',
+    minute:'2-digit',month:'short',day:'numeric',hour12:true}) : 'unknown';
+  const age = (value) => {
+    const seconds = Math.max(0, Math.floor(Date.now()/1000 - value));
+    return seconds < 60 ? 'now' : seconds < 3600 ? Math.floor(seconds/60) + 'm ago'
+      : seconds < 86400 ? Math.floor(seconds/3600) + 'h ago' : Math.floor(seconds/86400) + 'd ago';
+  };
+  function paint() {
+    const fresh = snapshot && snapshot.valid_until > Date.now()/1000;
+    let id = fresh && Object.hasOwn(names,snapshot.state) ? snapshot.state : 'unknown';
+    if (id === 'research' && Date.now()/1000 - snapshot.research_observed_at > 35) {
+      id = snapshot.worker_ready && snapshot.inference_available ? 'ready'
+        : snapshot.worker_ready ? 'worker-only' : snapshot.inference_available ? 'reasoning-only' : 'unknown';
+    }
+    const activity = id === 'local' || id === 'reconnecting' || id === 'unavailable'
+      ? snapshot?.last_available : snapshot?.last_activity || snapshot?.last_worker_connection;
+    const compact = {ready:'Ready', research:'Research', paused:'Paused', 'worker-only':'Worker',
+      'reasoning-only':'Qwen', reconnecting:'Reconnecting', local:'Local fallback',
+      unavailable:'Unavailable', unknown:'Unknown'};
+    badge.dataset.state = id;
+    line.textContent = fresh && activity && ['ready','worker-only','reasoning-only','unavailable'].includes(id)
+      ? compact[id] + ' · ' + age(activity) : compact[id];
+    badge.setAttribute('aria-label','GHOST AI ' + names[id] + (activity ? ', last activity ' + age(activity) : ''));
+    badge.title = fresh ? [
+      names[id], 'Numerical worker: ' + (snapshot.worker_available ? 'reachable' : 'not confirmed'),
+      'Remote Qwen: ' + (snapshot.inference_available ? 'reachable' : 'not confirmed'),
+      'Last worker connection: ' + exact(snapshot.last_worker_connection),
+      'Last Qwen completion: ' + exact(snapshot.last_inference),
+      'Last desktop research completion: ' + exact(snapshot.last_research),
+      'Last seen: ' + exact(snapshot.last_available),
+      snapshot.local_inference_observed ? 'Pi-local inference observed' :
+        snapshot.local_fallback_ready ? 'Pi-local inference available' : ''
+    ].filter(Boolean).join('\n') : 'Desktop status is stale or unavailable';
+  }
+  async function refresh() {
+    try {
+      const response = await fetch('/api/v5/ghost-ai-status', {cache:'no-store',
+        signal:AbortSignal.timeout(3000)});
+      if (response.ok) snapshot = await response.json();
+    } catch (_) {}
+    paint();
+  }
+  refresh();
+  setInterval(refresh,90000);
+})();
+</script>
 </body>
 </html>
