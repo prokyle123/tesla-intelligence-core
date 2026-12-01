@@ -2,16 +2,16 @@
 
 ## December 2026 GHOST Research Lab development installation
 
-These features are reported on the running development hosts; they are **not yet included in the public installer**.
+These features are reported on the running development hosts and the reconciled source is published in [v2.0.0-preview.2](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.2). They are **not included in the default branch's stable v1 installer**. Independent hardware validation remains open.
 
 | Capability | Evidence / component | Development status | Public install status |
 | --- | --- | --- | --- |
-| Adaptive investigations | V4.5 guarded Qwen investigation selection and deterministic fallback | Live acceptance reported | Source integration pending |
-| Optional desktop research | V5.2 Research Lab, GTX TITAN X CUDA | Four new completed jobs; 23,400 new paths | Worker packaging pending |
-| Replay and residual learning | Archived telemetry, independent counters | 162 replays / 91 fits | Source and schema integration pending |
+| Adaptive investigations | V4.5 guarded Qwen investigation selection and deterministic fallback | Live acceptance reported | Preview source published |
+| Optional desktop research | V5.2 Research Lab, GTX TITAN X CUDA | Four new completed jobs; 23,400 new paths | Preview worker source published |
+| Replay and residual learning | Archived telemetry, independent counters | 162 replays / 91 fits | Preview source published |
 | Scientific scheduling | Cohort qualification and duplicate prevention | Automatic follow-up observed | Portable tests pending |
 | Pi independence | Local forecasts, briefing fallback, worker reconnect | Live disconnection and restart acceptance reported | Clean-install verification pending |
-| Model governance | Shadow comparisons and prospective evidence requirements | No candidate promoted; uncertainty calibration incomplete | Integration pending |
+| Model governance | Shadow comparisons and prospective evidence requirements | No candidate promoted; uncertainty calibration incomplete | Preview source published |
 
 See [December development notes](DECEMBER_2026_RESEARCH_UPDATE.md).
 

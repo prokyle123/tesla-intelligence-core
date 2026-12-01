@@ -1,8 +1,10 @@
 # December 2026 — GHOST Adaptive Intelligence & Research Lab
 
-**Release preparation / development update · December 1, 2026**
+**Public integration prerelease / development update · December 1, 2026**
 
-This document records the developer's reported live acceptance. It is not a claim that the public repository currently installs the new system. Internal Adaptive Intelligence V4.5 and thermal research V5.2 labels are separate from public semantic versioning. The proposed next public release is **v2.0.0**, subject to the existing [V2 release gates](V2_RELEASE_GATES.md); use a clearly labeled prerelease if packaging validation is incomplete.
+[Published v2.0.0-preview.2](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.2) · [Full release notes](https://github.com/prokyle123/tesla-intelligence-core/blob/v2.0.0-preview.2/docs/V2_PREVIEW_2_RELEASE.md)
+
+This document records the developer's reported live acceptance. It is not a claim that the public repository currently installs the new system. Internal Adaptive Intelligence V4.5 and thermal research V5.2 labels are separate from public semantic versioning. The published integration prerelease is **v2.0.0-preview.2**; stable v2.0.0 remains subject to the existing [V2 release gates](V2_RELEASE_GATES.md). The default branch installer remains v1.0.0.
 
 ## What changed
 
@@ -58,8 +60,8 @@ Mean absolute error (MAE, °F; lower is better).
 
 | Research comparison | Baseline | Candidate |
 | --- | ---: | ---: |
-| Passive Level 1, 1 hour | 0.950 | 0.797 |
-| Passive Level 1, 6 hours | 4.280 | 2.408 |
+| Passive Level 1, 1 hour | 0.953 | 0.797 |
+| Passive Level 1, 6 hours | 4.275 | 2.408 |
 | Parked, 1 hour | 2.400 | 0.405 |
 | Desktop CPU replay, 219 windows | 1.420 | 0.672 |
 
@@ -67,7 +69,7 @@ The parked study used six previously evaluated holdout visits. Three-hour interv
 
 The December 1–4 72-hour observation window began at 00:20:52 CST. Evaluate new scored outcomes, evidence coverage, calibration, resource use and automatic research scheduling without changing the production model.
 
-## Public release checklist
+## Stable public release checklist (remaining validation)
 
 - [ ] Reconcile current Pi and optional desktop worker source with main and prior integration work; preserve all existing public features.
 - [ ] Export source-only, review licensing and remove tokens, keys, private IPs, hostnames, vehicle identifiers, route data, databases, logs and personal model artifacts.

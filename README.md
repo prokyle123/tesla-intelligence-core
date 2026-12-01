@@ -4,13 +4,15 @@
 
 ### Local AI explanations, verified winter readiness, neural forecasts, and Level 1 charging intelligence.
 
-**December development update: optional GPU research, historical replay and evidence-governed model improvement.**
+**New: [v2.0.0-preview.2 — Adaptive Intelligence & Autonomous Research](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.2)**
+
+**Optional GPU research, historical replay and evidence-governed model improvement.**
 
 **Tesla telemetry → local history → learned forecasts → verified evidence → optional Qwen3.5 4B insight → voice alerts**
 
 **Built for cold-soaked batteries, slow home charging, everyday vehicle use, and people who want evidence instead of guesses.**
 
-[![Release](https://img.shields.io/github/v/release/prokyle123/tesla-intelligence-core?display_name=tag&sort=semver)](https://github.com/prokyle123/tesla-intelligence-core/releases)
+[![V2 preview](https://img.shields.io/badge/preview-v2.0.0--preview.2-8b5cf6)](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.2) [![Stable release](https://img.shields.io/github/v/release/prokyle123/tesla-intelligence-core?display_name=tag&sort=semver)](https://github.com/prokyle123/tesla-intelligence-core/releases)
 [![Smoke](https://github.com/prokyle123/tesla-intelligence-core/actions/workflows/smoke.yml/badge.svg)](https://github.com/prokyle123/tesla-intelligence-core/actions/workflows/smoke.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 ![Raspberry Pi](https://img.shields.io/badge/Raspberry%20Pi-5%20recommended-c51a4a)
@@ -48,7 +50,7 @@
 ![Android companion](https://img.shields.io/badge/Android-companion%20v0.9.5-3DDC84?logo=android&logoColor=white)
 ![Tesla browser](https://img.shields.io/badge/in--car%20browser-PIN%20Funnel-43D8FF)
 
-**[December Research Lab update](#new-december-2026-development-update--ghost-research-lab) · [V2 preview release](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.1) · [Latest dashboard](docs/images/ghost-v2-dashboard-live.webp) · [New AI + voice](#october-v66-intelligence-and-voice-features) · [Full features](docs/FEATURE_MATRIX.md) · [Changelog](CHANGELOG.md) · [Install v1](#quick-start) · [Docs](#documentation)**
+**[December Research Lab update](#new-december-2026-development-update--ghost-research-lab) · [V2 preview.2 release](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.2) · [Current dashboard gallery](#current-v2-preview-dashboard-gallery) · [New AI + voice](#october-v66-intelligence-and-voice-features) · [Full features](docs/FEATURE_MATRIX.md) · [Changelog](CHANGELOG.md) · [Install v1](#quick-start) · [Docs](#documentation)**
 
 ⭐ **If this project is useful to you, star the repository.** It is the simplest way to help other Tesla / EV tinkerers discover it.
 
@@ -62,7 +64,7 @@ Because **80% SOC is not the whole answer**.
 
 A car sitting at 80% on a mild afternoon is not the same situation as a car sitting at 80% after hours of cold soak before a long winter commute. If home charging is slow, every hour of available charging matters. If the drive is long, departure SOC is only half the story — the reserve expected at the other end matters too.
 
-Tesla Intelligence Core watches live telemetry, builds a local history, learns recurring behavior, extracts trips/charging/thermal events, and trains numerical and neural prediction models. On the current development Pi, a separate **local Qwen3.5 4B model** explains selected verified readings, historical comparisons and readiness results in natural language, while voice alerts and rule-based warnings stay independent of slower model inference.
+Tesla Intelligence Core watches live telemetry, builds a local history, learns recurring behavior, extracts trips/charging/thermal events, and trains numerical and neural prediction models. An optional language-model service explains selected verified readings, historical comparisons and readiness results. December development acceptance exercised desktop Qwen3.5 9B and Pi-local Qwen fallback; voice alerts and rule-based warnings stay independent of model inference.
 
 It started as a winter-readiness project and grew into a broader local vehicle-intelligence platform.
 
@@ -98,7 +100,7 @@ Tesla Intelligence Core is especially useful when **time, temperature and chargi
 
 <p align="center">
   <a href="docs/images/ghost-v2-dashboard-live.webp">
-    <img src="docs/images/ghost-v2-dashboard-live.webp" alt="Actual current GHOST V6.6 dashboard showing AI Insight, Voice Alerts, Right Now Winter Readiness, battery state, future pack and outdoor weather, and thermal power flow" width="98%">
+    <img src="docs/images/ghost-v2-dashboard-live.webp" alt="Historical GHOST V6.6 dashboard showing AI Insight, Voice Alerts, Right Now Winter Readiness, battery state, future pack and outdoor weather, and thermal power flow" width="98%">
   </a>
 </p>
 <p align="center"><sub><b>Actual GHOST V6.6 running dashboard • October 2026</b> — local AI commentary, verified readings, voice alerts, winter readiness, forecast context and electrical power analysis. This is a genuine development-system screenshot, not generated artwork. Displayed values are a point-in-time example. <b>Public v1 installer does not yet reproduce every V6.6 feature shown.</b></sub></p>
@@ -129,15 +131,32 @@ The December 1 development deployment adds Adaptive Intelligence investigations 
 
 | Forecast | Archived baseline MAE | Experimental candidate MAE |
 | --- | ---: | ---: |
-| Level 1 charging, 1h | 0.950°F | 0.797°F |
-| Level 1 charging, 6h | 4.280°F | 2.408°F |
+| Level 1 charging, 1h | 0.953°F | 0.797°F |
+| Level 1 charging, 6h | 4.275°F | 2.408°F |
 | Parked cooling, 1h | 2.400°F | 0.405°F |
 | Desktop CPU replay (219 windows) | 1.420°F | 0.672°F |
 
 These are developer-reported archived comparisons, not independent prospective validation or fleet-wide performance. The parked comparison used six previously evaluated holdout visits; three-hour interval coverage remained below target (10 of 13 visits). CUDA paths count parameter evaluations, not independent vehicle observations. The worker may idle when no new scientific experiment qualifies.
 
 > [!IMPORTANT]
-> **Development deployment, not a new installable public release.** The December source, portable installer changes and privacy-reviewed dashboard screenshots still need reconciliation. The public v1 installer and October V2 preview remain unchanged. No experimental model has been promoted. The December 1–4 observation period is intended to measure performance on new data without feature or production changes.
+> **Public integration prerelease now available.** [v2.0.0-preview.2](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.2) includes the reconciled Pi and optional desktop research source, isolated staging/rollback tooling, portable service templates and new application captures. Independent ARM64 bare-metal installation, systemd upgrade/rollback and reboot validation remain open. The default branch continues to serve the v1 installer; existing installations should not be upgraded to the preview in place. No experimental model has been promoted. The December 1–4 observation period remains undisturbed.
+
+**[Download preview source](https://github.com/prokyle123/tesla-intelligence-core/releases/download/v2.0.0-preview.2/Tesla-Intelligence-Core-v2.0.0-preview.2-source.tar.gz) · [SHA256SUMS](https://github.com/prokyle123/tesla-intelligence-core/releases/download/v2.0.0-preview.2/SHA256SUMS) · [Full release notes](https://github.com/prokyle123/tesla-intelligence-core/blob/v2.0.0-preview.2/docs/V2_PREVIEW_2_RELEASE.md)**
+
+### Current V2 preview dashboard gallery
+
+<p align="center">
+  <a href="docs/images/v2-preview.2/research-reactor.webp"><img src="docs/images/v2-preview.2/research-reactor.webp" alt="Current Research Lab and Research Reactor" width="98%"></a>
+</p>
+<p align="center"><sub><b>Research Lab · V2 preview.2</b> — actual application capture rendered with synthetic inputs for public demonstration; not live private telemetry.</sub></p>
+
+<table>
+<tr><td width="50%" valign="top"><h3>Main dashboard</h3><a href="docs/images/v2-preview.2/dashboard.webp"><img src="docs/images/v2-preview.2/dashboard.webp" alt="Main dashboard" width="100%"></a></td><td width="50%" valign="top"><h3>Winter Readiness</h3><a href="docs/images/v2-preview.2/winter-readiness.webp"><img src="docs/images/v2-preview.2/winter-readiness.webp" alt="Winter Readiness" width="100%"></a></td></tr>
+<tr><td width="50%" valign="top"><h3>Adaptive Intelligence</h3><a href="docs/images/v2-preview.2/adaptive-intelligence.webp"><img src="docs/images/v2-preview.2/adaptive-intelligence.webp" alt="Adaptive Intelligence" width="100%"></a></td><td width="50%" valign="top"><h3>Experiments and controls</h3><a href="docs/images/v2-preview.2/experiments-controls.webp"><img src="docs/images/v2-preview.2/experiments-controls.webp" alt="Experiments and controls" width="100%"></a></td></tr>
+<tr><td width="50%" valign="top"><h3>Neural Engine</h3><a href="docs/images/v2-preview.2/neural-engine.webp"><img src="docs/images/v2-preview.2/neural-engine.webp" alt="Neural Engine" width="100%"></a></td><td width="50%" valign="top"><h3>Prediction validation</h3><a href="docs/images/v2-preview.2/prediction-validation.webp"><img src="docs/images/v2-preview.2/prediction-validation.webp" alt="Prediction validation" width="100%"></a></td></tr>
+</table>
+
+All seven captures show the current application using labeled synthetic inputs. The measured research results above are separate developer-reported evidence.
 
 **[December development notes and release checklist](docs/DECEMBER_2026_RESEARCH_UPDATE.md) · [Feature matrix](docs/FEATURE_MATRIX.md) · [Changelog](CHANGELOG.md)**
 
@@ -701,11 +720,11 @@ The uninstaller asks before removing learned data, models and configuration.
 
 # Project status
 
-**Stable installable release: v1.0.0. New development preview: [v2.0.0-preview.1](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.1) — GHOST V6.6 local Qwen3.5, voice alerts, verified memory and AI insight.**
+**Stable installable release: v1.0.0. Newest public integration prerelease: [v2.0.0-preview.2](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.2) — Adaptive Intelligence & Autonomous Research.**
 
-The December Research Lab development deployment is documented above; it has not yet been packaged into a public release.
+The December Research Lab source is published at the preview.2 release tag and on the release branch; the default branch retains the stable installer. The preview is for separate-directory testing, not an accepted production upgrade.
 
-The V2 pre-release is a **feature showcase, not yet a complete V2 installer**. A working Pi deployment has those features; a portable new-install/upgrade path is being reconciled and tested separately.
+The October preview.1 was a feature showcase; December preview.2 includes integrated source and staging tools. Independent hardware validation is still required before a stable V2 installer release.
 
 This is an experimental enthusiast project, not a Tesla product and not a safety system.
 
@@ -729,7 +748,9 @@ If you run it on another Tesla, a compatibility report is genuinely useful.
 | **[December Research Lab update](docs/DECEMBER_2026_RESEARCH_UPDATE.md)** | Two-host research architecture, acceptance evidence, model scores and packaging gates |
 | **[Use cases](docs/USE_CASES.md)** | Winter commuting, Level 1 charging, cold soak and other real-world scenarios |
 | **[Feature matrix](docs/FEATURE_MATRIX.md)** | What each feature uses and what question it answers |
-| **[V2 preview release](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.1)** | New guarded 4B intelligence, voice alerts, verified memory and current screenshot |
+| **[V2 preview.2 release](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.2)** | Integrated adaptive intelligence, Research Lab and optional GPU worker |
+| **[Preview.2 release notes](https://github.com/prokyle123/tesla-intelligence-core/blob/v2.0.0-preview.2/docs/V2_PREVIEW_2_RELEASE.md)** | Source downloads, validation status and remaining release gates |
+| **[October preview.1](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.1)** | Earlier guarded AI and voice showcase |
 | **[V2 full change notes](docs/V2_RELEASE_NOTES_DRAFT.md)** | Feature-by-feature development history and pending installer migration |
 | **[AI architecture](docs/GHOST_INTELLIGENCE_V2.md)** | Separate numerical learning, memory, local-language-model narration and fallbacks |
 | **[Changelog](CHANGELOG.md)** | v2 preview changes and earlier releases |

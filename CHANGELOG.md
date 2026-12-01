@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased — December 1, 2026 GHOST Research Lab development snapshot
+## v2.0.0-preview.2 — Adaptive Intelligence & Autonomous Research (2026-12-01)
 
-**Status:** live development acceptance reported; public source reconciliation and portable packaging pending. Public release and installer versions are unchanged.
+**Status:** [public integration prerelease published](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.2); reconciled Pi/desktop source, portable service templates, source staging and rollback, seven synthetic-input application captures, source archive and checksum manifest. The default branch's stable installer remains v1.0.0. Independent ARM64 hardware install, systemd upgrade/rollback and reboot checks remain open.
 
 ### Added / changed on the development hosts
 
@@ -17,8 +17,8 @@
 
 ### Remaining gates
 
-- Reconcile and review the complete live source and portable Pi/optional desktop installer; capture current redacted dashboard screenshots.
-- Validate clean install, upgrade, rollback, security exposure, CI and independent prospective model performance. No public version bump or production model promotion is implied by this entry.
+- Complete independent bare-metal ARM64 install, systemd upgrade/rollback, reboot recovery and optional model setup sign-off. Reported preview regression, isolated staging/rollback, Flask smoke and exposure checks passed.
+- Evaluate independent prospective model performance; no experimental model has been promoted.
 
 See [December development notes](docs/DECEMBER_2026_RESEARCH_UPDATE.md).
 
