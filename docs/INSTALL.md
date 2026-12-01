@@ -10,7 +10,7 @@ Run as your ordinary sudo-enabled Linux user on 64-bit Raspberry Pi OS or Debian
 bash <(curl -fsSL https://raw.githubusercontent.com/prokyle123/tesla-intelligence-core/main/install.sh)
 ```
 
-The installer clones the current main branch, asks for a telemetry source (Tessie API or TeslaMate MQTT), securely prompts for source credentials, and offers an optional departure seed and historical backfill. Advanced EcoFlow, Starlink and Funnel options are opt-in. The default dashboard port is 8766; the system timezone is used. No manual service commands are needed for the standalone Pi preview.
+The installer clones the current main branch, asks for a telemetry source (Tessie API or TeslaMate MQTT), securely prompts for source credentials, and offers an optional departure seed and historical backfill. Advanced EcoFlow, Starlink and Funnel options are opt-in. The default dashboard port is 8766; the system timezone is used. The standalone Pi preview is designed not to require manual service commands. If a health or service check fails, the installer exits with an error.
 
 The installer sets up dependencies, Python environment, collection, web dashboard, learning timers, Research Lab archive and synchronization, verified memory, briefings and investigations. It waits for dashboard health and checks the new service/timer states. This checks startup, not validity of your API credentials or eventual forecast accuracy. Verify live source data on the dashboard after setup.
 

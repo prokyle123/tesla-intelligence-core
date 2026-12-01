@@ -35,6 +35,7 @@ fi
 # curl | bash bootstrap: clone the full repo, then re-run the local installer.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || true)"
 if [[ ! -d "$SCRIPT_DIR/ghost_tesla_ai" ]]; then
+  [[ "$EUID" -ne 0 ]] || fail "Run as a regular sudo-enabled user, not sudo bash."
   command -v git >/dev/null 2>&1 || { command -v sudo >/dev/null 2>&1 && sudo apt-get update -y && sudo apt-get install -y git; }
   TMP="$(mktemp -d)"
   trap 'rm -rf "$TMP"' EXIT
@@ -144,7 +145,10 @@ fi
 # Both systemd and the application read this environment file. Reject ambiguous
 # quoting and line breaks rather than corrupting credentials or injecting keys.
 for val in "$MQTT_HOST" "$MQTT_USER" "$MQTT_PASSWORD" "$TESSIE_VIN"; do
-  [[ "$val" != *
+  case "$val" in
+    *$'\n'*|*$'\r'*|*\"*|*\'*|*\\*|" "*|*" ") fail "Unsupported quote, backslash, or leading/trailing whitespace in source setting." ;;
+  esac
+done
 
 CONFIG_ECOFLOW=false; ECOFLOW_RIVER3_SN=""
 CONFIG_STARLINK=false; CONFIG_FUNNEL=false
@@ -152,6 +156,7 @@ if yn "Configure advanced optional integrations (EcoFlow, Starlink, Tailscale Fu
 if yn "Configure optional EcoFlow RIVER 3 telemetry?" n; then
   CONFIG_ECOFLOW=true
   read -r -p "EcoFlow device serial: " ECOFLOW_RIVER3_SN || true
+  [[ "$ECOFLOW_RIVER3_SN" =~ ^[A-Za-z0-9_-]*$ ]] || fail "Invalid EcoFlow serial."
 fi
 CONFIG_STARLINK=false
 if yn "Install optional Starlink local power telemetry support?" n; then CONFIG_STARLINK=true; fi
@@ -193,7 +198,8 @@ if [[ -d "$INSTALL_DIR" ]]; then
   $SUDO cp -a "$INSTALL_DIR" "$BACKUP"
   echo "Code backup: $BACKUP"
 fi
-$SUDO mkdir -p "$INSTALL_DIR" "$DATA_DIR/models" "$DATA_DIR/calibration" "$CONF_DIR"
+$SUDO mkdir -p "$INSTALL_DIR" "$DATA_DIR/models" "$DATA_DIR/calibration"
+$SUDO install -d -m 0750 -o root -g "$INSTALL_GROUP" "$CONF_DIR"
 $SUDO rm -rf "$INSTALL_DIR/ghost_tesla_ai" "$INSTALL_DIR/web" "$INSTALL_DIR/systemd" "$INSTALL_DIR/release-sidecars"
 $SUDO cp -a "$ROOT/ghost_tesla_ai" "$INSTALL_DIR/"
 $SUDO cp -a "$ROOT/web" "$INSTALL_DIR/"
@@ -313,7 +319,7 @@ if [[ -f "$DATA_DIR/ghost_ai.sqlite3" ]]; then
   $SUDO systemctl start ghost-trip-quality-v32.service || echo "NOTE: Trip Quality awaits sufficient history."
 fi
 echo "Enabling built-in verified memory, briefings and anomaly investigations (no external AI model required)..."
-$SUDO python3 "$INSTALL_DIR/scripts/install_optional_intelligence.py"
+$SUDO systemctl enable --now ghost-optional-intelligence.service ghost-optional-memory.timer ghost-optional-briefing.timer ghost-optional-patterns.timer
 sleep 3
 
 if $CONFIG_ECOFLOW; then

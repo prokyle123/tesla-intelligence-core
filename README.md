@@ -492,7 +492,7 @@ A Pi 4 or other 64-bit Debian-class machine may work, but the project is develop
 bash <(curl -fsSL https://raw.githubusercontent.com/prokyle123/tesla-intelligence-core/main/install.sh)
 ```
 
-Choose Tessie or TeslaMate, enter your source credentials privately, select optional historical learning, and let the installer configure services. Standalone Pi research, memory and evidence briefings are installed automatically. The dashboard defaults to port 8766. An optional local language model, enrolled Tailscale Research Lab access and desktop CUDA worker require separate setup; none is necessary for core forecasting.
+Choose Tessie or TeslaMate, enter your source credentials privately, select optional historical learning, and let the installer configure services. Standalone Pi research, memory and evidence briefings are installed automatically on a clean host if setup succeeds. The dashboard defaults to port 8766. An optional local language model, enrolled Tailscale Research Lab access and desktop CUDA worker require separate setup; none is necessary for core forecasting.
 
 **[Installation and troubleshooting](docs/INSTALL.md) · [Stable v1 instructions](https://github.com/prokyle123/tesla-intelligence-core/blob/v1.0.0/docs/INSTALL.md)**
 
