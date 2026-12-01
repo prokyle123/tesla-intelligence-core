@@ -9,7 +9,7 @@ Tesla Intelligence Core is released under the [MIT License](../LICENSE). The rel
 | scikit-learn | Baseline learning models | [BSD-3-Clause](https://github.com/scikit-learn/scikit-learn/blob/main/COPYING) |
 | joblib | Local model serialization | [BSD-3-Clause](https://github.com/joblib/joblib/blob/main/LICENSE.txt) |
 | PyTorch | Neural forecasting | [BSD-3-Clause and third-party notices](https://github.com/pytorch/pytorch/blob/main/LICENSE) |
-| Eclipse Paho MQTT | Optional TeslaMate input | [EPL-2.0 or EDL-1.0](https://github.com/eclipse-paho/paho.mqtt.python/blob/master/NOTICE.rst) |
+| Eclipse Paho MQTT | Optional TeslaMate input | [EPL-2.0 or EDL-1.0](https://github.com/eclipse-paho/paho.mqtt.python/blob/master/LICENSE.txt) |
 | llama.cpp | Optional locally installed inference runtime | [MIT](https://github.com/ggml-org/llama.cpp/blob/master/LICENSE) |
 
 NVIDIA drivers and CUDA are separately installed under NVIDIA terms. For GGUF, Qwen, or other optional model files, review the license and provenance of the specific artifact you install. This release does not redistribute weights, GPU drivers, or an inference binary. The generated PTX source used by the research worker is part of the project source.
