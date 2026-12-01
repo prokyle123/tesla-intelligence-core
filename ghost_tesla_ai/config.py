@@ -49,7 +49,17 @@ SOURCE_MODE = get('SOURCE_MODE', 'auto').strip().lower()
 MQTT_HOST = get('MQTT_HOST', '127.0.0.1')
 MQTT_PORT = get_int('MQTT_PORT', 1883)
 MQTT_USER = get('MQTT_USER', '')
-MQTT_PASSWORD = get('MQTT_PASSWORD', '')
+def mqtt_password():
+    filename = get('MQTT_PASSWORD_FILE').strip()
+    if not filename:
+        return get('MQTT_PASSWORD', '')
+    try:
+        return Path(filename).read_text().removesuffix('\n')
+    except OSError:
+        return ''
+
+
+MQTT_PASSWORD = mqtt_password()
 MQTT_TLS = get_bool('MQTT_TLS', False)
 CAR_ID = get('TESLAMATE_CAR_ID', '1')
 

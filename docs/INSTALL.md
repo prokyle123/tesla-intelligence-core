@@ -53,3 +53,17 @@ Configure the desktop account's OpenSSH key as a forced command with forwarding,
 
 Optional evidence services can be enabled on a disposable Pi with `sudo python3 scripts/install_optional_intelligence.py`. Keep a separately licensed local model and runtime outside the public tree. A missing model leaves guarded local evidence and numerical forecasts available.
 
+
+## Guided v2.0.0-preview.4 installer
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/prokyle123/tesla-intelligence-core/v2.0.0-preview.4/install.sh)
+```
+
+Run as a regular sudo-enabled user in a terminal. Choose Tessie or TeslaMate. Tessie requires your API token. TeslaMate requires its broker address and, if enabled, broker credentials. The installer verifies access, discovers vehicles and offers a menu when more than one is found. Token and broker password files are readable by the application service account and administrators. They are separate from the package.
+
+The default installation uses the Pi only. Optional steps guide private Tailscale login and local Qwen setup. When pairing the desktop worker, use the same command on that desktop with `--desktop` appended. Compare the desktop fingerprint when the Pi asks. The optional desktop currently requires a working NVIDIA driver. There is no need to edit application configuration for the normal guided setup.
+
+From a separately downloaded release checkout, use `bash update.sh` for a standard managed deployment. Custom unit overrides and unknown application versions cause the updater to stop before changing services. Keep the indicated root-owned backup. Use `bash update.sh --rollback` to restore the previous application and units while retaining current data. Use `bash uninstall.sh` to remove installed app code and units and preserve user state.
+
+This build remains a prerelease. Keep production installations out of preview tests. See the [acceptance limitations](V2_PREVIEW_4_RELEASE.md#tesla-intelligence-core-v200-preview4).

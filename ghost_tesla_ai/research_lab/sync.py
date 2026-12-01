@@ -130,7 +130,8 @@ def pending_issues(now,key):
 def remote(target,payload):
     if not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.@-]{0,127}',target):
         raise ValueError('invalid enrolled desktop target')
-    args=['ssh','-oBatchMode=yes','-oStrictHostKeyChecking=yes','-oConnectTimeout=3',
+    filename=os.environ.get('GHOST_RESEARCH_SSH_CONFIG')
+    args=['ssh',*(['-F',filename] if filename else []),'-oBatchMode=yes','-oStrictHostKeyChecking=yes','-oConnectTimeout=3',
           '-oClearAllForwardings=yes','-oRequestTTY=no','-oUpdateHostKeys=no',target,os.environ.get('GHOST_WORKER_SSH_COMMAND','ghost-research-lab')]
     with subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL) as process:
         import threading

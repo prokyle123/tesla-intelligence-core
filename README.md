@@ -107,6 +107,16 @@ Tesla Intelligence Core is especially useful when **time, temperature and chargi
 
 ---
 
+## Guided installation preview
+
+Use a clean 64-bit Raspberry Pi OS or Debian test system:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/prokyle123/tesla-intelligence-core/v2.0.0-preview.4/install.sh)
+```
+
+The wizard checks your Tessie or TeslaMate connection and lets you choose a discovered vehicle. Standalone Pi services, the dashboard, learning, verified memory, and Research Lab are the default. Local Qwen, a paired CUDA desktop and private Tailscale access are optional. [Installer guide](docs/INSTALL.md#guided-v200-preview4-installer) · [Preview acceptance](docs/V2_PREVIEW_4_RELEASE.md)
+
 ## New December 2026 development update — GHOST Research Lab
 
 **A local-first vehicle intelligence system with an optional desktop scientific research accelerator.**
@@ -486,7 +496,7 @@ A Pi 4 or other 64-bit Debian-class machine may work, but the project is develop
 ## One-command interactive install
 
 > [!CAUTION]
-> **V2 preview · fresh installations only.** Main now includes the integrated research source and guided installer. Independent ARM64 installation, upgrade and reboot validation is still open. Existing installations are refused. Use a clean 64-bit Raspberry Pi OS/Debian system.
+> **V2 guided preview.** The initial setup requires a clean host; standard installations use the separate managed updater. Independent ARM64 installation and reboot validation remain open.
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/prokyle123/tesla-intelligence-core/main/install.sh)
@@ -676,7 +686,7 @@ Do **not** point a public Funnel directly at `8766` if you expect the PIN gatewa
 
 # Updating
 
-The V2 preview installer refuses existing installations. Stay on your current version until independent upgrade and rollback validation is completed.
+The fresh installer refuses existing installations. The preview includes a separate managed updater and preserves its stable hardware acceptance gate.
 
 Runtime history, model artifacts and secrets live outside the code tree. Do not use a fresh-install preview to overwrite existing state.
 

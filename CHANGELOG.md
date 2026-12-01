@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.0.0-preview.4 — Guided installer
+
+- Added authenticated source discovery and vehicle selection before application installation.
+- Added optional guided Qwen, private Tailscale and authenticated desktop-worker setup.
+- Added managed updates, SQLite backup, failure rollback and a data-preserving uninstaller.
+- Added disposable Debian installer acceptance. Raspberry Pi OS bare-metal sign-off is pending.
+
+
 ## Unreleased — guided V2 preview installer (preview.3 development)
 
 - Integrate the published preview.2 Pi and optional desktop source into main.

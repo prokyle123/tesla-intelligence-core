@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
+set +x
 set -Eeuo pipefail
 
-VERSION="2.0.0-preview.3"
+VERSION="2.0.0-preview.4"
 umask 077
 REPO_URL="${GHOST_REPO_URL:-https://github.com/prokyle123/tesla-intelligence-core.git}"
 INSTALL_DIR="/opt/ghost-tesla-ai"
@@ -26,9 +27,9 @@ prompt_default(){
 }
 
 if [[ "${1:-}" == "--help" ]]; then
-  echo "Tesla Intelligence Core $VERSION: guided fresh install on 64-bit Debian / Raspberry Pi OS."
-  echo "Run as a regular sudo-enabled user. Existing installations are refused."
-  echo "Usage: bash install.sh [--stage DIRECTORY]"
+  echo "Tesla Intelligence Core $VERSION: guided installation on 64-bit Debian / Raspberry Pi OS."
+  echo "Run as a regular sudo-enabled user. Use update.sh for managed upgrades."
+  echo "Usage: bash install.sh [--stage DIRECTORY | --desktop]"
   exit 0
 fi
 
@@ -40,11 +41,15 @@ if [[ ! -d "$SCRIPT_DIR/ghost_tesla_ai" ]]; then
   TMP="$(mktemp -d)"
   trap 'rm -rf "$TMP"' EXIT
   echo "Downloading Tesla Intelligence Core..."
-  git clone --depth 1 --branch "${GHOST_REPO_REF:-main}" "$REPO_URL" "$TMP/repo"
+  git clone --depth 1 --branch "${GHOST_REPO_REF:-v2.0.0-preview.4}" "$REPO_URL" "$TMP/repo"
   bash "$TMP/repo/install.sh" "$@"
   exit $?
 fi
 ROOT="$SCRIPT_DIR"
+if [[ "${1:-}" == "--desktop" ]]; then
+  shift
+  exec bash "$ROOT/scripts/pair_worker.sh" desktop "$@"
+fi
 if [[ "${1:-}" == "--stage" ]]; then
   [[ $# -eq 2 ]] || fail "Usage: install.sh --stage DIRECTORY"
   exec python3 "$ROOT/scripts/stage_release.py" stage "$2"
@@ -59,6 +64,8 @@ INSTALL_USER="$(id -un)"
 INSTALL_GROUP="$(id -gn)"
 [[ "$(uname -m)" == aarch64 || "$(uname -m)" == x86_64 ]] || fail "A 64-bit ARM or x86 Linux OS is required."
 command -v apt-get >/dev/null && command -v systemctl >/dev/null || fail "Debian/Raspberry Pi OS with systemd is required."
+. /etc/os-release
+[[ "${ID:-}" == debian || "${ID:-}" == raspbian || " ${ID_LIKE:-} " == *" debian "* ]] || fail "Supported systems use 64-bit Debian or Raspberry Pi OS."
 [[ -d /run/systemd/system ]] || fail "systemd must be running."
 sudo -v
 for existing in "$INSTALL_DIR" "$DATA_DIR" "$CONF_DIR" /opt/ghost-intelligence /etc/ghost-intelligence /var/lib/ghost-intelligence /var/lib/ghost-research-lab-pi /etc/systemd/system/ghost-tesla-ai-web.service /usr/local/bin/ghost-ai; do
@@ -80,27 +87,7 @@ echo
 CURRENT_TZ="$(timedatectl show -p Timezone --value 2>/dev/null || echo UTC)"
 echo "Using system timezone: $CURRENT_TZ (change separately with timedatectl if incorrect)."
 
-# Check for existing configuration BEFORE asking for an API key.
-# Safe upgrades reuse credentials and source settings already on this Pi.
 ENV_FILE="$CONF_DIR/ghost.env"
-KEEP_CONFIG=false
-if [[ -f "$ENV_FILE" ]]; then
-  echo "Existing Tesla Intelligence Core configuration found."
-  if yn "Reuse existing configuration and credentials?" y; then KEEP_CONFIG=true; fi
-fi
-
-if $KEEP_CONFIG; then
-  echo "Upgrade mode: keeping existing credentials and skipping first-run setup prompts."
-  SOURCE_MODE="$(awk -F= '$1=="SOURCE_MODE" {print $2; exit}' "$ENV_FILE")"
-  DASH_PORT="$(awk -F= '$1=="GHOST_AI_PORT" {print $2; exit}' "$ENV_FILE")"
-  [[ "$DASH_PORT" =~ ^[0-9]+$ ]] || DASH_PORT=8766
-  [[ "$SOURCE_MODE" == "tessie" || "$SOURCE_MODE" == "mqtt" || "$SOURCE_MODE" == "auto" ]] || fail "Invalid saved SOURCE_MODE; choose to reconfigure the installation."
-  BACKFILL_DAYS=0
-  TESSIE_TOKEN=""
-  CONFIG_ECOFLOW=false
-  CONFIG_STARLINK=false
-  CONFIG_FUNNEL=false
-else
 cat <<'TXT'
 Telemetry source:
   1) Tessie API (recommended; supports historical backfill)
@@ -117,14 +104,12 @@ if [[ "$SOURCE_CHOICE" == "2" ]]; then
   SOURCE_MODE="mqtt"
   prompt_default MQTT_HOST "TeslaMate MQTT host" "127.0.0.1"
   prompt_default MQTT_PORT "TeslaMate MQTT port" "1883"
-  prompt_default TESLAMATE_CAR_ID "TeslaMate car ID" "1"
   read -r -p "MQTT username (blank if none): " MQTT_USER || true
   read -r -s -p "MQTT password (blank if none): " MQTT_PASSWORD || true; echo
   yn "Use MQTT TLS?" n && MQTT_TLS="true"
 else
   read -r -s -p "Tessie API token: " TESSIE_TOKEN || true; echo
   [[ -n "$TESSIE_TOKEN" ]] || fail "A Tessie token is required for Tessie mode"
-  read -r -p "Tesla VIN (blank = auto-discover first vehicle): " TESSIE_VIN || true
 fi
 
 read -r -p "Typical departure seed HH:MM (blank = learn with no seed): " EXPECTED_DEPARTURE || true
@@ -144,7 +129,7 @@ fi
 [[ "$TESLAMATE_CAR_ID" =~ ^[0-9]+$ ]] || fail "Invalid TeslaMate car ID."
 # Both systemd and the application read this environment file. Reject ambiguous
 # quoting and line breaks rather than corrupting credentials or injecting keys.
-for val in "$MQTT_HOST" "$MQTT_USER" "$MQTT_PASSWORD" "$TESSIE_VIN"; do
+for val in "$MQTT_HOST" "$MQTT_USER"; do
   case "$val" in
     *$'\n'*|*$'\r'*|*\"*|*\'*|*\\*|" "*|*" ") fail "Unsupported quote, backslash, or leading/trailing whitespace in source setting." ;;
   esac
@@ -163,10 +148,37 @@ if yn "Install optional Starlink local power telemetry support?" n; then CONFIG_
 CONFIG_FUNNEL=false
 if yn "Configure optional PIN-protected Tailscale Funnel after install?" n; then CONFIG_FUNNEL=true; fi
 fi
-fi
 
 echo
 banner
+echo "Checking source authentication and discovering vehicles..."
+if [[ "$SOURCE_MODE" == mqtt ]]; then
+  if ! /usr/bin/python3 -c 'from paho.mqtt.client import CallbackAPIVersion' 2>/dev/null; then
+    $SUDO apt-get update -y
+    $SUDO apt-get install -y python3-paho-mqtt
+  fi
+  choices="$(printf '%s\0' "$MQTT_HOST" "$MQTT_PORT" "$MQTT_USER" "$MQTT_PASSWORD" "$MQTT_TLS" | /usr/bin/python3 "$ROOT/scripts/check_source.py" mqtt)" || fail "TeslaMate authentication or discovery failed. Application files were not installed."
+else
+  choices="$(printf '%s\0' "$TESSIE_TOKEN" | /usr/bin/python3 "$ROOT/scripts/check_source.py" tessie)" || fail "Tessie authentication or discovery failed. Application files were not installed."
+fi
+mapfile -t vehicles <<<"$choices"
+selected=1
+if ((${#vehicles[@]} > 1)); then
+  for i in "${!vehicles[@]}"; do
+    if [[ "$SOURCE_MODE" == tessie ]]; then
+      printf '  %d) Vehicle ending in %s\n' "$((i+1))" "${vehicles[i]: -4}"
+    else
+      printf '  %d) TeslaMate car %s\n' "$((i+1))" "${vehicles[i]}"
+    fi
+  done
+  while true; do
+    prompt_default selected "Choose a discovered vehicle" "1"
+    [[ "$selected" =~ ^[1-9][0-9]{0,4}$ ]] && (( selected <= ${#vehicles[@]} )) && break
+    echo "Choose one of the listed vehicle numbers."
+  done
+fi
+if [[ "$SOURCE_MODE" == tessie ]]; then TESSIE_VIN="${vehicles[selected-1]}"; else TESLAMATE_CAR_ID="${vehicles[selected-1]}"; fi
+echo "Source authentication and discovery passed."
 echo "Installing operating-system dependencies..."
 $SUDO apt-get update -y
 $SUDO apt-get install -y git curl ca-certificates python3 python3-venv python3-pip python3-dev build-essential
@@ -181,6 +193,35 @@ for existing in "$INSTALL_DIR" "$DATA_DIR" "$CONF_DIR"; do
     fail "Existing state detected at $existing; refusing to overwrite."
   fi
 done
+for template in "$ROOT"/systemd/templates/*.in; do
+  name="$(basename "${template%.in}")"
+  if sudo test -e "/etc/systemd/system/$name" || sudo test -L "/etc/systemd/system/$name"; then
+    fail "The unit $name already exists. No application files were changed."
+  fi
+done
+setup_tmp="$(mktemp -d)"
+created_units=()
+fresh_started=true
+complete=false
+cleanup_install(){
+  local code=$?
+  trap - EXIT
+  rm -rf -- "$setup_tmp"
+  if ! $complete && $fresh_started; then
+    if (("${#created_units[@]}")); then
+      $SUDO systemctl disable --now "${created_units[@]}" >/dev/null 2>&1 || true
+      for name in "${created_units[@]}"; do $SUDO rm -f -- "/etc/systemd/system/$name"; done
+      $SUDO systemctl daemon-reload || true
+    fi
+    $SUDO rm -f -- /usr/local/bin/ghost-ai
+    $SUDO rm -rf -- "$INSTALL_DIR" "$DATA_DIR" "$CONF_DIR"
+    echo "The incomplete fresh installation was rolled back. Packages installed by apt were retained." >&2
+  fi
+  exit "$code"
+}
+trap cleanup_install EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 $SUDO mkdir -p "$INSTALL_DIR" "$DATA_DIR/models" "$DATA_DIR/calibration"
 $SUDO install -d -m 0750 -o root -g "$INSTALL_GROUP" "$CONF_DIR"
 $SUDO cp -a "$ROOT/ghost_tesla_ai" "$INSTALL_DIR/"
@@ -188,7 +229,7 @@ $SUDO cp -a "$ROOT/web" "$INSTALL_DIR/"
 $SUDO cp -a "$ROOT/systemd" "$INSTALL_DIR/"
 $SUDO cp -a "$ROOT/release-sidecars" "$INSTALL_DIR/"
 $SUDO cp -a "$ROOT/optional-intelligence" "$ROOT/research-worker" "$ROOT/scripts" "$INSTALL_DIR/"
-$SUDO cp "$ROOT/VERSION" "$ROOT/requirements.txt" "$ROOT/requirements-starlink.txt" "$INSTALL_DIR/"
+$SUDO cp "$ROOT/VERSION" "$ROOT/requirements.txt" "$ROOT/requirements-starlink.txt" "$ROOT/update.sh" "$ROOT/uninstall.sh" "$INSTALL_DIR/"
 
 if [[ ! -x "$INSTALL_DIR/venv/bin/python" ]]; then
   $SUDO python3 -m venv --system-site-packages "$INSTALL_DIR/venv"
@@ -206,12 +247,7 @@ if $CONFIG_STARLINK; then
   $SUDO "$INSTALL_DIR/venv/bin/pip" install -r "$INSTALL_DIR/requirements-starlink.txt" || echo "WARN: Starlink optional dependencies failed; core GHOST install will continue."
 fi
 
-# KEEP_CONFIG was resolved before credential prompts. Never overwrite saved
-# credentials just because the app was upgraded.
-if $KEEP_CONFIG; then echo "Preserving existing configuration: $ENV_FILE"; fi
-
-if ! $KEEP_CONFIG; then
-  TMP_ENV="$(mktemp)"
+  TMP_ENV="$setup_tmp/environment"
   cat > "$TMP_ENV" <<ENV
 # Tesla Intelligence Core v$VERSION
 GHOST_AI_HOST=0.0.0.0
@@ -229,7 +265,7 @@ TESSIE_FETCH_BATTERY_WHEN_ACTIVE=true
 MQTT_HOST="$MQTT_HOST"
 MQTT_PORT=$MQTT_PORT
 MQTT_USER="$MQTT_USER"
-MQTT_PASSWORD="$MQTT_PASSWORD"
+MQTT_PASSWORD_FILE=$CONF_DIR/mqtt.password
 MQTT_TLS=$MQTT_TLS
 TESLAMATE_CAR_ID=$TESLAMATE_CAR_ID
 SNAPSHOT_SECONDS=60
@@ -264,22 +300,34 @@ GHOST_TRIP_SHADOW_DIR=$DATA_DIR/trip-sequence
 ENV
   $SUDO install -m 640 -o root -g "$INSTALL_GROUP" "$TMP_ENV" "$ENV_FILE"
   rm -f "$TMP_ENV"
-fi
 
 if [[ "$SOURCE_MODE" == "tessie" && -n "$TESSIE_TOKEN" ]]; then
-  TOKEN_TMP="$(mktemp)"
+  TOKEN_TMP="$setup_tmp/tessie"
   printf '%s\n' "$TESSIE_TOKEN" > "$TOKEN_TMP"
   $SUDO install -m 640 -o root -g "$INSTALL_GROUP" "$TOKEN_TMP" "$CONF_DIR/tessie.token"
   rm -f "$TOKEN_TMP"
 fi
 
-$SUDO chown -R "$INSTALL_USER:$INSTALL_GROUP" "$INSTALL_DIR" "$DATA_DIR"
+if [[ "$SOURCE_MODE" == mqtt && -n "$MQTT_PASSWORD" ]]; then
+  MQTT_TMP="$setup_tmp/mqtt"
+  printf '%s\n' "$MQTT_PASSWORD" > "$MQTT_TMP"
+  $SUDO install -m 0640 -o root -g "$INSTALL_GROUP" "$MQTT_TMP" "$CONF_DIR/mqtt.password"
+  rm -f "$MQTT_TMP"
+fi
+unset TESSIE_TOKEN MQTT_PASSWORD
+$SUDO chown -R root:root "$INSTALL_DIR"
+$SUDO chmod -R a+rX "$INSTALL_DIR"
+$SUDO chown -R "$INSTALL_USER:$INSTALL_GROUP" "$DATA_DIR"
+$SUDO chmod 0700 "$DATA_DIR"
+
 
 # Render generic systemd templates for the selected Linux user.
 for t in "$ROOT"/systemd/templates/*.in; do
   [[ -f "$t" ]] || continue
   out="/etc/systemd/system/$(basename "${t%.in}")"
-  sed "s/__GHOST_USER__/$INSTALL_USER/g" "$t" | $SUDO tee "$out" >/dev/null
+  if sudo test -e "$out" || sudo test -L "$out"; then fail "A service named $(basename "$out") already exists."; fi
+  created_units+=("$(basename "$out")")
+  sed -e "s/__GHOST_USER__/$INSTALL_USER/g" -e "s/__GHOST_GROUP__/$INSTALL_GROUP/g" "$t" | $SUDO tee "$out" >/dev/null
 done
 
 cat <<'WRAP' | $SUDO tee /usr/local/bin/ghost-ai >/dev/null
@@ -304,38 +352,6 @@ echo "Enabling built-in verified memory, briefings and anomaly investigations (n
 $SUDO systemctl enable --now ghost-optional-intelligence.service ghost-optional-memory.timer ghost-optional-briefing.timer ghost-optional-patterns.timer
 sleep 3
 
-if $CONFIG_ECOFLOW; then
-  echo
-  echo "EcoFlow setup (credentials stay on this Pi):"
-  $SUDO -u "$INSTALL_USER" env PYTHONPATH="$INSTALL_DIR" "$INSTALL_DIR/venv/bin/python" -m ghost_tesla_ai.ecoflow_setup || echo "WARN: EcoFlow setup was skipped/failed; you can retry later."
-  $SUDO systemctl restart ghost-tesla-ai-web.service
-fi
-
-if [[ "$SOURCE_MODE" == "tessie" && "$BACKFILL_DAYS" =~ ^[0-9]+$ && "$BACKFILL_DAYS" -gt 0 ]]; then
-  echo
-  if yn "Start a $BACKFILL_DAYS-day historical backfill now? It can continue while you use the dashboard." y; then
-    # Run detached under the service user; log is kept in the GHOST data directory.
-    $SUDO -u "$INSTALL_USER" bash -lc "cd '$INSTALL_DIR' && nohup '$INSTALL_DIR/venv/bin/python' -m ghost_tesla_ai.backfill --days '$BACKFILL_DAYS' --interval 300 --train-after > '$DATA_DIR/bootstrap.log' 2>&1 &"
-    echo "Historical learning started: $DATA_DIR/bootstrap.log"
-  fi
-fi
-
-if $CONFIG_FUNNEL; then
-  echo
-  if ! command -v tailscale >/dev/null 2>&1; then
-    echo "Tailscale is not installed. Core Tesla Intelligence Core is complete; install/connect Tailscale, then run:"
-    echo "  sudo -u $INSTALL_USER $INSTALL_DIR/venv/bin/python -m ghost_tesla_ai.funnel_pin_setup"
-    echo "  sudo systemctl enable --now ghost-tesla-ai-funnel-gateway.service"
-    echo "  sudo tailscale funnel --bg http://127.0.0.1:8777"
-  elif ! tailscale status >/dev/null 2>&1; then
-    echo "Tailscale is installed but not connected. Run 'sudo tailscale up', then use the commands shown in docs/REMOTE_ACCESS.md."
-  else
-    $SUDO -u "$INSTALL_USER" env PYTHONPATH="$INSTALL_DIR" "$INSTALL_DIR/venv/bin/python" -m ghost_tesla_ai.funnel_pin_setup
-    $SUDO systemctl enable --now ghost-tesla-ai-funnel-gateway.service
-    $SUDO tailscale funnel --bg http://127.0.0.1:8777 || echo "WARN: Funnel could not be enabled automatically. See docs/REMOTE_ACCESS.md."
-  fi
-fi
-
 IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
 echo
 echo "===== VALIDATION ====="
@@ -355,10 +371,55 @@ for p in /forecast-quality /trip-quality /vehicle-sensors; do
   echo "Dashboard $p : HTTP $status"
 done
 
+complete=true
+
+if $CONFIG_ECOFLOW; then
+  echo
+  echo "EcoFlow setup (credentials stay on this Pi):"
+  $SUDO -u "$INSTALL_USER" env PYTHONPATH="$INSTALL_DIR" "$INSTALL_DIR/venv/bin/python" -m ghost_tesla_ai.ecoflow_setup || echo "WARN: EcoFlow setup was skipped/failed; you can retry later."
+  $SUDO systemctl restart ghost-tesla-ai-web.service
+fi
+
+if [[ "$SOURCE_MODE" == "tessie" && "$BACKFILL_DAYS" =~ ^[0-9]+$ && "$BACKFILL_DAYS" -gt 0 ]]; then
+  echo
+  if yn "Start a $BACKFILL_DAYS-day historical backfill now? It can continue while you use the dashboard." y; then
+    # Run detached under the service user; log is kept in the GHOST data directory.
+    $SUDO -u "$INSTALL_USER" bash -lc "cd '$INSTALL_DIR' && nohup '$INSTALL_DIR/venv/bin/python' -m ghost_tesla_ai.backfill --days '$BACKFILL_DAYS' --interval 300 --train-after > '$DATA_DIR/bootstrap.log' 2>&1 &"
+    echo "Historical learning started: $DATA_DIR/bootstrap.log"
+  fi
+fi
+
+if yn "Set up private Tailscale access for the dashboard and Research Lab?" n; then
+  bash "$ROOT/scripts/setup_optional.sh" tailscale || echo "Tailscale was skipped or not completed. Local operation is available."
+fi
+if yn "Install optional local Qwen commentary?" n; then
+  bash "$ROOT/scripts/setup_optional.sh" qwen || echo "Model setup was skipped or failed. Verified briefings remain available."
+fi
+if yn "Pair an optional desktop CUDA research worker now?" n; then
+  bash "$ROOT/scripts/pair_worker.sh" pi || echo "Pairing was not completed. Research continues on the Pi."
+fi
+
+if $CONFIG_FUNNEL; then
+  echo
+  if ! command -v tailscale >/dev/null 2>&1; then
+    echo "Tailscale is not installed. Core Tesla Intelligence Core is complete; install/connect Tailscale, then run:"
+    echo "  sudo -u $INSTALL_USER $INSTALL_DIR/venv/bin/python -m ghost_tesla_ai.funnel_pin_setup"
+    echo "  sudo systemctl enable --now ghost-tesla-ai-funnel-gateway.service"
+    echo "  sudo tailscale funnel --bg http://127.0.0.1:8777"
+  elif ! tailscale status >/dev/null 2>&1; then
+    echo "Tailscale is installed but not connected. Run 'sudo tailscale up', then use the commands shown in docs/REMOTE_ACCESS.md."
+  else
+    if $SUDO -u "$INSTALL_USER" env PYTHONPATH="$INSTALL_DIR" "$INSTALL_DIR/venv/bin/python" -m ghost_tesla_ai.funnel_pin_setup; then
+      $SUDO systemctl enable --now ghost-tesla-ai-funnel-gateway.service &&
+        $SUDO tailscale funnel --bg http://127.0.0.1:8777 || echo "Funnel setup did not finish."
+    fi
+  fi
+fi
+
 echo
 echo "============================================================"
 echo " Tesla Intelligence Core preview: services and dashboard started"
-echo " Telemetry authentication/data still needs verification in the dashboard."
+echo " Source authentication and vehicle discovery passed."
 echo " Research Lab UI requires enrolled Tailscale access; GPU worker is optional."
 echo " Dashboard : http://${IP:-localhost}:${DASH_PORT}"
 echo " Status    : ghost-ai status"

@@ -1,0 +1,57 @@
+#!/usr/bin/expect -f
+set timeout 600
+set source [lindex $argv 0]
+set env(GHOST_REPO_URL) file:///tmp/tic-fixture
+set env(GHOST_REPO_REF) fixture-candidate
+spawn bash -c {bash <(curl -fsSL http://127.0.0.1:18080/install.sh)}
+expect {
+  "Continue with guided" {send -- "y\r"}
+  timeout {exit 2}
+  eof {exit 3}
+}
+expect -exact "Choose source"
+if {$source eq "tessie"} {
+  send -- "1\r"
+  expect -exact "Tessie API token"
+  log_user 0
+  send -- "disposable-fixture\r"
+  log_user 1
+} else {
+  send -- "2\r"
+  expect -exact "TeslaMate MQTT host"
+  send -- "\r"
+  expect -exact "TeslaMate MQTT port"
+  send -- "\r"
+  expect -exact "MQTT username"
+  send -- "fixture\r"
+  expect -exact "MQTT password"
+  log_user 0
+  send -- "fixture-pw\r"
+  log_user 1
+  expect -exact "Use MQTT TLS"
+  send -- "\r"
+}
+expect -exact "Typical departure"
+send -- "\r"
+if {$source eq "tessie"} {
+  expect -exact "Historical days"
+  send -- "0\r"
+}
+expect -exact "Configure advanced optional"
+send -- "\r"
+if {$source eq "tessie"} {
+  expect -exact "Choose a discovered vehicle"
+  send -- "2\r"
+}
+expect {
+  -exact "Set up private Tailscale" {send -- "\r"}
+  timeout {exit 4}
+  eof {exit 5}
+}
+expect -exact "Install optional local Qwen"
+send -- "\r"
+expect -exact "Pair an optional desktop"
+send -- "\r"
+expect eof
+set result [wait]
+exit [lindex $result 3]

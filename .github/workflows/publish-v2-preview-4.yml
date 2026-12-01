@@ -1,0 +1,60 @@
+name: Guided installer acceptance and v2.0.0-preview.4
+
+on:
+  push:
+    branches: [release/v2-preview.4]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regressions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'flask>=3,<4' 'paho-mqtt>=2,<3'
+      - run: |
+          for script in install.sh update.sh uninstall.sh scripts/*.sh tests/installer/*.sh; do bash -n "$script"; done
+          python scripts/check_public_exposure.py
+          python scripts/release_preflight.py --strict
+          GHOST_AI_ENV_FILE=/dev/null python -m unittest discover -s tests
+  disposable-debian:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [tessie, mqtt]
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/installer/debian_systemd.sh ${{ matrix.source }}
+  publish:
+    if: github.repository == 'prokyle123/tesla-intelligence-core' && github.ref == 'refs/heads/release/v2-preview.4'
+    needs: [regressions, disposable-debian]
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish audited source prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v2.0.0-preview.4
+          test "$(cat VERSION)" = "${tag#v}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo 'Existing release retained.'
+            exit 0
+          fi
+          source="Tesla-Intelligence-Core-$tag-source.tar.gz"
+          out="$(mktemp -d)"
+          git archive --format=tar --prefix="tesla-intelligence-core-$tag/" "$GITHUB_SHA" | gzip -n >"$out/$source"
+          (cd "$out" && sha256sum "$source" > SHA256SUMS)
+          gh release create "$tag" "$out/$source" "$out/SHA256SUMS" --target "$GITHUB_SHA" \
+            --prerelease --latest=false --title 'Tesla Intelligence Core v2.0.0-preview.4 — Guided Installer' \
+            --notes-file docs/V2_PREVIEW_4_RELEASE.md

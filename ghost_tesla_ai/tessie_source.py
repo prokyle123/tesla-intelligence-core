@@ -92,8 +92,7 @@ class TessieClient:
             with urllib.request.urlopen(req, timeout=(timeout or config.TESSIE_TIMEOUT_SECONDS)) as r:
                 raw = r.read().decode('utf-8', 'replace')
         except urllib.error.HTTPError as e:
-            body = e.read().decode('utf-8', 'replace')[:500]
-            raise TessieError(f'HTTP {e.code}: {body or e.reason}') from e
+            raise TessieError(f'Tessie returned HTTP {e.code}') from e
         except urllib.error.URLError as e:
             raise TessieError(f'network error: {e.reason}') from e
         try:
@@ -114,7 +113,7 @@ class TessieClient:
         if self.vin:
             selected = next((v for v in vehicles if isinstance(v, dict) and str(v.get('vin','')).upper() == self.vin.upper()), None)
             if selected is None:
-                raise TessieError(f'Configured VIN {self.vin} was not returned by Tessie')
+                raise TessieError('The selected vehicle was not returned by Tessie')
         else:
             selected = next((v for v in vehicles if isinstance(v, dict) and v.get('vin')), vehicles[0])
             if isinstance(selected, dict):

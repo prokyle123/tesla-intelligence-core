@@ -173,3 +173,8 @@ flowchart LR
 ```
 
 The Pi owns the vehicle history, forecast issuance and governance. Experiments reuse immutable, session-separated cohorts and qualify on evidence. Repeated sensitivity jobs need materially new evidence. Earlier retrospective partitions fit the candidates and calibrate intervals. The final holdout scores the frozen candidates. Prospective review requires predictions frozen at issue time and actual outcomes measured later.
+
+
+## Installer and service ownership
+
+Configuration and source secrets live under the local administrator-managed configuration directory. The application release is root-owned. The configured non-root account runs the Pi services and owns runtime history. Optional desktop pairing uses a dedicated SSH identity, a verified host key and a forced read-only research protocol endpoint. The update transaction retains its prior source and service files and creates a local backup of the telemetry database.

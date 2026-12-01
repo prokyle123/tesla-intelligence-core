@@ -5,7 +5,7 @@ After=network-online.target
 [Service]
 Type=oneshot
 User=__GHOST_USER__
-Group=__GHOST_USER__
+Group=__GHOST_GROUP__
 WorkingDirectory=/opt/ghost-tesla-ai
 Environment=PYTHONPATH=/opt/ghost-tesla-ai
 ExecStart=/opt/ghost-tesla-ai/venv/bin/python -m ghost_tesla_ai.trainer --model all
