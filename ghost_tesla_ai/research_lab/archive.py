@@ -1,0 +1,223 @@
+"""Chronological, shadow-only pack-temperature research on archived visits."""
+import hashlib
+import itertools
+import json
+import math
+import statistics
+
+DAY = 86400
+HORIZONS = {'h1': 1, 'h3': 3, 'h6': 6}
+STATES = {'passive_level1': 'level1', 'parked_unplugged': 'parked',
+          'parked_plugged_stopped': 'stopped'}
+RATES = (.015, .03, .05, .075, .10, .15, .225, .30)
+MIN_VISITS = 20
+NEW_VISITS = 4
+MAX_VISITS = 96
+AMBIENT_SHIFTS = (0, -5, 5)
+HEAT_GRID = (0, .5, 1, 2, 3, 5)
+
+
+def encode(value):
+    return json.dumps(value, separators=(',', ':'), sort_keys=True, allow_nan=False)
+
+
+def digest(value):
+    return hashlib.sha256(encode(value).encode()).hexdigest()
+
+
+def collect(db, now, thermal):
+    """Use observed drive boundaries, rejecting duplicate and discontinuous segments."""
+    car = db.execute("""SELECT car_id FROM telemetry WHERE source='tessie_api'
+        AND ts<=? ORDER BY ts DESC LIMIT 1""", (now,)).fetchone()
+    groups = {(scope, label): {} for scope in STATES.values() for label in HORIZONS}
+    if car is None:
+        return groups
+    segment = []
+    drive = None
+    previous = None
+
+    def save():
+        if not segment:
+            return
+        start, pack, ambient, power = segment[0]
+        scope = STATES[previous]
+        for label, hours in HORIZONS.items():
+            end = start + hours*3600
+            target = next((row for row in segment if row[0] >= end), None)
+            if target and target[0] <= end + thermal.MAX_GAP:
+                groups[scope, label].setdefault(drive, [start, target[0], pack, ambient, power, target[1]])
+
+    lower = now - 90*DAY
+    query = f"""SELECT {','.join(thermal.FIELDS)},raw_json FROM telemetry
+        WHERE car_id=? AND source='tessie_api' AND ts BETWEEN ? AND ? ORDER BY ts,id"""
+    for stamp, samples in itertools.groupby(db.execute(query, (car[0], lower-DAY, now)),
+                                            key=lambda row: row['ts']):
+        row = next(samples)
+        state = thermal.classify(row) if next(samples, None) is None else 'duplicate'
+        eligible = (state in STATES and drive is not None and stamp >= max(lower, drive+3600)
+                    and thermal.timestamp_verified(row) and all(
+                        thermal.number(row[key]) is not None for key in ('battery_temp_c', 'outside_temp_c')))
+        if segment and (not eligible or state != previous or stamp-segment[-1][0] > thermal.MAX_GAP):
+            save()
+            segment.clear()
+        if state == 'duplicate':
+            # The duplicate can hide a drive. Start a new, verified visit.
+            drive = None
+        elif state == 'driving':
+            drive = stamp if thermal.timestamp_verified(row) else None
+        elif eligible:
+            segment.append([stamp, thermal.fahrenheit(row['battery_temp_c']),
+                            thermal.fahrenheit(row['outside_temp_c']),
+                            float(row['charge_input_kw']) if state == 'passive_level1' else 0.0])
+        previous = state
+    save()
+    return {key: sorted(visits.values())[-MAX_VISITS:] for key, visits in groups.items()}
+
+
+def validate(item):
+    if type(item) is not dict or set(item) != {'scope', 'label', 'rows'}:
+        raise ValueError('Invalid archive manifest')
+    scope, label, rows = item['scope'], item['label'], item['rows']
+    if scope not in STATES.values() or label not in HORIZONS or type(rows) is not list or not MIN_VISITS <= len(rows) <= MAX_VISITS:
+        raise ValueError('Invalid archive cohort')
+    past = 0
+    for row in rows:
+        if type(row) is not list or len(row) != 6 or not all(type(v) in (int, float) and math.isfinite(v) for v in row):
+            raise ValueError('Invalid archive observation')
+        start, end, pack, ambient, power, actual = row
+        if (not past < start < end < 5e9 or not 0 <= end-start-HORIZONS[label]*3600 <= 300
+                or not all(-100 <= temp <= 150 for temp in (pack, ambient, actual))
+                or not (.15 < power <= 2 if scope == 'level1' else power == 0)):
+            raise ValueError('Invalid archive bounds or overlapping visits')
+        past = end
+
+
+def predict(row, rate, heat):
+    start, end, pack, ambient, power, _ = row
+    response = -math.expm1(-rate*(end-start)/3600)
+    return pack+(ambient-pack+heat*power/rate)*response
+
+
+def fit(rows, charging):
+    candidates = []
+    for rate in RATES:
+        heat = 0
+        if charging:
+            xs = [-row[4]*math.expm1(-rate*(row[1]-row[0])/3600)/rate for row in rows]
+            ys = [row[-1]-predict(row, rate, 0) for row in rows]
+            heat = min(5, max(0, sum(x*y for x, y in zip(xs, ys))/sum(x*x for x in xs)))
+        errors = [row[-1]-predict(row, rate, heat) for row in rows]
+        candidates.append((statistics.mean(map(abs, errors)), rate, heat, statistics.median(errors)))
+    _, rate, heat, bias = min(candidates)
+    return {'rate': rate, 'heat': heat, 'residual': bias}
+
+
+def metrics(errors, width=None):
+    return {'visits': len(errors), 'mae_f': statistics.mean(map(abs, errors)),
+            'rmse_f': math.sqrt(statistics.mean(error**2 for error in errors)),
+            'bias_actual_minus_forecast_f': statistics.mean(errors),
+            'coverage': statistics.mean(abs(error) <= width for error in errors) if width is not None else None}
+
+
+def replay(item):
+    validate(item)
+    rows = item['rows']
+    start_cal, start_test = len(rows)//2, 3*len(rows)//4
+    train, calibration, holdout = rows[:start_cal], rows[start_cal:start_test], rows[start_test:]
+    charging = item['scope'] == 'level1'
+    coefficients = fit(train, charging)
+
+    def errors(data, model):
+        rate, heat, residual = (model[key] for key in ('rate', 'heat', 'residual'))
+        forecasts = {'persistence': lambda row: row[2],
+                     'retention_only': lambda row: predict(row, rate, 0),
+                     'physical': lambda row: predict(row, rate, heat),
+                     'residual': lambda row: predict(row, rate, heat)+residual,
+                     'equal_weight_ensemble': lambda row: (row[2]+predict(row, rate, heat)+residual)/2}
+        return {name: [row[-1]-forecast(row) for row in data] for name, forecast in forecasts.items()}
+
+    scores = {}
+    for name, residuals in errors(calibration, coefficients).items():
+        absolute = sorted(map(abs, residuals))
+        rank = math.ceil(.9*(len(absolute)+1))
+        width = absolute[rank-1] if rank <= len(absolute) else None
+        scores[name] = {'calibration_half_width_f': width}
+    held_out = errors(holdout, coefficients)
+    for name, residuals in held_out.items():
+        scores[name].update(metrics(residuals, scores[name]['calibration_half_width_f']))
+    walk = []
+    for index in range(8, start_test-1, 4):
+        forward = rows[index:min(index+4, start_test)]
+        fitted = fit(rows[:index], charging)
+        error = errors(forward, fitted)
+        walk.append({'train_visits': index, 'test_start': forward[0][0], 'coefficients': fitted,
+                     'scores': {name: metrics(values) for name, values in error.items()}})
+    worst = sorted(zip(holdout, held_out['residual']), key=lambda pair: -abs(pair[1]))[:3]
+    return {'evidence': 'retrospective telemetry replay', 'decision': 'SHADOW_ONLY',
+            'hypothesis': 'Initial ambient and effective charging warmth explain pack drift beyond persistence.',
+            'split_visits': [len(train), len(calibration), len(holdout)],
+            'holdout_start': holdout[0][0], 'coefficients': coefficients, 'candidates': scores,
+            'walk_forward': walk, 'residual_fits': 1+len(walk),
+            'largest_residuals': [{'issue': row[0], 'outside_f': row[3], 'error_f': error} for row, error in worst],
+            'limitations': 'Single vehicle. Ambient and power are held at their initial values; the heat term estimates effective warmth.'}
+
+
+def cuda_config(item):
+    return {'label':item['label'],'visits':len(item['rows']),'rates_per_hour':RATES,
+            'ambient_delta_f':AMBIENT_SHIFTS,'heat_grid_f_per_kwh':HEAT_GRID if item['scope']=='level1' else (0,)}
+
+
+def cuda_id(dataset, config):
+    return digest(['archive-sensitivity-1',dataset,config])
+
+
+def cuda_cases(item):
+    # Paired finite perturbations on every archived anchor. Parameters are
+    # prespecified; measured holdout outcomes do not choose the search range.
+    cfg = cuda_config(item)
+    for row in item['rows']:
+        for rate in cfg['rates_per_hour']:
+            for heat in cfg['heat_grid_f_per_kwh']:
+                for shift in cfg['ambient_delta_f']:
+                    yield row, rate, heat, shift
+
+
+def cuda_count(item):
+    cfg = cuda_config(item)
+    return len(item['rows'])*len(RATES)*len(AMBIENT_SHIFTS)*len(cfg['heat_grid_f_per_kwh'])
+
+
+def cuda_inputs(item, offset, count):
+    return [[row[2], math.exp(-rate/4), *([row[3]+shift]*48), *([heat*row[4]]*48)]
+            for row, rate, heat, shift in itertools.islice(cuda_cases(item), offset, offset+count)]
+
+def cuda_summary(item, paths, offset):
+    hours = HORIZONS[item['label']]
+    sums = {name: 0.0 for name in ('ambient_cold', 'ambient_warm', 'charging_warmth')}
+    counts = dict.fromkeys(sums, 0)
+    for (row, rate, heat, shift), path in zip(itertools.islice(cuda_cases(item), offset, None), paths):
+        endpoint = path[hours*4-1]
+        decay = math.exp(-rate/4)
+        response = 1-decay**(hours*4)
+        if shift:
+            key = 'ambient_warm' if shift > 0 else 'ambient_cold'
+            reference = row[3]+(row[2]-row[3])*decay**(hours*4)
+            reference += heat*row[4]/4*response/(1-decay)
+        elif heat:
+            key = 'charging_warmth'
+            reference = row[3]+(row[2]-row[3])*decay**(hours*4)
+        else:
+            continue
+        sums[key] += endpoint-reference
+        counts[key] += 1
+    return {name: [sums[name], n] for name, n in counts.items() if n}
+
+
+def combine_sensitivity(records):
+    sums, counts = {}, {}
+    for record in records:
+        for key, (total, count) in record.items():
+            sums[key] = sums.get(key, 0)+total
+            counts[key] = counts.get(key, 0)+count
+    return {key: {'mean_delta_f': sums[key]/count, 'paths': count}
+            for key, count in counts.items()}

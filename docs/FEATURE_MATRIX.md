@@ -89,3 +89,14 @@ This page maps the main Tesla Intelligence Core features to the data or learning
 - **systemd** — services and scheduled intelligence/training jobs
 - **MQTT** — TeslaMate ingestion path
 - **GitHub Actions / YAML** — repository smoke checks
+
+## Public integration preview
+
+| Capability | v2.0.0-preview.2 status |
+|---|---|
+| Pi standalone telemetry and forecasts | Existing core with December source reconciliation |
+| Verified memory and guarded briefings | Optional services and source included |
+| Pi archive replay, residual and ensemble research | Source, timers and regression checks included |
+| Desktop CUDA acceleration and receipts | Optional worker and authenticated protocol included |
+| Prospective promotion | Existing eligibility and operator approval gates retained |
+| Clean ARM64 install, service upgrade and rollback | Independent sign-off pending |

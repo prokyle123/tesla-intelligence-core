@@ -1,0 +1,16 @@
+[Unit]
+Description=Record thermal forecast outcomes
+
+[Service]
+Type=oneshot
+User=__GHOST_USER__
+WorkingDirectory=/opt/ghost-tesla-ai
+EnvironmentFile=-/etc/ghost-tesla-ai/ghost.env
+EnvironmentFile=-/etc/ghost-tesla-ai/research.env
+ExecStart=/opt/ghost-tesla-ai/venv/bin/python -B release-sidecars/thermal_recorder.py run
+ReadWritePaths=/var/lib/ghost-tesla-ai/calibration
+TimeoutStartSec=150
+Nice=15
+NoNewPrivileges=true
+ProtectSystem=strict
+PrivateTmp=true

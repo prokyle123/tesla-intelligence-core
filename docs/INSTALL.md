@@ -246,3 +246,24 @@ The uninstaller disables the services and removes the application code. It asks 
 - [Remote access](REMOTE_ACCESS.md)
 - [Troubleshooting](TROUBLESHOOTING.md)
 - [FAQ](FAQ.md)
+
+## v2.0.0-preview.2 source staging
+
+Use a disposable system or a separate directory for the preview. Stable users can stay on v1.0.0. The preview's root systemd installer has not passed independent ARM64 clean-install and upgrade drills.
+
+```bash
+git clone --branch v2.0.0-preview.2 https://github.com/prokyle123/tesla-intelligence-core.git
+cd tesla-intelligence-core
+preview_root=$(mktemp -d)
+bash install.sh --stage "$preview_root"
+```
+
+Staging copies source into a versioned directory and switches an atomic `current` link. It preserves the separate state directory. To stage another checkout using the same directory, run its updater with `--stage "$preview_root"`. Roll back with `python3 scripts/stage_release.py rollback "$preview_root"`. Staging leaves host services and vehicle credentials alone.
+
+### Standalone Pi and optional research desktop
+
+A blank `GHOST_RESEARCH_SSH` leaves the Pi archive, telemetry, scheduling, and forecasting local. On a disposable host using the systemd installer, store optional worker settings in `/etc/ghost-tesla-ai/research.env`. Set `GHOST_RESEARCH_SSH` to a dedicated SSH alias with a known host key and a research-only identity. Install the same checkout and a Python environment at the desktop service's working directory, then render `research-worker/systemd/ghost-research-worker.service.in` with the dedicated service account. Its worker uses the installed NVIDIA driver API. Running the Pi requires no CUDA device.
+
+Configure the desktop account's OpenSSH key as a forced command with forwarding, agent forwarding, and TTY disabled. The command is `/opt/ghost-tesla-ai/venv/bin/python -B -m ghost_tesla_ai.research_lab.bridge`, with `PYTHONPATH=/opt/ghost-tesla-ai`; set the account's command environment in its root-managed launcher. Match the requested command `ghost-research-lab` on both hosts, or set the same `GHOST_WORKER_SSH_COMMAND` explicitly. Keep those SSH keys and settings local. The authenticated dashboard supports direct enrolled Tailnet peers and excludes Funnel and forwarded requests. Controls additionally require the local operator key configured at `/etc/ghost-research-lab/operator.key`.
+
+Optional evidence services can be enabled on a disposable Pi with `sudo python3 scripts/install_optional_intelligence.py`. Keep a separately licensed local model and runtime outside the public tree. A missing model leaves guarded local evidence and numerical forecasts available.

@@ -7,9 +7,9 @@ import argparse, collections, datetime as dt, json, math, os, sqlite3, statistic
 from pathlib import Path
 from urllib.parse import quote
 
-BASE=Path('/home/ghost/ghost-forecast-quality')
+BASE=Path('/var/lib/ghost-tesla-ai/quality')
 DB=Path('/var/lib/ghost-tesla-ai/ghost_ai.sqlite3')
-SIDECAR=Path('/home/ghost/ghost-trip-sequence/prediction-eval-v3.sqlite3')
+SIDECAR=Path('/var/lib/ghost-tesla-ai/trip-shadow/prediction-eval-v3.sqlite3')
 VERSION='3.1.0'
 MIPERKM=.621371
 

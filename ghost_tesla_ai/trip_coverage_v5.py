@@ -23,9 +23,8 @@ from zoneinfo import ZoneInfo
 VERSION='time-only-prospective-v5.0.0'
 SCORING_PATCH='2026-10-13-segment-arrival-v1.2'
 TZ=ZoneInfo('America/Chicago')
-from . import config
-ROOT=Path(config.get('GHOST_TRIP_SHADOW_DIR', str(config.DATA_DIR / 'trip-sequence')))
-LIVE=config.DB_PATH
+ROOT=Path('/var/lib/ghost-tesla-ai/trip-shadow')
+LIVE=Path('/var/lib/ghost-tesla-ai/ghost_ai.sqlite3')
 MIN_SUPPORT_WEEKDAY=6
 MIN_SUPPORT_WEEKEND=4
 MIN_LEAD_MIN=45
@@ -183,7 +182,7 @@ def freeze(sidecar,when,p,now):
 def first_event(live, car, snap, now):
     # Reuse v3's conservative joined-drive matcher. Keep time-only metrics
     # separate: never infer destination, route, or SOC from v5.
-    from .trip_outcome_v3 import candidate_drive
+    from ghost_tesla_ai.trip_outcome_v3 import candidate_drive
     return candidate_drive(live, car, snap, now)
 
 
@@ -258,7 +257,7 @@ def report(sidecar,patterns,info,now):
 
 def run(root,live_path,now):
     # Fail closed if the existing conservative v3.2 validator isn't installed.
-    from .trip_outcome_v3 import trip_complete, observed_in_motion, VERSION as V3_VERSION
+    from ghost_tesla_ai.trip_outcome_v3 import trip_complete, observed_in_motion, VERSION as V3_VERSION
     if V3_VERSION!='prospective-trip-outcomes-v3.2.0':
         raise RuntimeError('Expected v3.2 scoring safeguards; refusing to run v5')
     if not live_path.is_file():raise RuntimeError('No read-only live DB')

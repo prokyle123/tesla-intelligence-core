@@ -48,7 +48,7 @@
 ![Android companion](https://img.shields.io/badge/Android-companion%20v0.9.5-3DDC84?logo=android&logoColor=white)
 ![Tesla browser](https://img.shields.io/badge/in--car%20browser-PIN%20Funnel-43D8FF)
 
-**[December Research Lab update](#new-december-2026-development-update--ghost-research-lab) · [V2 preview release](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.1) · [Latest dashboard](docs/images/ghost-v2-dashboard-live.webp) · [New AI + voice](#october-v66-intelligence-and-voice-features) · [Full features](docs/FEATURE_MATRIX.md) · [Changelog](CHANGELOG.md) · [Install v1](#quick-start) · [Docs](#documentation)**
+**[December Research Lab update](#new-december-2026-development-update--ghost-research-lab) · [V2 preview release](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.1) · [Current dashboard capture](docs/images/v2-preview.2/dashboard.webp) · [New AI + voice](#october-v66-intelligence-and-voice-features) · [Full features](docs/FEATURE_MATRIX.md) · [Changelog](CHANGELOG.md) · [Install v1](#quick-start) · [Docs](#documentation)**
 
 ⭐ **If this project is useful to you, star the repository.** It is the simplest way to help other Tesla / EV tinkerers discover it.
 
@@ -62,7 +62,7 @@ Because **80% SOC is not the whole answer**.
 
 A car sitting at 80% on a mild afternoon is not the same situation as a car sitting at 80% after hours of cold soak before a long winter commute. If home charging is slow, every hour of available charging matters. If the drive is long, departure SOC is only half the story — the reserve expected at the other end matters too.
 
-Tesla Intelligence Core watches live telemetry, builds a local history, learns recurring behavior, extracts trips/charging/thermal events, and trains numerical and neural prediction models. On the current development Pi, a separate **local Qwen3.5 4B model** explains selected verified readings, historical comparisons and readiness results in natural language, while voice alerts and rule-based warnings stay independent of slower model inference.
+Tesla Intelligence Core watches live telemetry, builds a local history, learns recurring behavior, extracts trips/charging/thermal events, and trains numerical and neural prediction models. The optional inference service explains selected verified readings, historical comparisons, and readiness results. December development acceptance exercised desktop Qwen3.5 9B and the Pi-local Qwen3 0.6B fallback. Voice alerts and rule-based warnings remain independent of model inference.
 
 It started as a winter-readiness project and grew into a broader local vehicle-intelligence platform.
 
@@ -104,6 +104,31 @@ Tesla Intelligence Core is especially useful when **time, temperature and chargi
 <p align="center"><sub><b>Actual GHOST V6.6 running dashboard • October 2026</b> — local AI commentary, verified readings, voice alerts, winter readiness, forecast context and electrical power analysis. This is a genuine development-system screenshot, not generated artwork. Displayed values are a point-in-time example. <b>Public v1 installer does not yet reproduce every V6.6 feature shown.</b></sub></p>
 
 ---
+
+## v2.0.0-preview.2 — Adaptive Intelligence & Autonomous Research
+
+The public integration preview includes the Pi Research Lab, verified memory and scheduled investigations, thermal scoring, shadow model research, and an optional CUDA worker. The existing v1 release remains the stable installation. [Preview notes](docs/V2_PREVIEW_2_RELEASE.md) · [Isolated staging](docs/INSTALL.md#v200-preview2-source-staging) · [Release gates](docs/V2_RELEASE_GATES.md)
+
+These are browser captures of the current application rendered with synthetic inputs. The production installation and vehicle history were kept outside the captures.
+
+<p align="center">
+  <a href="docs/images/v2-preview.2/dashboard.webp"><img src="docs/images/v2-preview.2/dashboard.webp" alt="Dashboard" width="48%"></a>
+  <a href="docs/images/v2-preview.2/winter-readiness.webp"><img src="docs/images/v2-preview.2/winter-readiness.webp" alt="Winter Readiness" width="48%"></a>
+</p>
+
+<p align="center">
+  <a href="docs/images/v2-preview.2/research-reactor.webp"><img src="docs/images/v2-preview.2/research-reactor.webp" alt="Research Reactor" width="48%"></a>
+  <a href="docs/images/v2-preview.2/experiments-controls.webp"><img src="docs/images/v2-preview.2/experiments-controls.webp" alt="Experiments Controls" width="48%"></a>
+</p>
+
+<p align="center">
+  <a href="docs/images/v2-preview.2/adaptive-intelligence.webp"><img src="docs/images/v2-preview.2/adaptive-intelligence.webp" alt="Adaptive Intelligence" width="48%"></a>
+  <a href="docs/images/v2-preview.2/neural-engine.webp"><img src="docs/images/v2-preview.2/neural-engine.webp" alt="Neural Engine" width="48%"></a>
+</p>
+
+<p align="center">
+  <a href="docs/images/v2-preview.2/prediction-validation.webp"><img src="docs/images/v2-preview.2/prediction-validation.webp" alt="Prediction Validation" width="48%"></a>
+</p>
 
 ## New December 2026 development update — GHOST Research Lab
 

@@ -1,0 +1,10 @@
+[Unit]
+Description=Chronological V5 shadow research
+
+[Timer]
+OnCalendar=*:0/10
+Persistent=true
+Unit=ghost-v5-research.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,64 @@
+name: Publish v2.0.0-preview.2
+
+on:
+  push:
+    branches: [release/v2-preview.2]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  preview:
+    if: github.repository == 'prokyle123/tesla-intelligence-core' && github.ref == 'refs/heads/release/v2-preview.2'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate source, privacy and regressions
+        run: |
+          set -euo pipefail
+          test "$(cat VERSION)" = v2.0.0-preview.2 || test "$(cat VERSION)" = 2.0.0-preview.2
+          git diff --check origin/main HEAD
+          python3 -m pip install 'Flask>=3,<4'
+          python3 -m compileall -q ghost_tesla_ai optional-intelligence research-worker release-sidecars
+          for entry in install.sh update.sh uninstall.sh; do bash -n "$entry"; done
+          python3 scripts/release_preflight.py --strict
+          python3 scripts/check_public_exposure.py
+          GHOST_AI_ENV_FILE=/dev/null python3 -m unittest discover -s tests -q
+          sha256sum --check docs/images/v2-preview.2.sha256
+      - name: Check clean staging, update and rollback
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          mkdir "$tmp/v1"
+          git archive v1.0.0 | tar -x -C "$tmp/v1"
+          python3 scripts/stage_release.py stage "$tmp/install" --source "$tmp/v1"
+          printf 'preserve\n' >"$tmp/install/state/sentinel"
+          bash update.sh --stage "$tmp/install"
+          test "$(cat "$tmp/install/current/VERSION")" = 2.0.0-preview.2
+          python3 scripts/stage_release.py rollback "$tmp/install"
+          test "$(cat "$tmp/install/current/VERSION")" = 1.0.0
+          grep -qx preserve "$tmp/install/state/sentinel"
+      - name: Build and publish the prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v2.0.0-preview.2
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Preview already exists; leaving the tag and assets unchanged."
+            exit 0
+          fi
+          output=$(mktemp -d)
+          archive="Tesla-Intelligence-Core-${tag}-source.tar.gz"
+          git archive --format=tar --prefix="tesla-intelligence-core-${tag}/" "$GITHUB_SHA" | gzip -n >"$output/$archive"
+          (cd "$output" && sha256sum "$archive" > SHA256SUMS)
+          gh release create "$tag" "$output/$archive" "$output/SHA256SUMS" \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title 'Tesla Intelligence Core v2.0.0-preview.2 — Adaptive Intelligence & Autonomous Research' \
+            --notes-file docs/V2_PREVIEW_2_RELEASE.md

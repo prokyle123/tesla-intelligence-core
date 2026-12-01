@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.0.0-preview.2 — Adaptive Intelligence & Autonomous Research
+
+- Reconciled public Pi and desktop research source, verified memory, adaptive briefings, thermal outcome scoring, and private Research Lab.
+- Added optional CUDA worker packaging, archival replay and residual studies, source staging and rollback, and new presentation captures.
+- Preserved the v1 release and the previous preview. Independent ARM64 systemd install and upgrade sign-off remains open.
+
+
 ## Unreleased — December 1, 2026 GHOST Research Lab development snapshot
 
 **Status:** live development acceptance reported; public source reconciliation and portable packaging pending. Public release and installer versions are unchanged.

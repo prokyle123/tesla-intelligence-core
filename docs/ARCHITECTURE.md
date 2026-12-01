@@ -157,3 +157,19 @@ History/models:
 ```
 
 Keeping runtime state outside the repository/code directory lets normal updates replace application code without intentionally deleting learned state.
+
+## Research Lab preview data flow
+
+```mermaid
+flowchart LR
+  T[Vehicle telemetry] --> P[Pi local history]
+  P --> F[Pi production forecasts]
+  P --> V[Pi verified outcome ledger]
+  V --> R[Pi chronological shadow replay]
+  R --> D[Optional authenticated CUDA worker]
+  D --> B[Pi receipt and history ledger]
+  R --> B
+  B --> G[Independent validation and operator approval]
+```
+
+The Pi owns the vehicle history, forecast issuance and governance. Experiments reuse immutable, session-separated cohorts and qualify on evidence. Repeated sensitivity jobs need materially new evidence. Earlier retrospective partitions fit the candidates and calibrate intervals. The final holdout scores the frozen candidates. Prospective review requires predictions frozen at issue time and actual outcomes measured later.

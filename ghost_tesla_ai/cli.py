@@ -4,7 +4,7 @@ from pathlib import Path
 from . import db,config
 
 def _version():
-    try:return Path('/opt/ghost-tesla-ai/VERSION').read_text().strip() or '0.4.1'
+    try:return (Path(__file__).resolve().parent.parent / "VERSION").read_text().strip() or '0.4.1'
     except Exception:return '0.4.1'
 
 def status():

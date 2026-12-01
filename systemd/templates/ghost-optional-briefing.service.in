@@ -1,0 +1,17 @@
+[Unit]
+Description=Generate guarded intelligence briefing
+After=ghost-optional-intelligence.service
+
+[Service]
+Type=oneshot
+User=__GHOST_USER__
+WorkingDirectory=/opt/ghost-tesla-ai/optional-intelligence/app
+EnvironmentFile=-/etc/ghost-tesla-ai/intelligence.env
+ExecStart=/opt/ghost-tesla-ai/venv/bin/python -B briefing_v3.py generate
+StateDirectory=ghost-intelligence
+StateDirectoryMode=0700
+TimeoutStartSec=120
+Nice=15
+NoNewPrivileges=true
+ProtectSystem=strict
+PrivateTmp=true

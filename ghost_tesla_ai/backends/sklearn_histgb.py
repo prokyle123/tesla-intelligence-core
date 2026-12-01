@@ -1,4 +1,7 @@
 from __future__ import annotations
+from functools import lru_cache
+from pathlib import Path
+
 import joblib
 from sklearn.ensemble import HistGradientBoostingRegressor
 from .base import ModelBackend
@@ -13,3 +16,13 @@ class SklearnHistGBBackend(ModelBackend):
     @classmethod
     def load(cls, path):
         obj = joblib.load(path); return cls(obj['model'])
+
+
+@lru_cache(maxsize=12)
+def _load_cached(path, modified_ns, inode, size):
+    return SklearnHistGBBackend.load(path)
+
+
+def load_serving_artifact(path):
+    stat = Path(path).stat()
+    return _load_cached(str(path), stat.st_mtime_ns, stat.st_ino, stat.st_size)

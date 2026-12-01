@@ -26,13 +26,16 @@ from . import ecoflow_mqtt
 from .features import MODEL_SPECS
 from .predict import current_predictions
 
+APP_ROOT = Path(__file__).resolve().parent.parent
 try:
-    VERSION = Path("/opt/ghost-tesla-ai/VERSION").read_text().strip() or "0.4.1"
+    VERSION = (APP_ROOT / "VERSION").read_text().strip() or "0.4.1"
 except Exception:
     VERSION = "0.4.1"
-app = Flask(__name__, template_folder="/opt/ghost-tesla-ai/web/templates")
+app = Flask(__name__, template_folder=str(APP_ROOT / "web/templates"), static_folder=str(APP_ROOT / "web/static"))
 from .v3_api import bp as v3_bp
 app.register_blueprint(v3_bp)
+from .research_lab.routes import bp as ghost_research_lab_bp
+app.register_blueprint(ghost_research_lab_bp)
 from .v4_api import bp as v4_bp
 app.register_blueprint(v4_bp)
 from .vehicle_sensors_v1 import bp as ghost_vehicle_sensors_v1_bp
@@ -41,6 +44,10 @@ from .forecast_quality_v2_api import bp as ghost_forecast_quality_v2_bp
 app.register_blueprint(ghost_forecast_quality_v2_bp)
 from .trip_quality_v3_api import bp as ghost_trip_quality_v3_bp
 app.register_blueprint(ghost_trip_quality_v3_bp)
+
+# Additive worker: cached Tesla data only; scoring/model code is unchanged.
+from .winter_intelligence import init_app as init_winter_intelligence
+init_winter_intelligence(app)
 
 MAE_GOALS = {
     "soc_60m": 2.0,
@@ -528,23 +535,24 @@ def _prediction_display(p):
         out["unit_display"]=out.get("unit") or ""
     return out
 
-def _source_sample_counts(con):
-    fields=sorted(set(TARGET_FIELDS.values()))
-    expr=",".join([f"SUM(CASE WHEN {f} IS NOT NULL THEN 1 ELSE 0 END) AS {f}" for f in fields])
-    row=con.execute(f"SELECT COUNT(*) AS n,{expr} FROM telemetry").fetchone()
-    return {"total":int(row["n"] or 0),**{f:int(row[f] or 0) for f in fields}}
-
-def _quality(con,total):
+def _telemetry_coverage(con):
     fields=[
         ("battery_level","Battery SOC"),("usable_battery_level","Usable SOC"),("outside_temp_c","Outside temperature"),
         ("inside_temp_c","Cabin temperature"),("battery_temp_c","Pack temperature"),("module_temp_min_c","Module minimum"),
         ("module_temp_max_c","Module maximum"),("pack_voltage_v","Pack voltage"),("pack_current_a","Pack current"),
         ("battery_heater_on","Battery heater"),("charging_state","Charging state"),("charger_power_kw","Charge power"),
         ("power_kw","Vehicle power"),("pack_power_kw","Derived pack power"),("charge_input_kw","Derived charge input"),("module_temp_spread_c","Module spread"),("energy_remaining_kwh","Energy remaining")]
-    if total<=0: return [{"field":f,"label":label,"rows":0,"pct":0.0} for f,label in fields]
-    expr=",".join([f"SUM(CASE WHEN {f} IS NOT NULL THEN 1 ELSE 0 END) AS {f}" for f,_ in fields])
-    row=con.execute(f"SELECT {expr} FROM telemetry").fetchone()
-    return [{"field":f,"label":label,"rows":int(row[f] or 0),"pct":round(100.0*int(row[f] or 0)/total,1)} for f,label in fields]
+    target_fields = set(TARGET_FIELDS.values())
+    keys = sorted(target_fields | {field for field, _ in fields})
+    expr = ",".join(f"COUNT({field}) AS {field}" for field in keys)
+    row = con.execute(f"SELECT COUNT(*) AS n,{expr} FROM telemetry").fetchone()
+    total = row["n"]
+    source_counts = {"total": total, **{field: row[field] for field in sorted(target_fields)}}
+    quality = [{"field": field, "label": label, "rows": row[field],
+                "pct": round(100.0 * row[field] / total, 1) if total else 0.0}
+               for field, label in fields]
+    return source_counts, quality
+
 
 def _build_model_payload(con, source_counts):
     run_rows=con.execute("SELECT * FROM model_runs ORDER BY trained_at ASC,id ASC").fetchall(); by_model=defaultdict(list)
@@ -656,11 +664,11 @@ def _truth_payload(con):
         })
 
     rows=con.execute(
-        "SELECT * FROM prediction_audit ORDER BY predicted_at DESC LIMIT 1000"
+        "SELECT * FROM prediction_audit ORDER BY predicted_at DESC LIMIT 40"
     ).fetchall()
 
     recent=[]
-    for r in rows[:40]:
+    for r in rows:
         spec=MODEL_SPECS.get(r['model_name'],{})
         unit0=spec.get('unit','')
         factor=1.8 if unit0=='C' else 1.0
@@ -766,6 +774,29 @@ def _insights(latest,model_cards,count,truth,thermal,backfill):
 @app.get('/')
 def index(): return render_template('index.html',version=VERSION)
 
+@app.get('/api/v5/ghost-ai-status')
+def ghost_ai_status_v5():
+    # The systemd probe publishes a bounded local cache. Requests stay local.
+    try:
+        with Path('/var/lib/ghost-tesla-research-v5/ghost-ai-status.json').open('rb') as handle:
+            raw = json.loads(handle.read(4096))
+        timestamps = ('valid_until', 'checked_at', 'last_worker_connection', 'last_worker_health',
+                      'last_available', 'last_inference', 'last_research', 'last_activity',
+                      'research_observed_at')
+        out = {key: raw[key] for key in timestamps if type(raw.get(key)) in (int, float)
+               and 0 < raw[key] < 4e9}
+        flags = ('worker_available', 'worker_ready', 'inference_available',
+                 'local_fallback_ready', 'local_inference_observed')
+        out.update({key: raw[key] for key in flags if type(raw.get(key)) is bool})
+        states = ('ready', 'research', 'paused', 'worker-only', 'reasoning-only',
+                  'reconnecting', 'local', 'unavailable', 'unknown')
+        out['state'] = raw.get('state') if raw.get('state') in states and out.get(
+            'valid_until', 0) > time.time() else 'unknown'
+    except (OSError, ValueError, TypeError, AttributeError):
+        out = {'state': 'unknown'}
+    return jsonify(out), 200, {'Cache-Control': 'no-store'}
+
+
 @app.get('/api/health')
 def health(): return jsonify({'ok':True,'version':VERSION,'time':time.time()})
 
@@ -774,9 +805,11 @@ def status():
     db.init_db()
     with db.connect() as con:
         latest=con.execute('SELECT * FROM telemetry ORDER BY ts DESC LIMIT 1').fetchone()
-        count=int(con.execute('SELECT COUNT(*) n FROM telemetry').fetchone()['n'] or 0)
-        first=con.execute('SELECT MIN(ts) t FROM telemetry').fetchone()['t']; last=con.execute('SELECT MAX(ts) t FROM telemetry').fetchone()['t']
-        source_counts=_source_sample_counts(con); quality=_quality(con,count); model_cards,run_rows=_build_model_payload(con,source_counts); checkpoints=_checkpoint_payload(run_rows,source_counts)
+        source_counts, quality = _telemetry_coverage(con)
+        count = source_counts['total']
+        first=con.execute('SELECT MIN(ts) t FROM telemetry').fetchone()['t']
+        last=latest['ts'] if latest is not None else None
+        model_cards,run_rows=_build_model_payload(con,source_counts); checkpoints=_checkpoint_payload(run_rows,source_counts)
         truth=_truth_payload(con); thermal=_thermal_payload(con,latest)
     car=None
     if latest:
@@ -802,7 +835,9 @@ def status():
         for p in Path(config.MODEL_DIR).rglob('*'):
             if p.is_file(): model_bytes+=p.stat().st_size
     except Exception: pass
-    finished=training.get('finished_at'); last_train_at=float(finished) if finished else (latest_model['trained_at'] if latest_model else None)
+    # Report the newest actual model training, not just the last promoted model.
+    last_train_at=max((float(r['trained_at']) for r in run_rows),default=None)
+    last_promoted_at=max((float(r['trained_at']) for r in run_rows if r['promoted']),default=None)
     span_days=0.0 if not first or not last else max(0.0,(float(last)-float(first))/86400.0)
     recent_runs=[]
     for r in run_rows[-40:][::-1]:
@@ -817,7 +852,7 @@ def status():
     return jsonify({'version':VERSION,'telemetry_rows':count,'first_sample_at':first,'last_sample_at':last,'dataset_span_days':round(span_days,2),'latest':car,
         'mqtt':mqtt,'tessie':tessie,'source':source,'collector':collector,'training':training,'backfill':backfill,'truth_state':truth_state,'truth':truth,'thermal':thermal,'neural':neural,'neural_governor':neural_governor,
         'models':model_cards,'predictions':predictions,'checkpoints':checkpoints,'quality':quality,'insights':insights,'recent_runs':recent_runs,
-        'summary':{'readiness':readiness,'promoted_models':len(promoted),'improving_models':len(improving),'training_evidence':count,'latest_model':latest_model,'last_train_at':last_train_at,
+        'summary':{'readiness':readiness,'promoted_models':len(promoted),'improving_models':len(improving),'training_evidence':count,'latest_model':latest_model,'last_train_at':last_train_at,'last_promoted_at':last_promoted_at,
                    'pipeline':pipeline,'min_train_rows':int(config.MIN_TRAIN_ROWS),'db_size_bytes':db_size,'model_size_bytes':model_bytes},
         'system':_system_status(),
         'ecoflow':_ecoflow_status(),
@@ -827,7 +862,7 @@ def status():
 @app.post('/api/train')
 def train():
     if (config.DATA_DIR/'training.lock').exists(): return jsonify({'ok':False,'status':'busy'}),409
-    subprocess.Popen([sys.executable,'-m','ghost_tesla_ai.trainer','--model','all'],cwd='/opt/ghost-tesla-ai',stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
+    subprocess.Popen([sys.executable,'-m','ghost_tesla_ai.trainer','--model','all'],cwd=APP_ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
     return jsonify({'ok':True,'status':'started'})
 
 @app.post('/api/backfill')
@@ -835,13 +870,77 @@ def backfill():
     cur=db.get_state('backfill',{}) or {}
     if cur.get('status')=='running': return jsonify({'ok':False,'status':'busy'}),409
     body=request.get_json(silent=True) or {}; days=max(1,min(int(body.get('days',2500)),2500)); interval=max(60,min(int(body.get('interval',300)),3600))
-    subprocess.Popen([sys.executable,'-m','ghost_tesla_ai.backfill','--days',str(days),'--interval',str(interval),'--train-after'],cwd='/opt/ghost-tesla-ai',stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
+    subprocess.Popen([sys.executable,'-m','ghost_tesla_ai.backfill','--days',str(days),'--interval',str(interval),'--train-after'],cwd=APP_ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
     return jsonify({'ok':True,'status':'started','days':days,'interval':interval})
 
 @app.post('/api/audit')
 def audit():
     from .prediction_audit import resolve_due_predictions
     return jsonify({'ok':True,**resolve_due_predictions()})
+
+
+# GHOST-INLINE-PROXY-ROUTE-V3: same-origin READ-ONLY proxy for cached local AI briefing
+# GHOST-PATTERN-DISCOVERY-V0.2
+@app.route('/api/v3/intelligence/patterns', methods=['GET'])
+def ghost_pattern_discovery_v02():
+    """Read-only, same-origin relay; no Tesla credentials or raw telemetry."""
+    from flask import jsonify
+    import json as _gpd_json
+    from pathlib import Path as _GpdPath
+    p = _GpdPath('/var/lib/ghost-pattern-discovery/latest.json')
+    try:
+        if not p.is_file() or p.stat().st_size > 500000:
+            result = {'ok': False, 'message': 'Pattern analysis pending'}
+            response = jsonify(result)
+            response.headers['Cache-Control'] = 'no-store'
+            return response, 503
+        with p.open('r', encoding='utf-8') as _gpd_file:
+            d = _gpd_json.load(_gpd_file)
+        meta = d.get('metadata') or {}
+        findings = []
+        for e in (d.get('new_events') or [])[:6]:
+            if not isinstance(e, dict):
+                continue
+            findings.append({k: e.get(k) for k in ('id','title','kind','severity','confidence',
+                'hypothesis','next_check','evidence')})
+        response = jsonify({
+            'ok': d.get('ok') is True,
+            'generated_at': d.get('generated_at'),
+            'briefing': d.get('briefing'),
+            'qwen_status': d.get('qwen_status', 'unknown'),
+            'metadata': {k: meta.get(k) for k in ('weather_source','weather_points',
+               'charging_window_count','trip_window_count','latest_telemetry_age_minutes')},
+            'findings': findings,
+        })
+        response.headers['Cache-Control'] = 'private, no-store'
+        return response
+    except (OSError, ValueError, TypeError):
+        response = jsonify({'ok': False, 'message': 'Pattern analysis unavailable'})
+        response.headers['Cache-Control'] = 'no-store'
+        return response, 503
+
+
+@app.route('/api/v3/intelligence/briefing', methods=['GET'])
+def ghost_intelligence_briefing_v3():
+    import json as _g_v3_json
+    import urllib.request as _g_v3_req
+    try:
+        _g_v3_r=_g_v3_req.urlopen(
+            config.get('GHOST_BRIEFING_URL', 'http://127.0.0.1:8794/api/briefing'), timeout=2.5)
+        with _g_v3_r as _g_v3_response:
+            _g_v3_raw=_g_v3_response.read(16000)
+        return _g_v3_raw.decode('utf-8'), 200, {'Content-Type':'application/json', 'Cache-Control':'no-store'}
+    except Exception:
+        return _g_v3_json.dumps({'mode':'offline','stale':True}), 503, {'Content-Type':'application/json','Cache-Control':'no-store'}
+
+
+@app.get('/winter-assets/<name>')
+def winter_static_assets(name):
+    from flask import abort
+    if name not in {'winter-intelligence.css', 'winter-intelligence.js', 'intelligence-repair.js'}:
+        abort(404)
+    return app.send_static_file(name)
+
 
 if __name__=='__main__':
     db.init_db(); app.run(host=config.HOST,port=config.PORT,threaded=True)

@@ -11,7 +11,7 @@ from pathlib import Path
 import statistics, time, sqlite3
 
 VERSION='2.0.0'
-BASE=Path('/home/ghost/ghost-forecast-quality')
+BASE=Path('/var/lib/ghost-tesla-ai/quality')
 MODELS=('park_soc_180m','soc_180m','soc_60m','charge_soc_60m')
 GROUPS=('stationary','driving','charging','transition','conditioning','insufficient_coverage')
 LABELS={

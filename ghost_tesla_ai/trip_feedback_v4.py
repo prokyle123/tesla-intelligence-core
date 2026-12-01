@@ -20,8 +20,7 @@ from zoneinfo import ZoneInfo
 
 VERSION = 'trip-feedback-shadow-v4.0.0'
 TZ = ZoneInfo('America/Chicago')
-from . import config
-ROOT = Path(config.get('GHOST_TRIP_SHADOW_DIR', str(config.DATA_DIR / 'trip-sequence')))
+ROOT = Path('/var/lib/ghost-tesla-ai/trip-shadow')
 MIN_ROUTE_TRIPS = 10
 MIN_ROUTE_DAYS = 5
 MIN_BACKTEST_POINTS = 5

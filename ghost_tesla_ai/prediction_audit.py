@@ -44,8 +44,71 @@ def capture_predictions(source_telemetry_id:int)->int:
 def _tolerance_seconds(horizon_minutes:int)->float:
     return max(600.0,min(3600.0,horizon_minutes*60*0.20))
 
+
+def _context_interruption(con, audit, car_id, actual_ts):
+    """Detect evidenced changes to conditional forecast assumptions."""
+    model = str(audit['model_name'])
+
+    if model not in {'park_soc_180m', 'charge_soc_60m'}:
+        return None
+
+    start = float(audit['predicted_at'])
+    end = float(actual_ts)
+
+    if not car_id or end <= start:
+        return None
+
+    bounds = (str(car_id), start, end)
+
+    moved = con.execute("""
+        SELECT 1 FROM telemetry
+        WHERE car_id=? AND ts>=? AND ts<=?
+          AND (
+              UPPER(COALESCE(shift_state,'')) IN ('D','R','N')
+              OR COALESCE(speed_kmh,0)>2.0
+              OR LOWER(COALESCE(state,''))='driving'
+          )
+        LIMIT 1
+    """, bounds).fetchone()
+
+    if moved:
+        return 'driving'
+
+    if model == 'charge_soc_60m':
+        changed = con.execute("""
+            SELECT 1 FROM telemetry
+            WHERE car_id=? AND ts>? AND ts<=?
+              AND (
+                  plugged_in=0
+                  OR LOWER(COALESCE(charging_state,''))='disconnected'
+              )
+            LIMIT 1
+        """, bounds).fetchone()
+
+        if changed:
+            return 'unplugged'
+
+    if model == 'park_soc_180m':
+        changed = con.execute("""
+            SELECT 1 FROM telemetry
+            WHERE car_id=? AND ts>? AND ts<=?
+              AND (
+                  COALESCE(charger_power_kw,0)>0.15
+                  OR LOWER(COALESCE(charging_state,''))='charging'
+                  OR COALESCE(climate_on,0)=1
+                  OR COALESCE(preconditioning,0)=1
+                  OR COALESCE(battery_heater_on,0)=1
+              )
+            LIMIT 1
+        """, bounds).fetchone()
+
+        if changed:
+            return 'park_conditions_changed'
+
+    return None
+
 def resolve_due_predictions(now_ts:float|None=None)->dict:
-    db.init_db(); now_ts=float(now_ts or time.time()); resolved=missed=0
+    db.init_db(); now_ts=float(now_ts or time.time()); resolved=missed=interrupted=0
     with db.connect() as con:
         due=con.execute("SELECT * FROM prediction_audit WHERE status='pending' AND target_ts<=? ORDER BY target_ts LIMIT 1000",(now_ts,)).fetchall()
         allowed={spec['target'] for spec in MODEL_SPECS.values()}
@@ -55,10 +118,14 @@ def resolve_due_predictions(now_ts:float|None=None)->dict:
             cand=con.execute(f'''SELECT id,ts,{field} AS actual FROM telemetry WHERE car_id=? AND {field} IS NOT NULL AND ts BETWEEN ? AND ? ORDER BY ABS(ts-?) ASC LIMIT 1''',(car,float(a['target_ts'])-tol,float(a['target_ts'])+tol,float(a['target_ts']))).fetchone()
             if cand:
                 actual=float(cand['actual']); pred=float(a['predicted_value']); signed=pred-actual
-                con.execute("UPDATE prediction_audit SET actual_value=?,signed_error=?,abs_error=?,actual_telemetry_id=?,resolved_at=?,resolution_gap_seconds=?,status='resolved' WHERE id=?",(actual,signed,abs(signed),int(cand['id']),time.time(),abs(float(cand['ts'])-float(a['target_ts'])),int(a['id']))); resolved+=1
+                reason=_context_interruption(con,a,car,float(cand['ts']))
+                status='interrupted' if reason in {'driving','unplugged'} else 'resolved'
+                con.execute("UPDATE prediction_audit SET actual_value=?,signed_error=?,abs_error=?,actual_telemetry_id=?,resolved_at=?,resolution_gap_seconds=?,status=? WHERE id=?",(actual,signed,abs(signed),int(cand['id']),time.time(),abs(float(cand['ts'])-float(a['target_ts'])),status,int(a['id'])))
+                if status=='interrupted': interrupted+=1
+                else: resolved+=1
             elif now_ts>float(a['target_ts'])+tol:
                 con.execute("UPDATE prediction_audit SET resolved_at=?,status='missed' WHERE id=?",(time.time(),int(a['id']))); missed+=1
-    return {'resolved':resolved,'missed':missed}
+    return {'resolved':resolved,'missed':missed,'interrupted':interrupted}
 
 def on_new_sample(source_telemetry_id:int)->dict:
     try:

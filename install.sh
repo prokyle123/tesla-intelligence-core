@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-VERSION="1.0.0"
+VERSION="2.0.0-preview.2"
 REPO_URL="${GHOST_REPO_URL:-https://github.com/prokyle123/tesla-intelligence-core.git}"
 INSTALL_DIR="/opt/ghost-tesla-ai"
 DATA_DIR="/var/lib/ghost-tesla-ai"
@@ -31,10 +31,14 @@ if [[ ! -d "$SCRIPT_DIR/ghost_tesla_ai" ]]; then
   TMP="$(mktemp -d)"
   trap 'rm -rf "$TMP"' EXIT
   echo "Downloading Tesla Intelligence Core..."
-  git clone --depth 1 "$REPO_URL" "$TMP/repo"
+  git clone --depth 1 --branch "${GHOST_REPO_REF:-v1.0.0}" "$REPO_URL" "$TMP/repo"
   exec bash "$TMP/repo/install.sh" "$@"
 fi
 ROOT="$SCRIPT_DIR"
+if [[ "${1:-}" == "--stage" ]]; then
+  [[ $# -eq 2 ]] || fail "Usage: install.sh --stage DIRECTORY"
+  exec python3 "$ROOT/scripts/stage_release.py" stage "$2"
+fi
 
 banner
 if [[ "${EUID}" -eq 0 ]]; then SUDO=""; CALLING_USER="${SUDO_USER:-root}"; else command -v sudo >/dev/null 2>&1 || fail "sudo is required"; SUDO="sudo"; CALLING_USER="${USER}"; fi
@@ -148,12 +152,13 @@ if [[ -d "$INSTALL_DIR" ]]; then
   $SUDO cp -a "$INSTALL_DIR" "$BACKUP"
   echo "Code backup: $BACKUP"
 fi
-$SUDO mkdir -p "$INSTALL_DIR" "$DATA_DIR/models" "$CONF_DIR"
+$SUDO mkdir -p "$INSTALL_DIR" "$DATA_DIR/models" "$DATA_DIR/calibration" "$CONF_DIR"
 $SUDO rm -rf "$INSTALL_DIR/ghost_tesla_ai" "$INSTALL_DIR/web" "$INSTALL_DIR/systemd" "$INSTALL_DIR/release-sidecars"
 $SUDO cp -a "$ROOT/ghost_tesla_ai" "$INSTALL_DIR/"
 $SUDO cp -a "$ROOT/web" "$INSTALL_DIR/"
 $SUDO cp -a "$ROOT/systemd" "$INSTALL_DIR/"
 $SUDO cp -a "$ROOT/release-sidecars" "$INSTALL_DIR/"
+$SUDO cp -a "$ROOT/optional-intelligence" "$ROOT/research-worker" "$ROOT/scripts" "$INSTALL_DIR/"
 $SUDO cp "$ROOT/VERSION" "$ROOT/requirements.txt" "$ROOT/requirements-starlink.txt" "$INSTALL_DIR/"
 
 if [[ ! -x "$INSTALL_DIR/venv/bin/python" ]]; then
@@ -257,7 +262,7 @@ $SUDO chmod 755 /usr/local/bin/ghost-ai
 
 $SUDO -u "$INSTALL_USER" env PYTHONPATH="$INSTALL_DIR" "$INSTALL_DIR/venv/bin/python" -m ghost_tesla_ai.cli init-db >/dev/null
 $SUDO systemctl daemon-reload
-$SUDO systemctl enable --now ghost-tesla-ai-collector.service ghost-tesla-ai-web.service ghost-tesla-ai-train.timer ghost-tesla-ai-intelligence.timer ghost-tesla-ai-neural.timer ghost-forecast-quality-v2.timer ghost-trip-quality-v32.timer ghost-trip-shadow.timer
+$SUDO systemctl enable --now ghost-tesla-ai-collector.service ghost-tesla-ai-web.service ghost-tesla-ai-train.timer ghost-tesla-ai-intelligence.timer ghost-tesla-ai-neural.timer ghost-forecast-quality-v2.timer ghost-trip-quality-v32.timer ghost-trip-shadow.timer ghost-research-lab-sync.timer ghost-research-lab-archive.timer ghost-thermal-range-recorder.timer ghost-v5-research.timer
 # Quality jobs write read-only assessment reports. A fresh installation may not
 # have sufficient telemetry yet; hourly timers will retry automatically.
 if [[ -f "$DATA_DIR/ghost_ai.sqlite3" ]]; then

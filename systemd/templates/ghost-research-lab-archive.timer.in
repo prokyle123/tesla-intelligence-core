@@ -1,0 +1,10 @@
+[Unit]
+Description=Replay archived thermal evidence
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=1h
+Unit=ghost-research-lab-archive.service
+
+[Install]
+WantedBy=timers.target

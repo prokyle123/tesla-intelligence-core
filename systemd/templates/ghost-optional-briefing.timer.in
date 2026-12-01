@@ -1,0 +1,10 @@
+[Unit]
+Description=Generate guarded intelligence briefing
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+Unit=ghost-optional-briefing.service
+
+[Install]
+WantedBy=timers.target

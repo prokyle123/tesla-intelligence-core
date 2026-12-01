@@ -1,0 +1,18 @@
+[Unit]
+Description=Optional Tesla Intelligence evidence and briefing service
+After=ghost-tesla-ai-web.service
+
+[Service]
+User=__GHOST_USER__
+WorkingDirectory=/opt/ghost-tesla-ai/optional-intelligence/app
+EnvironmentFile=-/etc/ghost-tesla-ai/intelligence.env
+ExecStart=/opt/ghost-tesla-ai/venv/bin/python -B server.py --host 127.0.0.1 --port 8794
+StateDirectory=ghost-intelligence
+StateDirectoryMode=0700
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

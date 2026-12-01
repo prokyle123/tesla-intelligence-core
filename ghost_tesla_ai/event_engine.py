@@ -1,7 +1,7 @@
 from __future__ import annotations
-import json, math, statistics, time
+import fcntl, json, math, statistics, time
 from . import config, db
-from .features import classify_regime
+from .event_evidence import classify_event, measured_charge_kw, odometer_interval, preferred_observations
 
 def _f(v):
     try:
@@ -53,13 +53,13 @@ def _l1_soc_rate(row):
     return rate
 
 
-def _event_type(regime):
-    return {'driving':'drive','l1_charging':'charge','charging':'charge','preconditioning':'precondition','cold_soak':'cold_soak','sleeping':'sleep','parked':'park'}.get(regime,regime)
-
 def _segment_metric(seg,event_type):
     a,b=seg[0],seg[-1]
     start_ts=float(a['ts']); end_ts=float(b['ts']); dur=max(0.0,(end_ts-start_ts)/60.0)
     so=_f(a['odometer_km']); eo=_f(b['odometer_km']); dist=None if so is None or eo is None else max(0.0,eo-so)
+    if event_type == 'drive':
+        intervals = [odometer_interval(first, second) for first, second in zip(seg, seg[1:])]
+        dist = sum(intervals) if all(distance is not None for distance in intervals) else None
     ss=_f(a['battery_level']); es=_f(b['battery_level']); soc=None if ss is None or es is None else es-ss
     sp=_f(a['battery_temp_c']); ep=_f(b['battery_temp_c']); pchg=None if sp is None or ep is None else ep-sp
     le0=_f(a['lifetime_energy_used_kwh']); le1=_f(b['lifetime_energy_used_kwh']); used=None
@@ -68,12 +68,21 @@ def _segment_metric(seg,event_type):
     if used is None and event_type=='drive' and erd is not None and erd<0: used=-erd
     miles=None if dist is None else dist*0.621371
     whmi=None if not used or not miles or miles<0.1 else used*1000.0/miles
-    c0=_f(a['charge_energy_added_kwh']); c1=_f(b['charge_energy_added_kwh']); charge_added=None
-    if c0 is not None and c1 is not None: charge_added=max(0.0,c1-c0)
+    charge_added = None
+    charge_power = None
+    if event_type == 'charge':
+        readings = [v for r in seg if (v := measured_charge_kw(r)) is not None]
+        charge_power = _mean(readings)
+        counters = [v for r in seg if (v := _f(r['charge_energy_added_kwh'])) is not None]
+        if (len(counters) >= 2 and seg[0]['charge_energy_added_kwh'] is not None
+                and seg[-1]['charge_energy_added_kwh'] is not None
+                and all(last >= first for first, last in zip(counters, counters[1:]))):
+            charge_added = counters[-1] - counters[0]
     avg_out=_mean([r['outside_temp_c'] for r in seg]); avg_pack=_mean([r['battery_temp_c'] for r in seg])
     vals_out=[_f(r['outside_temp_c']) for r in seg]; vals_out=[x for x in vals_out if x is not None]
     meta={
       'regime':event_type,
+      'telemetry_source':a['source'],
       'start_state':a['state'],'end_state':b['state'],
       'start_shift':a['shift_state'],'end_shift':b['shift_state'],
       'plugged_fraction':round(sum(bool(r['plugged_in']) for r in seg)/max(1,len(seg)),3),
@@ -85,44 +94,108 @@ def _segment_metric(seg,event_type):
       'start_soc':ss,'end_soc':es,'soc_change':soc,'start_pack_c':sp,'end_pack_c':ep,'pack_change_c':pchg,'avg_pack_c':avg_pack,
       'avg_outside_c':avg_out,'min_outside_c':min(vals_out) if vals_out else None,'max_outside_c':max(vals_out) if vals_out else None,
       'start_odometer_km':so,'end_odometer_km':eo,'distance_km':dist,'energy_used_kwh':used,'energy_remaining_delta_kwh':erd,
-      'avg_pack_power_kw':_mean([r['pack_power_kw'] for r in seg]),# GHOST-L1-FASTCHARGE-GUARD-V1: a reported AC input of zero must not mask DC charger power.
-      'avg_charge_power_kw':_mean([max(0.0, _f(r['charge_input_kw']) or 0.0, _f(r['charger_power_kw']) or 0.0) for r in seg]),
+      'avg_pack_power_kw':_mean([r['pack_power_kw'] for r in seg]),
+      'avg_charge_power_kw':charge_power,
       'charge_energy_added_kwh':charge_added,'wh_per_mile':whmi,'metadata_json':json.dumps(meta,separators=(',',':'))
     }
 
 def _keep(e):
     t=e['event_type']; d=e['duration_min'] or 0; dist=e['distance_km'] or 0
-    if t=='drive': return dist>=0.2 or d>=2
+    if t=='drive': return dist>=0.2 or (dist>0 and d>=2)
     if t in {'charge','precondition'}: return d>=3
     if t in {'cold_soak','sleep','park'}: return d>=30
     return d>=5
 
+EVENT_COLUMNS = (
+    'ts', 'car_id', 'source', 'state', 'shift_state', 'speed_kmh', 'odometer_km',
+    'charging_state', 'plugged_in', 'charge_input_kw', 'charger_power_kw',
+    'preconditioning', 'climate_on', 'battery_heater_on', 'battery_level',
+    'outside_temp_c', 'battery_temp_c', 'lifetime_energy_used_kwh',
+    'energy_remaining_kwh', 'charge_energy_added_kwh', 'pack_power_kw',
+)
+
+
+def _odometer_discontinuity(previous, row, event_type):
+    start = _f(previous['odometer_km'])
+    end = _f(row['odometer_km'])
+    if start is None or end is None or abs(end - start) <= 0.1:
+        return False
+    return event_type != 'drive' or odometer_interval(previous, row) is None
+
+
+def extract_events(rows):
+    observations = list(preferred_observations(rows))
+    max_gap = config.EVENT_MAX_GAP_MINUTES * 60
+    current = []
+    current_label = None
+    for index, row in enumerate(observations):
+        previous = observations[index - 1] if index else None
+        following = observations[index + 1] if index + 1 < len(observations) else None
+        label = classify_event(row, previous, following)
+        if current and (label != current_label or row['source'] != current[-1]['source']
+                        or not 0 < row['ts'] - current[-1]['ts'] <= max_gap
+                        or _odometer_discontinuity(current[-1], row, label)):
+            if len(current) >= 2:
+                event = _segment_metric(current, current_label)
+                if _keep(event):
+                    yield event
+            current = []
+        if label is not None:
+            current_label = label
+            current.append(row)
+    if len(current) >= 2:
+        event = _segment_metric(current, current_label)
+        if _keep(event):
+            yield event
+
+
 def rebuild_events(days:int|None=None):
-    db.init_db(); days=int(days or config.EVENT_LOOKBACK_DAYS); car=db.latest_car_id()
-    if not car:return {'status':'waiting','events':0,'reason':'no telemetry'}
-    cutoff=time.time()-days*86400
+    db.init_db()
+    # Serialize event builders without blocking telemetry writes during extraction.
+    lock_path = config.DB_PATH.with_suffix(config.DB_PATH.suffix + '.events.lock')
+    with lock_path.open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return _rebuild_events(days)
+
+
+def _rebuild_events(days):
+    days = int(days or config.EVENT_LOOKBACK_DAYS)
+    car = db.latest_car_id()
+    if not car:
+        return {'status': 'waiting', 'events': 0, 'reason': 'no telemetry'}
+    now = time.time()
+    boundary_key = 'event_evidence_forward_v1:' + car
     with db.connect() as con:
-        rows=con.execute('SELECT * FROM telemetry WHERE car_id=? AND ts>=? ORDER BY ts',(car,cutoff)).fetchall()
-    if len(rows)<2:return {'status':'waiting','events':0,'reason':'not enough telemetry'}
-    segments=[]; current=[]; current_label=None; max_gap=config.EVENT_MAX_GAP_MINUTES*60
-    for i,row in enumerate(rows):
-        prev=rows[i-1] if i else None; nxt=rows[i+1] if i+1<len(rows) else None
-        label=_event_type(classify_regime(row,prev,nxt))
-        if current:
-            gap=float(row['ts'])-float(current[-1]['ts'])
-            if label!=current_label or gap>max_gap:
-                if len(current)>=2: segments.append((current_label,current))
-                current=[]
-        if not current: current_label=label
-        current.append(row)
-    if len(current)>=2:segments.append((current_label,current))
-    events=[]
-    for label,seg in segments:
-        e=_segment_metric(seg,label)
-        if _keep(e):events.append(e)
-    fields=['car_id','event_type','start_ts','end_ts','duration_min','source_points','start_soc','end_soc','soc_change','start_pack_c','end_pack_c','pack_change_c','avg_pack_c','avg_outside_c','min_outside_c','max_outside_c','start_odometer_km','end_odometer_km','distance_km','energy_used_kwh','energy_remaining_delta_kwh','avg_pack_power_kw','avg_charge_power_kw','charge_energy_added_kwh','wh_per_mile','metadata_json']
+        forward_after = db.get_state(boundary_key)
+        if forward_after is None:
+            latest_event = con.execute(
+                'SELECT MAX(end_ts) FROM vehicle_events WHERE car_id=?', (car,)
+            ).fetchone()[0]
+            last_sample = con.execute('SELECT MAX(ts) FROM telemetry WHERE car_id=?', (car,)).fetchone()[0]
+            if last_sample is None:
+                return {'status': 'waiting', 'events': 0, 'reason': 'no telemetry at boundary'}
+            forward_after = max(value for value in (latest_event, last_sample) if value is not None)
+            if forward_after > now + 300:
+                return {'status': 'waiting', 'events': 0, 'reason': 'invalid event boundary'}
+            db.set_state(boundary_key, forward_after)
+        cutoff = max(forward_after, now - days * 86400)
+        at_boundary = con.execute(
+            'SELECT MIN(start_ts) FROM vehicle_events WHERE car_id=? AND start_ts>? AND start_ts<? AND end_ts>=?',
+            (car, forward_after, cutoff, cutoff),
+        ).fetchone()[0]
+        if at_boundary is not None:
+            cutoff = at_boundary
+        rows = con.execute(
+            f"SELECT {','.join(EVENT_COLUMNS)} FROM telemetry WHERE car_id=? AND ts>=? AND ts>? ORDER BY ts,id",
+            (car, cutoff, forward_after),
+        ).fetchall()
+    if len(rows) < 2:
+        return {'status': 'waiting', 'events': 0, 'reason': 'not enough telemetry'}
+    events = list(extract_events(rows))
     with db.connect() as con:
-        con.execute('DELETE FROM vehicle_events WHERE car_id=? AND start_ts>=?',(car,cutoff))
+        fields=['car_id','event_type','start_ts','end_ts','duration_min','source_points','start_soc','end_soc','soc_change','start_pack_c','end_pack_c','pack_change_c','avg_pack_c','avg_outside_c','min_outside_c','max_outside_c','start_odometer_km','end_odometer_km','distance_km','energy_used_kwh','energy_remaining_delta_kwh','avg_pack_power_kw','avg_charge_power_kw','charge_energy_added_kwh','wh_per_mile','metadata_json']
+        con.execute('DELETE FROM vehicle_events WHERE car_id=? AND start_ts>=? AND start_ts>?',
+                    (car, cutoff, forward_after))
         for e in events:
             con.execute(f"INSERT OR REPLACE INTO vehicle_events({','.join(fields)}) VALUES({','.join('?' for _ in fields)})",[e.get(f) for f in fields])
     summary=event_summary(days)

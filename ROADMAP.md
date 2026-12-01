@@ -34,3 +34,9 @@ The most valuable outside contributions are likely to be:
 - redacted telemetry edge cases.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+
+### v2 integration preview follow-through
+
+- Verify clean ARM64 systemd installation, reboot recovery, and rollback on a disposable Pi.
+- Measure matched, nonoverlapping prospective outcomes for frozen thermal challengers.
+- Confirm optional inference runtime compatibility and fallback before marking the integrated release stable.

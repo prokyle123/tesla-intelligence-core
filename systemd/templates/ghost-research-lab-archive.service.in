@@ -1,0 +1,19 @@
+[Unit]
+Description=Replay archived thermal evidence
+
+[Service]
+Type=oneshot
+User=__GHOST_USER__
+WorkingDirectory=/opt/ghost-tesla-ai
+EnvironmentFile=-/etc/ghost-tesla-ai/ghost.env
+EnvironmentFile=-/etc/ghost-tesla-ai/research.env
+ExecStart=/opt/ghost-tesla-ai/venv/bin/python -B -m ghost_tesla_ai.research_lab.pi_archive
+StateDirectory=ghost-research-lab-pi
+StateDirectoryMode=0700
+TimeoutStartSec=150
+CPUQuota=30%
+MemoryMax=128M
+Nice=15
+NoNewPrivileges=true
+ProtectSystem=strict
+PrivateTmp=true

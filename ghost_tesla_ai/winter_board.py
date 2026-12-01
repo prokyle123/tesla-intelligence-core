@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-import json, math, statistics, time, urllib.parse, urllib.request
+import json, math, time, urllib.parse, urllib.request
 from datetime import datetime, timezone
 from . import config, db
-from .predict import current_predictions
+from . import thermal_calibration, thermal_outcomes, thermal_ranges, thermal_trajectory
 from .readiness import current_readiness
 from .event_engine import learned_dynamics, recent_events
 
@@ -14,9 +14,11 @@ def _f(v):
     except Exception: return None
 
 
-def _c2f(c): return None if c is None else c*9/5+32
+def _observed_flag(value):
+    return None if value not in (0,1) else bool(value)
 
-def _f2c(f): return None if f is None else (f-32)*5/9
+
+def _c2f(c): return None if c is None else c*9/5+32
 
 def _clamp(x,a,b): return max(a,min(b,x))
 
@@ -59,16 +61,24 @@ def _weather(lat,lon,now):
     enabled=config.get_bool('WEATHER_ENABLED',True)
     cache_mins=max(5,config.get_int('WEATHER_CACHE_MINUTES',30))
     cached=db.get_state('winter_weather',{}) or {}
-    if cached and now-float(cached.get('fetched_at',0)) < cache_mins*60:
-        return cached
+    last_attempt = _f(cached.get('attempted_at', cached.get('fetched_at'))) or 0
+    fetched_at = _f(cached.get('fetched_at'))
+    has_current_weather = fetched_at is not None and 0 <= now - fetched_at <= 3 * 3600
+    if cached and 0 <= now - last_attempt < cache_mins * 60:
+        return cached if has_current_weather or not cached.get('hours') else {
+            **cached, 'status': 'stale', 'hours': []}
+    request_started = time.monotonic()
     if not enabled or lat is None or lon is None:
-        out=cached if cached.get('hours') else {'status':'disabled','source':'ambient fallback','fetched_at':now,'hours':[]}
-        if not cached.get('hours'): db.set_state('winter_weather',out)
+        out = cached if has_current_weather and cached.get('hours') else {
+            'status':'disabled', 'source':'ambient fallback', 'fetched_at':None,
+            'attempted_at':now, 'hours':[]}
+        if not out.get('hours'):
+            db.set_state('winter_weather',out)
         return out
     try:
         q=urllib.parse.urlencode({
             'latitude':round(lat,4),'longitude':round(lon,4),
-            'hourly':'temperature_2m,weather_code,precipitation_probability,wind_speed_10m','temperature_unit':'fahrenheit','wind_speed_unit':'mph',
+            'hourly':'temperature_2m,weather_code,precipitation_probability,wind_speed_10m,wind_gusts_10m','temperature_unit':'fahrenheit','wind_speed_unit':'mph',
             'forecast_days':2,'timeformat':'unixtime','timezone':'auto'
         })
         url='https://api.open-meteo.com/v1/forecast?'+q
@@ -80,6 +90,7 @@ def _weather(lat,lon,now):
         codes=payload.get('hourly',{}).get('weather_code',[]) or []
         precip=payload.get('hourly',{}).get('precipitation_probability',[]) or []
         winds=payload.get('hourly',{}).get('wind_speed_10m',[]) or []
+        gusts=payload.get('hourly',{}).get('wind_gusts_10m',[]) or []
         hours=[]
         for i,(ts,t) in enumerate(zip(times,temps)):
             try:
@@ -91,21 +102,24 @@ def _weather(lat,lon,now):
                         v=values[i];return None if v is None else float(v)
                     except (IndexError,ValueError,TypeError):return None
                 hours.append({'ts':ts,'temp_f':round(t,1),'weather_code':opt(codes),
-                              'precip_probability':opt(precip),'wind_mph':opt(winds)})
-        out={'status':'ready','source':'Open-Meteo hourly','fetched_at':now,'hours':hours}
+                              'precip_probability':opt(precip),'wind_mph':opt(winds),'gust_mph':opt(gusts)})
+        if not hours:
+            raise ValueError('No hourly weather for forecast window')
+        fetched_at = now + (time.monotonic() - request_started)
+        out={'status':'ready','source':'Open-Meteo hourly','fetched_at':fetched_at,
+             'attempted_at':now,'hours':hours}
         db.set_state('winter_weather',out)
         return out
     except Exception as e:
-        if cached.get('hours'):
-            cached=dict(cached); cached['status']='cached'; cached['error']=f'{type(e).__name__}: {e}'; cached['fetched_at']=now; db.set_state('winter_weather',cached); return cached
-        out={'status':'error','source':'ambient fallback','fetched_at':now,'error':f'{type(e).__name__}: {e}','hours':[]}
-        db.set_state('winter_weather',out); return out
-
-
-def _nearest_weather(hours,target,current_f):
-    if not hours:return current_f
-    row=min(hours,key=lambda r:abs(float(r['ts'])-target))
-    return _f(row.get('temp_f')) if _f(row.get('temp_f')) is not None else current_f
+        available = [row for row in cached.get('hours', []) if row['ts'] >= now - 3600]
+        if has_current_weather and available:
+            out = {**cached, 'status': 'cached', 'error': type(e).__name__,
+                   'attempted_at': now, 'hours': available}
+        else:
+            out = {'status': 'error', 'source': 'ambient fallback', 'fetched_at': None,
+                   'attempted_at': now, 'error': type(e).__name__, 'hours': []}
+        db.set_state('winter_weather',out)
+        return out
 
 
 # GHOST-WEATHER-STRIP-V1: purely presentational weather data, no forecasting changes.
@@ -116,101 +130,11 @@ def _ghost_weather_at(weather,now,offset):
     nearest=min(possible,key=lambda x:abs(float(x['ts'])-target),default=None)
     if nearest is None or abs(float(nearest['ts'])-target)>5400:
         return {'hours':offset,'target_ts':target,'temp_f':None,'weather_code':None,
-                'precip_probability':None,'wind_mph':None,'status':'unavailable'}
+                'precip_probability':None,'wind_mph':None,'gust_mph':None,'status':'unavailable'}
     return {'hours':offset,'target_ts':target,'temp_f':_f(nearest.get('temp_f')),
             'weather_code':_f(nearest.get('weather_code')),
             'precip_probability':_f(nearest.get('precip_probability')),
-            'wind_mph':_f(nearest.get('wind_mph')),'status':weather.get('status','unknown')}
-
-def _retention_k(days=60):
-    cutoff=time.time()-days*86400; ks=[]
-    with db.connect() as con:
-        rows=con.execute('''SELECT duration_min,start_pack_c,end_pack_c,avg_outside_c,event_type
-                            FROM vehicle_events WHERE start_ts>=? AND event_type IN ('park','sleep','cold_soak')''',(cutoff,)).fetchall()
-    for r in rows:
-        h=(_f(r['duration_min']) or 0)/60; s=_f(r['start_pack_c']); e=_f(r['end_pack_c']); a=_f(r['avg_outside_c'])
-        if h<0.5 or s is None or e is None or a is None or s-a<=0.8 or e-a<=0.15:continue
-        ratio=(e-a)/(s-a)
-        if 0.03<ratio<1.15:
-            k=-math.log(ratio)/h
-            if 0.002<k<1.5:ks.append(k)
-    return (statistics.median(ks) if ks else None),len(ks)
-
-
-def _physics_series(pack_f,outside_now_f,weather_hours,now,k,hours=12):
-    if pack_f is None:return []
-    if k is None or k<=0:return []
-    t=pack_f; out=[]
-    for h in range(1,hours+1):
-        ts=now+h*3600; amb=_nearest_weather(weather_hours,ts,outside_now_f)
-        if amb is None:amb=outside_now_f if outside_now_f is not None else t
-        t_c=_f2c(t); a_c=_f2c(amb)
-        t_c=a_c+(t_c-a_c)*math.exp(-k)
-        t=_c2f(t_c)
-        out.append({'hours':h,'ts':ts,'outside_f':round(amb,1),'pack_f':round(t,1),'source':'learned thermal retention'})
-    return out
-
-
-def _model_prediction(name):
-    for p in current_predictions():
-        if p.get('model')==name and not p.get('error'):
-            val=_f(p.get('value')); mae=_f(p.get('mae'))
-            return {'value_f':None if val is None else round(_c2f(val),1),'mae_f':None if mae is None else round(mae*1.8,2),'generation':p.get('generation')}
-    return None
-
-
-def _parked_unheated_snapshot(row, now):
-    """Conservative current-state guard; future parking remains a scenario, not a fact.
-
-    Only use parked weather/retention as the primary displayed horizon when
-    the newest Tesla observation is fresh, explicitly in P and unplugged,
-    with no cabin/battery heating or evidence of AC charging.
-    """
-    ts=_f(row['ts'])
-    if ts is None or not (-30 <= now-ts <= 600):
-        return False
-    if str(row['shift_state'] or '').strip().upper()!='P':
-        return False
-    speed=_f(row['speed_kmh'])
-    if speed is None or abs(speed)>2.0:
-        return False
-    if bool(row['plugged_in']) or str(row['charging_state'] or '').strip().lower()=='charging':
-        return False
-    if bool(row['preconditioning']) or bool(row['battery_heater_on']) or bool(row['climate_on']):
-        return False
-    for key in ('charger_power_kw','charge_input_kw'):
-        kw=_f(row[key])
-        if kw is not None and kw>0.15:
-            return False
-    return True
-
-
-def _forecast_card(hours,now,current_outside,weather,physics,model=None,parked_unheated=False):
-    target=now+hours*3600; outside=_nearest_weather(weather.get('hours',[]),target,current_outside)
-    phys=next((x for x in physics if x['hours']==hours),None)
-    pack=None; source='learning'; mae=None
-    model_pack=model.get('value_f') if model else None
-    physics_pack=phys.get('pack_f') if phys else None
-    used_parked=bool(parked_unheated and phys is not None)
-    if used_parked:
-        pack=phys['pack_f']; source='conditional parked/unheated: learned retention + hourly weather'
-    elif model and model_pack is not None:
-        pack=model_pack; source=f"Pack Thermal AI Gen {model.get('generation','?')} (mixed-state)"; mae=model.get('mae_f')
-    elif phys:
-        pack=phys['pack_f']; source=phys['source']
-    margin=None if pack is None or outside is None else round(pack-outside,1)
-    uncertainty=None
-    if mae is not None: uncertainty=max(2.0,round(mae*1.5,1))
-    # Do not present an invented +/-4 F confidence band as a validated forecast
-    # interval. Parked physics currently has no independently calibrated band.
-    rng=None if pack is None or uncertainty is None else [round(pack-uncertainty,1),round(pack+uncertainty,1)]
-    return {'hours':hours,'target_ts':target,'pack_f':pack,
-            'outside_f':None if outside is None else round(outside,1),
-            'margin_f':margin,'range_f':rng,'source':source,
-            'prediction_mode':'parked_conditional' if used_parked else 'mixed_state_ai' if mae is not None else 'learned_retention',
-            'physics_pack_f':physics_pack,'ai_pack_f':model_pack,
-            'range_calibrated':False}
-
+            'wind_mph':_f(nearest.get('wind_mph')),'gust_mph':_f(nearest.get('gust_mph')),'status':weather.get('status','unknown')}
 
 def _thermal_history(car_id,now):
     with db.connect() as con:
@@ -223,15 +147,31 @@ def _thermal_history(car_id,now):
 
 
 
+def _verified_stationary_heater(row):
+    """A stationary heater session must have direct heater-on evidence.
+
+    Tesla preconditioning alone may mean cabin cooling/heating; it is not
+    proof that the battery heater is running. Driving is not stationary warm-up.
+    """
+    if not bool(row['battery_heater_on']):
+        return False
+    if str(row['state'] or '').lower() == 'driving':
+        return False
+    if str(row['shift_state'] or '').upper() in {'D', 'R', 'N'}:
+        return False
+    speed = _f(row['speed_kmh'])
+    return not (speed is not None and speed > 2.0)
+
+
 def _live_warmup(car_id, latest, now):
     """Small, transparent live warm-up summary from recent raw telemetry."""
     latest_ts=_f(latest['ts']) or now
     current_pack_c=_f(latest['battery_temp_c'])
-    active=bool(latest['battery_heater_on']) or bool(latest['preconditioning'])
+    active=_verified_stationary_heater(latest)
 
     with db.connect() as con:
         rows=con.execute(
-            """SELECT ts,battery_temp_c,battery_heater_on,preconditioning,charge_input_kw,pack_power_kw
+            """SELECT ts,battery_temp_c,battery_heater_on,preconditioning,state,shift_state,speed_kmh,charge_input_kw,pack_power_kw
                FROM telemetry
                WHERE car_id=? AND ts>=? AND ts<=?
                ORDER BY ts""",
@@ -267,7 +207,7 @@ def _live_warmup(car_id, latest, now):
             ts=_f(r['ts'])
             if ts is None:
                 continue
-            row_active=bool(r['battery_heater_on']) or bool(r['preconditioning'])
+            row_active=_verified_stationary_heater(r)
             if not row_active or prev_ts-ts > 10*60:
                 break
             active_rows.append(r)
@@ -311,33 +251,75 @@ def _timeline(now):
     return out
 
 
-def build_winter_board(now=None):
+def build_winter_board(now=None, *, record=False):
     now=float(now or time.time()); db.init_db()
     with db.connect() as con:
-        latest=con.execute('SELECT * FROM telemetry ORDER BY ts DESC LIMIT 1').fetchone()
+        latest=con.execute('SELECT * FROM telemetry WHERE ts<=? ORDER BY ts DESC LIMIT 1',(now,)).fetchone()
     if not latest:return {'status':'WAITING','score':0,'generated_at':now,'forecast':[],'message':'Waiting for Tesla telemetry.'}
 
     raw=latest['raw_json']; lat,lon=_gps(raw)
     weather=_weather(lat,lon,now)
-    ready=current_readiness(now,weather_hours=weather.get('hours',[])); dyn=learned_dynamics()
+    trajectory, outcomes = thermal_outcomes.select(latest, now, weather.get('hours', []))
+    ready=current_readiness(now, latest=latest, trajectory=trajectory, thermal_history=outcomes)
     cur_pack=_c2f(_f(latest['battery_temp_c'])); cur_out=_c2f(_f(latest['outside_temp_c'])); cur_cabin=_c2f(_f(latest['inside_temp_c']))
-    k,nk=_retention_k(); physics=_physics_series(cur_pack,cur_out,weather.get('hours',[]),now,k,12)
-    m1=_model_prediction('pack_temp_60m'); m3=_model_prediction('pack_temp_180m')
-    parked_scenario=_parked_unheated_snapshot(latest,now) and bool(physics)
-    f1=_forecast_card(1,now,cur_out,weather,physics,m1,parked_unheated=parked_scenario)
-    f3=_forecast_card(3,now,cur_out,weather,physics,m3,parked_unheated=parked_scenario)
-    f6=_forecast_card(6,now,cur_out,weather,physics,None,parked_unheated=parked_scenario)
-    all_future=[]
-    for h in range(1,13):
-        model=m1 if h==1 else m3 if h==3 else None
-        all_future.append(_forecast_card(h,now,cur_out,weather,physics,model,parked_unheated=parked_scenario))
-    valid=[x for x in all_future if x.get('pack_f') is not None]
-    cold=min(valid,key=lambda x:x['pack_f']) if valid else {'target_ts':None,'pack_f':None,'outside_f':None,'margin_f':None,'range_f':None,'source':'learning'}
+    k, nk = trajectory.retention_rate, trajectory.retention_samples
+    scenario = trajectory.scenario
+    parked_scenario = trajectory.model != 'unavailable'
+    all_future = [trajectory.card(hour) for hour in range(1, 13)]
+    f1, f3, f6 = (all_future[index] for index in (0, 2, 5))
+    valid = [card for card in all_future if card['pack_f'] is not None]
+    # With piecewise-constant air temperature the minimum lies on one of
+    # the integration boundaries. Include the issue observation.
+    cold = min((trajectory.card(step/4) for step in range(49)),
+               key=lambda card: trajectory.project(card['target_ts'])[0]) if valid else trajectory.card(12)
+    if not valid:
+        cold['target_ts'] = None
+    cards = {'h1': f1, 'h3': f3, 'h6': f6, 'coldest12': cold}
+    for label, card in cards.items():
+        thermal_outcomes.planning_range(outcomes, card, label, trajectory, latest)
+    calibration = thermal_calibration.vehicle_status(latest['car_id'], now)
+    for label, card in cards.items():
+        if (thermal_ranges.supports_window(trajectory, latest, card, label)
+                and thermal_outcomes.coverage_supported(outcomes, card, label)):
+            if label == 'coldest12':
+                thermal_calibration.apply_ranges([], card, calibration, latest['car_id'], scenario, parked_scenario, now)
+            else:
+                thermal_calibration.apply_ranges([card], {}, calibration, latest['car_id'], scenario, parked_scenario, now)
+    learning = thermal_outcomes.summary(outcomes, trajectory.generation, now)
+    if trajectory.level1_selection is not None:
+        learning['level1_selection'] = trajectory.level1_selection
+        cold['charging_model']['candidate_coldest_12h_f'] = None
+        for label, card in cards.items():
+            candidate = thermal_ranges.charging_card(trajectory, card, label)
+            if candidate is None:
+                continue
+            model = card['charging_model']
+            if label == 'coldest12':
+                model.update(candidate_coldest_12h_f=candidate['pack_f'],
+                             candidate_coldest_12h_ts=candidate['target_ts'],
+                             candidate_coldest_12h_outside_f=candidate['outside_f'])
+            thermal_outcomes.planning_range(outcomes, candidate, label, trajectory, latest, candidate=True)
+            if ((card['range_calibrated'] or candidate.get('range_f') is None)
+                    and candidate['generation'] == card['generation']
+                    and candidate['pack_f'] == card['pack_f'] and candidate['target_ts'] == card['target_ts']):
+                candidate.update(range_f=card['range_f'], range_evidence=card['range_evidence'])
+            model.update(range_f=candidate.get('range_f'), range_evidence=candidate.get('range_evidence'))
+    if record:
+        audits = dict(cards)
+        if trajectory.level1_fit is not None:
+            audits['h12'] = all_future[-1]
+        departure_ts = ready.get('departure_ts')
+        if departure_ts is not None and now < departure_ts <= now + thermal_trajectory.HORIZON:
+            departure = trajectory.card((departure_ts-now)/3600)
+            departure.update(range_f=ready['departure_pack_range_f'],
+                             range_evidence=ready['departure_pack_range_evidence'])
+            audits['departure'] = departure
+        learning['recorder'] = thermal_outcomes.record(latest, trajectory, audits, weather)
 
     # GHOST SHARED SCALE v1: current vehicle and next-departure score use the
     # exact same numeric kernel. Only the input time differs. The minimum pack
     # over the 12h outlook is still shown below as a separate advisory.
-    min_pack=min([x['pack_f'] for x in valid],default=cur_pack if cur_pack is not None else 32)
+    min_pack=cold['pack_f']
     arrival=_f(ready.get('predicted_arrival_soc'))
     dep_soc=_f(ready.get('predicted_departure_soc'))
     dep_pack=_f(ready.get('predicted_departure_pack_f'))
@@ -387,10 +369,11 @@ def build_winter_board(now=None):
         score_parts=score_breakdown['components']
         score_unrounded=float(score_breakdown['score_unrounded'])
         score=int(round(score_unrounded))
-        if score_unrounded>=75:headline='WINTER READY FOR DEPARTURE';state='READY'
-        elif score_unrounded>=55:headline='WINTER WATCH FOR DEPARTURE';state='WATCH'
-        elif score_unrounded>=35:headline='DEPARTURE ACTION RECOMMENDED';state='ACTION'
-        else:headline='CRITICAL DEPARTURE READINESS';state='ACTION'
+        # The shared measured/projected kernel owns cold-pack status overrides.
+        state=str(projected.get('state') or 'WATCH')
+        if state=='READY': headline='WINTER READY FOR DEPARTURE'
+        elif state=='WATCH': headline='WINTER WATCH FOR DEPARTURE'
+        else: headline='DEPARTURE ACTION RECOMMENDED'
     else:
         score_parts=[]
         score_unrounded=0.0
@@ -403,21 +386,26 @@ def build_winter_board(now=None):
 
     target_pack=float(config.READINESS_TARGET_PACK_F)
     dep_pack=_f(ready.get('predicted_departure_pack_f'))
-    heater=bool(latest['battery_heater_on']) if latest['battery_heater_on'] is not None else False
+    heater=bool(latest['battery_heater_on']) if latest['battery_heater_on'] is not None else None
     if heater:action='Battery heater is active.'
     elif ready.get('suggested_precondition_start_ts'):action=f"Warm-up recommended near {time.strftime('%-I:%M %p',time.localtime(ready['suggested_precondition_start_ts']))}."
     elif dep_pack is not None and dep_pack>=target_pack:action='No battery warm-up is needed.'
-    elif min_pack>=target_pack:action='No battery warm-up is expected to be needed.'
+    elif min_pack is not None and min_pack>=target_pack:action='No battery warm-up is expected to be needed.'
     else:action='Pack may be below the preferred warm target; continue monitoring.'
 
     if not projected.get('available'):
         action=str(projected.get('reason') or 'Departure forecast is incomplete; no comparable score available.')
-
     # v0.8.28.3 live execution override
     if projected.get('available') and not_enough_heat:
         action='L1 POWER LIMITED • charging and battery heating may compete for available wall power.'
     elif projected.get('available') and heater_no_power:
         action='BATTERY HEAT POWER LIMITED • heater demand is present but power is not currently available.'
+    # Data freshness takes precedence over any historical vehicle-condition
+    # action: an old heater flag is not a real-time warning.
+    if ready.get('telemetry_stale') and projected.get('available'):
+        state='LAST KNOWN'
+        headline='STALE TESLA DATA — LAST KNOWN READINESS'
+        action=f"Latest Tesla telemetry is {ready.get('telemetry_age_minutes')} minutes old; charge/thermal predictions are not live."
 
     # 30-minute movement / trend
     with db.connect() as con:
@@ -431,7 +419,11 @@ def build_winter_board(now=None):
     forecast_low=min([x['temp_f'] for x in weather.get('hours',[]) if x['ts']<=now+18*3600],default=cur_out if cur_out is not None else 99)
     season='WINTER CONDITIONS' if forecast_low<32 else 'COLD-WEATHER WATCH' if forecast_low<45 else 'MILD-WEATHER THERMAL WATCH'
 
-    confidence='HIGH' if weather.get('status')=='ready' and m1 and m3 and nk>=5 else 'MEDIUM' if (m1 or nk>=3) else 'LOW'
+    confidence='MEDIUM' if (
+        weather.get('status')=='ready'
+        and parked_scenario
+        and all(c.get('range_calibrated') and c.get('weather_used') and c.get('weather_coverage',0)>=.9 for c in (f1,f3,f6))
+    ) else 'LOW'
 
     # v0.8.27.4 HUMAN-READINESS-V08274
     # Human-facing explanation layer. Only score_penalty values remove points;
@@ -470,6 +462,14 @@ def build_winter_board(now=None):
           'warn' if evidence<55 else 'info',
           'Confidence describes prediction evidence, not a separate readiness-score penalty.',
           f'{evidence:.0f}% evidence')
+    coverage=(projected.get('sensor_coverage') or {})
+    if coverage.get('complete') is False:
+        _diag('sensor_coverage','VEHICLE SENSOR COVERAGE','PARTIAL','warn',
+              'Some optional Tesla heater-power or module-temperature fields are absent. Missing readings are not proof of a healthy vehicle.',
+              f"{len(coverage.get('missing') or [])} unavailable")
+    if projected.get('available') and projected.get('state')=='WATCH' and score_unrounded>=75:
+        _diag('cold_pack_status_guard','COLD PACK SAFETY POLICY','WATCH','warn',
+              'A pack at or below freezing or active system limitation blocks READY regardless of numeric points.','STATUS OVERRIDE')
     _diag('shared_scale_basis','READINESS SCALE','MATCHED','good',
           'Right Now and Next Departure both use 55% charge, 35% pack temperature, and 10% observed vehicle conditions. Only measured versus forecast inputs differ.',
           '55 / 35 / 10')
@@ -488,7 +488,8 @@ def build_winter_board(now=None):
     # of this shared-scale score; forecast confidence is displayed above.
     # Broad live readiness checks. These do not deduct points unless a matching
     # active score card above explicitly shows a point value.
-    if min_pack < 32:_diag('pack_forecast','PACK FORECAST','FREEZING','bad',f'Coldest projected pack is {min_pack:.1f}°F.',f'{min_pack:.1f}°F')
+    if min_pack is None:_diag('pack_forecast','PACK FORECAST','UNAVAILABLE','warn','The observed operating state has no supported forecast.','—')
+    elif min_pack < 32:_diag('pack_forecast','PACK FORECAST','FREEZING','bad',f'Coldest projected pack is {min_pack:.1f}°F.',f'{min_pack:.1f}°F')
     elif min_pack < 50:_diag('pack_forecast','PACK FORECAST','COLD','warn','Coldest projected pack is below the 50°F ready threshold.',f'{min_pack:.1f}°F')
     else:_diag('pack_forecast','PACK FORECAST','READY','good','Projected pack temperature stays in the full-credit range.',f'{min_pack:.1f}°F')
 
@@ -531,8 +532,17 @@ def build_winter_board(now=None):
               f'{model:.1f}% model / {baseline:.1f}% measured' if model is not None else f'{baseline:.1f}% observed baseline')
     elif empirical.get('status')!='SUPPORTED':
         _diag('commute_empirical_guard','COMMUTE SOC REALITY CHECK','LEARNING','info',
-              'Fewer than 8 recent comparable drives matched this departure; no empirical SOC floor applied.',
+               'Fewer than 8 trustworthy comparable drives matched this departure; questionable energy/SOC segments are excluded. No empirical SOC floor applied.',
               f"{empirical.get('count',0)} MATCHED DRIVES")
+    if tpred.get('historical_disagreement_flag'):
+        diff=_f(tpred.get('historical_disagreement_pp'))
+        _diag('trip_model_disagreement','TRIP CONSUMPTION DISAGREEMENT','VERIFY','warn',
+              'Trip model and same-distance/time historical median differ substantially. They are not GPS-route matched; the model was not reduced.',
+              f'{diff:+.1f} pp' if diff is not None else 'CHECK')
+    if int(empirical.get('excluded_energy_soc_mismatch') or 0):
+        _diag('event_soc_consistency','DRIVE EVENT PLAUSIBILITY','FILTERED','warn',
+              'Completed-drive rows with implausible energy versus SOC values were excluded only from the empirical comparison, not deleted or retrained.',
+              f"{empirical.get('excluded_energy_soc_mismatch')} excluded")
     coverage=tpred.get('weather_coverage') or {}
     cov_status=str(coverage.get('status') or 'UNKNOWN')
     if cov_status in ('OUTSIDE_OBSERVED_RANGE','INSUFFICIENT_COLD_DRIVES'):
@@ -571,10 +581,14 @@ def build_winter_board(now=None):
     elif weather.get('hours'):_diag('weather','FORECAST LINK','CACHED','warn','GHOST is using a cached forecast until refresh.','CACHED')
     else:_diag('weather','FORECAST LINK','FALLBACK','warn','No hourly forecast; current outside air is the fallback.','AMBIENT')
 
-    if parked_scenario:_diag('thermal_ai','PACK THERMAL AI','PARKED GUARD','info','Unplugged parked scenario uses weather-aware learned retention for the scored 1h/3h outlook; trained tree model remains a benchmark, not the primary parked forecast.','RETENTION')
-    elif m1 and m3:_diag('thermal_ai','PACK THERMAL AI','ONLINE','good','Both 1-hour and 3-hour learned pack forecasts are available; these models cover mixed future activity.','1h + 3h')
-    elif m1 or m3:_diag('thermal_ai','PACK THERMAL AI','PARTIAL','info','One neural horizon is available; other horizons use retention physics.','PARTIAL')
-    else:_diag('thermal_ai','PACK THERMAL AI','LEARNING','warn','Pack outlook is relying on learned retention physics.','PHYSICS')
+    if parked_scenario:
+        _diag('thermal_ai','PACK THERMAL OUTLOOK','CONDITIONAL','info',
+              f"{trajectory.source}. Assumes the observed parking and charging state persists. "
+              f"Prospective scoring has {learning['independent_sessions']} independent parking sessions.",
+              trajectory.model.upper())
+    else:
+        _diag('thermal_ai','PACK THERMAL OUTLOOK','UNAVAILABLE','warn',
+              f"Observed state: {trajectory.observed_state.replace('_', ' ')}. {trajectory.source}.",'—')
 
     if nk>=5:_diag('retention','THERMAL RETENTION MEMORY','READY','good','Enough parked thermal events exist for the retention model.',f'{nk} events')
     elif nk>=3:_diag('retention','THERMAL RETENTION MEMORY','BUILDING','info','More parked-temperature events will tighten the model.',f'{nk} events')
@@ -607,7 +621,10 @@ def build_winter_board(now=None):
     elif dep_soc is not None and dep_soc>=target:_diag('charge_deadline','CHARGE DEADLINE','SATISFIED','good','Projected departure SOC already meets the target.','READY')
     else:_diag('charge_deadline','CHARGE DEADLINE','MONITOR','info','No reliable charge-completion deadline is available yet.','—')
 
-    if bool(latest['plugged_in']):
+    plugged = _observed_flag(latest['plugged_in'])
+    if plugged is None:
+        _diag('power_state','CHARGE CONNECTION','UNKNOWN','info','Connection status is missing from this observation.','—')
+    elif plugged:
         st='CHARGING' if str(latest['charging_state'] or '').lower()=='charging' else 'PLUGGED IN'
         _diag('power_state','CHARGE CONNECTION',st,'good','The car is connected for overnight energy management.',f'{wall_kw:.2f} kW' if wall_kw is not None else st)
     elif dep_soc is not None and dep_soc < target:_diag('power_state','CHARGE CONNECTION','UNPLUGGED','warn','Departure SOC is below target and the vehicle is not plugged in.','UNPLUGGED')
@@ -621,7 +638,9 @@ def build_winter_board(now=None):
         _diag('rich_heat_power','BATTERY HEATER POWER','NO POWER','bad',
               'Battery-heater demand is present but the car reports no heater power.',
               'NO POWER')
-    elif bool(latest['plugged_in']):
+    elif plugged is None:
+        _diag('rich_heat_power','THERMAL SUPPORT','UNKNOWN','info','Connection status is unavailable.','—')
+    elif plugged:
         _diag('rich_heat_power','THERMAL SUPPORT','AVAILABLE','good',
               'No direct AC-power limitation for battery heating is currently reported.',
               'AVAILABLE')
@@ -658,7 +677,9 @@ def build_winter_board(now=None):
         thermal_support_state='POWER LIMITED'; thermal_support_severity='bad'
     elif heater:
         thermal_support_state='HEATING'; thermal_support_severity='good'
-    elif bool(latest['plugged_in']):
+    elif plugged is None:
+        thermal_support_state='UNKNOWN'; thermal_support_severity='info'
+    elif plugged:
         thermal_support_state='AVAILABLE'; thermal_support_severity='good'
     else:
         thermal_support_state='BATTERY ONLY'; thermal_support_severity='info'
@@ -690,7 +711,7 @@ def build_winter_board(now=None):
         'thermal_support':{
             'state':thermal_support_state,'severity':thermal_support_severity,
             'not_enough_power_to_heat':not_enough_heat,'battery_heater_no_power':heater_no_power,
-            'battery_heater_on':heater,'preconditioning':bool(latest['preconditioning']),
+            'battery_heater_on':heater,'preconditioning':_observed_flag(latest['preconditioning']),
             'defrost_mode':defrost_mode,'aux_load':aux_load,
             'driver_temp_setting_f':_c2f(driver_set_c),
         },
@@ -704,18 +725,23 @@ def build_winter_board(now=None):
 
     live_warmup=_live_warmup(latest['car_id'],latest,now)
     return {
+        'source_observed_at':float(latest['ts']),'source_car_id':str(latest['car_id']),
         'generated_at':now,'headline':headline,'state':state,'score':score,'score_breakdown':score_breakdown,'confidence_label':confidence,'action':action,
         'current':{'soc':_f(latest['battery_level']),'pack_f':cur_pack,'outside_f':cur_out,'cabin_f':cur_cabin,'cabin_target_f':target_cabin,
-                   'heater_on':heater,'preconditioning':bool(latest['preconditioning']),'climate_on':bool(latest['climate_on']),
-                   'charging_state':latest['charging_state'],'plugged_in':bool(latest['plugged_in']),'module_min_f':mn,'module_max_f':mx,'module_spread_f':spread,
+                   'heater_on':heater,'preconditioning':_observed_flag(latest['preconditioning']),'climate_on':_observed_flag(latest['climate_on']),
+                   'charging_state':latest['charging_state'],'plugged_in':_observed_flag(latest['plugged_in']),'module_min_f':mn,'module_max_f':mx,'module_spread_f':spread,
                    'pack_move_30m_f':pack_move,'pack_voltage_v':_f(latest['pack_voltage_v']),'pack_current_a':_f(latest['pack_current_a']),
                    'wall_kw':wall_kw,'pack_kw':pack_kw,'nonpack_kw':nonpack,'pack_share_pct':pack_share},
-        'forecast':[f1,f3,f6], 'coldest':cold, 'parked_scenario_active':parked_scenario,
+        'forecast':[f1,f3,f6], 'coldest':cold, 'calibration':calibration, 'parked_scenario_active':parked_scenario,
+        'parked_scenario_kind':scenario, 'observed_thermal_state':trajectory.observed_state,
+        'hourly_pack_forecast':all_future, 'thermal_learning':learning,
         'weather':{'status':weather.get('status'),'source':weather.get('source'),'fetched_at':weather.get('fetched_at'),'forecast_low_f':round(forecast_low,1) if forecast_low is not None else None,'outlook':[_ghost_weather_at(weather,now,h) for h in (3,6,12)]},
         'thermal':{'retention_k_per_hr':None if k is None else round(k,4),'retention_samples':nk,'target_pack_f':target_pack,'season':season,
                    'current_margin_f':None if cur_pack is None or cur_out is None else round(cur_pack-cur_out,1),'coldest_margin_f':cold.get('margin_f')},
         'departure':{'status':ready.get('status'),'confidence':ready.get('confidence'),'departure_ts':ready.get('departure_ts'),'current_soc':ready.get('current_soc'),
-                     'departure_soc':ready.get('predicted_departure_soc'),'arrival_soc':ready.get('predicted_arrival_soc'),'departure_pack_f':ready.get('predicted_departure_pack_f'),'departure_outside_f':ready.get('predicted_departure_outside_f'),'hourly_forecast_used':ready.get('hourly_forecast_used'),'arrival_soc_buffered':(ready.get('trip_prediction') or {}).get('arrival_soc_buffered'),
+                     'departure_soc':ready.get('predicted_departure_soc'),'arrival_soc':ready.get('predicted_arrival_soc'),'departure_pack_f':ready.get('predicted_departure_pack_f'),'thermal_basis':ready.get('thermal_basis'),
+                     'thermal_confidence_label':ready.get('thermal_confidence_label'),'departure_outside_f':ready.get('predicted_departure_outside_f'),'hourly_forecast_used':ready.get('hourly_forecast_used'),'arrival_soc_buffered':(ready.get('trip_prediction') or {}).get('arrival_soc_buffered'),
+                     'range_f':ready.get('departure_pack_range_f'),'range_evidence':ready.get('departure_pack_range_evidence'),
                      'precondition_start_ts':ready.get('suggested_precondition_start_ts'),'precondition_minutes':ready.get('suggested_precondition_minutes'),
                      'charge_target_soc':ready.get('charge_target_soc'),'charge_target_ts':ready.get('charge_target_ts'),'charging_now':ready.get('charging_now'),
                      'probability':ready.get('departure_probability'),'departure_class':ready.get('departure_class'),'departure_source':ready.get('departure_source'),
@@ -723,5 +749,5 @@ def build_winter_board(now=None):
                      'routine':ready.get('routine',{}),'trip_prediction':ready.get('trip_prediction',{}),'reasons':ready.get('reasons',[])},
         'history':_thermal_history(latest['car_id'],now),'timeline':_timeline(now),'live_warmup':live_warmup,
         'readiness_context':readiness_context,
-        'notes':['Shared score v1: same 55/35/10 formula as Right Now; future SOC/temp are forecast, vehicle limits provisional; commute/arrival and evidence are separate advisories.','Readiness score is a transparent operational score, not model accuracy.','Parked forecast assumes vehicle remains unplugged and unheated; 1h/3h tree predictions are separate mixed-state benchmarks.','Hourly weather contributes to departure temperature; comparable completed drives can apply a conservative trip SOC floor without altering the trained model.']
+        'notes':['Shared score v1: same 55/35/10 formula as Right Now; safety-policy status overrides can block READY without changing numeric points.','Readiness score is a transparent operational condition score, not route guarantee or model accuracy.','Parked outlook assumes the observed operating conditions persist. Forecasts and departure use the same local temperature trajectory.','Hourly weather contributes to departure temperature; plausible comparable completed drives can apply a conservative trip SOC floor without altering the trained model.']
     }

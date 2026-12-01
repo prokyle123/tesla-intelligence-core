@@ -11,6 +11,9 @@ import subprocess
 from pathlib import Path
 
 PATTERNS = (
+    ("PEM private key", re.compile(r"-{5}BEGIN [A-Z ]*PRIVATE KEY-{5}")),
+    ("GitHub token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})\b")),
+    ("Cloud access key", re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b")),
     ("Tailnet IPv4 device address", re.compile(r"(?<!\d)100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}(?!\d)")),
     ("Tailnet device hostname", re.compile(r"\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.ts\.net\b", re.I)),
     ("Tesla VIN", re.compile(r"\b(?:5YJ|7SA|LRW|XP7)[A-HJ-NPR-Z0-9]{14}\b")),
@@ -33,6 +36,10 @@ def main() -> int:
             continue
         path = Path(entry.decode("utf-8", "surrogateescape"))
         if not path.is_file():
+            continue
+        if path.suffix.lower() in {'.sqlite', '.sqlite3', '.db', '.gguf', '.joblib', '.pem', '.key'}:
+            print(f"FAIL {path}: private data or credential file class")
+            failures += 1
             continue
         try:
             raw = path.read_bytes()
