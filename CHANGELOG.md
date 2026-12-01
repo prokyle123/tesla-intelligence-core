@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased — December 1, 2026 GHOST Research Lab development snapshot
+
+**Status:** live development acceptance reported; public source reconciliation and portable packaging pending. Public release and installer versions are unchanged.
+
+### Added / changed on the development hosts
+
+- Adaptive Intelligence V4.5 evidence-constrained investigation selection and scheduled briefings, with Pi-local fallback.
+- Optional desktop research worker for CUDA thermal sensitivity, historical replay, residual correction and parameter exploration.
+- Research scheduling based on distinct eligible cohorts and new verified visits; duplicate experiments are suppressed.
+- Independent replay, residual-fit and CUDA receipt accounting; reconciled previously omitted historical replays and preserved counts across worker restart.
+- Research Lab dashboard explains production forecast context, research activity, model lineage and uncertainty evidence.
+- V5 coordinator GPU scheduling routed through the verified Research Lab worker to resolve the reported legacy compatibility probe failure.
+- Live development acceptance reported for desktop restart, disconnection/recovery, local briefing fallback and automatic synchronization; production forecasts and existing dashboard layout preserved.
+- Baseline: 64,360 CUDA paths, 162 historical replays, 91 residual fits, four new CUDA receipts. Candidate MAE: 0.797°F at 1h and 2.408°F at 6h for Level 1 charging on archived data. Candidates remain shadow-only.
+
+### Remaining gates
+
+- Reconcile and review the complete live source and portable Pi/optional desktop installer; capture current redacted dashboard screenshots.
+- Validate clean install, upgrade, rollback, security exposure, CI and independent prospective model performance. No public version bump or production model promotion is implied by this entry.
+
+See [December development notes](docs/DECEMBER_2026_RESEARCH_UPDATE.md).
+
 ## v2.0.0-preview.1 — V6.6 local intelligence showcase (2026-10-20/21)
 
 **Release type: development pre-release / feature preview.** The current developer Pi runs Qwen3.5 4B production commentary, but the public GitHub installer does **not yet reproduce the full V6.6 deployment**. This pre-release publishes the verified feature overview, screenshot, technology documentation and upgrade plan—not a tested V2 migration or bundled multi-GB model.

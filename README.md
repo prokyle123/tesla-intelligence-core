@@ -4,6 +4,8 @@
 
 ### Local AI explanations, verified winter readiness, neural forecasts, and Level 1 charging intelligence.
 
+**December development update: optional GPU research, historical replay and evidence-governed model improvement.**
+
 **Tesla telemetry → local history → learned forecasts → verified evidence → optional Qwen3.5 4B insight → voice alerts**
 
 **Built for cold-soaked batteries, slow home charging, everyday vehicle use, and people who want evidence instead of guesses.**
@@ -46,7 +48,7 @@
 ![Android companion](https://img.shields.io/badge/Android-companion%20v0.9.5-3DDC84?logo=android&logoColor=white)
 ![Tesla browser](https://img.shields.io/badge/in--car%20browser-PIN%20Funnel-43D8FF)
 
-**[V2 preview release](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.1) · [Latest dashboard](docs/images/ghost-v2-dashboard-live.webp) · [New AI + voice](#new-v66-intelligence-and-voice-features) · [Full features](docs/FEATURE_MATRIX.md) · [Changelog](CHANGELOG.md) · [Install v1](#quick-start) · [Docs](#documentation)**
+**[December Research Lab update](#new-december-2026-development-update--ghost-research-lab) · [V2 preview release](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.1) · [Latest dashboard](docs/images/ghost-v2-dashboard-live.webp) · [New AI + voice](#october-v66-intelligence-and-voice-features) · [Full features](docs/FEATURE_MATRIX.md) · [Changelog](CHANGELOG.md) · [Install v1](#quick-start) · [Docs](#documentation)**
 
 ⭐ **If this project is useful to you, star the repository.** It is the simplest way to help other Tesla / EV tinkerers discover it.
 
@@ -103,7 +105,45 @@ Tesla Intelligence Core is especially useful when **time, temperature and chargi
 
 ---
 
-## New V6.6 intelligence and voice features
+## New December 2026 development update — GHOST Research Lab
+
+**A local-first vehicle intelligence system with an optional desktop scientific research accelerator.**
+
+![Research](https://img.shields.io/badge/research-continuous-8b5cf6)
+![CUDA](https://img.shields.io/badge/CUDA-optional%20desktop-76b900?logo=nvidia&logoColor=white)
+![Governance](https://img.shields.io/badge/models-shadow%20validation-0ea5e9)
+![Pi](https://img.shields.io/badge/Pi-independent%20operation-2ea44f)
+
+The December 1 development deployment adds Adaptive Intelligence investigations and a separate Research Lab for testing improved thermal forecasts. The Pi remains the authoritative production host; an optional desktop can evaluate parameter grids and historical evidence without becoming a dependency for readiness or forecasts.
+
+| Research area | December 1 development status |
+| --- | --- |
+| **Research Reactor** | 64,360 cumulative CUDA paths, including 23,400 new paths executed on a GTX TITAN X across four automatically scheduled experiments |
+| **Historical replay** | 162 recorded replays, reconciled from independent research ledgers |
+| **Residual learning** | 91 model fits, counted separately from replays |
+| **Adaptive Intelligence V4.5** | Evidence-constrained investigation selection, scheduled briefings and local fallback |
+| **Thermal research V5.2** | Passive Level 1 charging and parked cooling studies; candidate models remain in shadow |
+| **Reliability** | Live worker restart, persisted receipts, desktop-disconnection recovery and independent Pi operation reported as passed |
+
+### Research performance — retrospective results
+
+| Forecast | Archived baseline MAE | Experimental candidate MAE |
+| --- | ---: | ---: |
+| Level 1 charging, 1h | 0.950°F | 0.797°F |
+| Level 1 charging, 6h | 4.280°F | 2.408°F |
+| Parked cooling, 1h | 2.400°F | 0.405°F |
+| Desktop CPU replay (219 windows) | 1.420°F | 0.672°F |
+
+These are developer-reported archived comparisons, not independent prospective validation or fleet-wide performance. The parked comparison used six previously evaluated holdout visits; three-hour interval coverage remained below target (10 of 13 visits). CUDA paths count parameter evaluations, not independent vehicle observations. The worker may idle when no new scientific experiment qualifies.
+
+> [!IMPORTANT]
+> **Development deployment, not a new installable public release.** The December source, portable installer changes and privacy-reviewed dashboard screenshots still need reconciliation. The public v1 installer and October V2 preview remain unchanged. No experimental model has been promoted. The December 1–4 observation period is intended to measure performance on new data without feature or production changes.
+
+**[December development notes and release checklist](docs/DECEMBER_2026_RESEARCH_UPDATE.md) · [Feature matrix](docs/FEATURE_MATRIX.md) · [Changelog](CHANGELOG.md)**
+
+---
+
+## October V6.6 intelligence and voice features
 
 The current development Raspberry Pi now runs a **guarded Qwen3.5 4B local-language-model explanation engine** alongside GHOST's existing independently trained numerical and PyTorch neural predictors. The 4B model adds commentary—not vehicle control, autonomous model-weight training, or replacements for verified measurements.
 
@@ -663,6 +703,8 @@ The uninstaller asks before removing learned data, models and configuration.
 
 **Stable installable release: v1.0.0. New development preview: [v2.0.0-preview.1](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.1) — GHOST V6.6 local Qwen3.5, voice alerts, verified memory and AI insight.**
 
+The December Research Lab development deployment is documented above; it has not yet been packaged into a public release.
+
 The V2 pre-release is a **feature showcase, not yet a complete V2 installer**. A working Pi deployment has those features; a portable new-install/upgrade path is being reconciled and tested separately.
 
 This is an experimental enthusiast project, not a Tesla product and not a safety system.
@@ -684,6 +726,7 @@ If you run it on another Tesla, a compatibility report is genuinely useful.
 
 | Guide | What it covers |
 |---|---|
+| **[December Research Lab update](docs/DECEMBER_2026_RESEARCH_UPDATE.md)** | Two-host research architecture, acceptance evidence, model scores and packaging gates |
 | **[Use cases](docs/USE_CASES.md)** | Winter commuting, Level 1 charging, cold soak and other real-world scenarios |
 | **[Feature matrix](docs/FEATURE_MATRIX.md)** | What each feature uses and what question it answers |
 | **[V2 preview release](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.1)** | New guarded 4B intelligence, voice alerts, verified memory and current screenshot |

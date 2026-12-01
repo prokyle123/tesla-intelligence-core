@@ -1,5 +1,22 @@
 # Feature matrix
 
+## December 2026 GHOST Research Lab development installation
+
+These features are reported on the running development hosts; they are **not yet included in the public installer**.
+
+| Capability | Evidence / component | Development status | Public install status |
+| --- | --- | --- | --- |
+| Adaptive investigations | V4.5 guarded Qwen investigation selection and deterministic fallback | Live acceptance reported | Source integration pending |
+| Optional desktop research | V5.2 Research Lab, GTX TITAN X CUDA | Four new completed jobs; 23,400 new paths | Worker packaging pending |
+| Replay and residual learning | Archived telemetry, independent counters | 162 replays / 91 fits | Source and schema integration pending |
+| Scientific scheduling | Cohort qualification and duplicate prevention | Automatic follow-up observed | Portable tests pending |
+| Pi independence | Local forecasts, briefing fallback, worker reconnect | Live disconnection and restart acceptance reported | Clean-install verification pending |
+| Model governance | Shadow comparisons and prospective evidence requirements | No candidate promoted; uncertainty calibration incomplete | Integration pending |
+
+See [December development notes](DECEMBER_2026_RESEARCH_UPDATE.md).
+
+---
+
 See the [full upcoming V2 feature and migration notes](V2_RELEASE_NOTES_DRAFT.md). The public v1 installer does **not** yet install the guarded local LLM or the latest AI/voice panel.
 
 ## Current GHOST V6.6 development installation
