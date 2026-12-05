@@ -1,18 +1,22 @@
 # Public screenshots and privacy
 
-Tesla Intelligence Core is a **vehicle telemetry** product. Its dashboards may display battery data, a local hostname, route/site IDs, usage patterns, timestamps, charge location clues, and other personal details. Never publish an unreviewed capture from a live car.
+## V2 preview.5
 
-## Current screenshots
+Browser captures of the running application use synthetic Tesla observations, with optional host feeds excluded. The ensemble screenshot includes a CPU experiment on synthetic trajectories. The neural screen shows its waiting state while the fresh fixture accumulates qualifying evidence.
 
-The [README visual tour](../README.md#visual-tour) uses privacy-reviewed screenshots captured from the running Ghost development dashboard in October 2026. Private stable-location references were redacted from departure planning. These captures demonstrate the live UI, not independent validation of model accuracy.
+- [Main dashboard](images/v2-candidate/dashboard.webp)
+- [Winter Readiness and pack-temperature forecast](images/v2-candidate/winter-readiness.webp)
+- [Next-departure readiness](images/v2-candidate/departure-readiness.webp)
+- [Unavailable departure readiness](images/v2-candidate/departure-unavailable.webp)
+- [Neural Engine](images/v2-candidate/neural-forecasting.webp)
+- [Prediction Truth Lab](images/v2-candidate/validation.webp)
+- [Research Lab](images/v2-candidate/research-lab.webp)
+- [Living Intelligence Network](images/v2-candidate/living-network.webp)
+- [Ensemble inversion](images/v2-candidate/ensemble-inversion.webp)
 
-New captures needed for the v1 release notes:
+## Capturing and reviewing screenshots
 
-- Future pack-temperature panel with its new 3h / 6h / 12h outdoor-weather row
-- Forecast Quality v2, clearly indicating window-vs-episode scoring
-- Trip Quality v3.2.1, including all-journey/weekend and withheld-forecast context
-- Vehicle Sensors with TPMS PSI and freshness states
-- Overall home dashboard and neural atlas, if materially changed
+Tesla Intelligence Core dashboards may display vehicle observations, hostnames, route identifiers, usage patterns, and other private details. Before sharing a live capture, review the entire image.
 
 ## Local screenshot collection (Windows PC)
 
@@ -28,6 +32,6 @@ Before publishing, check each image for VIN, coordinates, address, site registry
 
 After reviewing, add appropriately named images under `docs/images/`, update README image links, and explicitly caption which version was running. Do not substitute conceptual renders for verified screenshots.
 
-## December public preview
+## Earlier releases
 
-The current app was captured in Chromium using synthetic inputs and a separate data directory. See the [seven-view gallery](../README.md#v200-preview2--adaptive-intelligence--autonomous-research).
+The [v2.0.0-preview.2 release notes](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.2) describe that version’s dashboard and research gallery.

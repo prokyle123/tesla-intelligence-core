@@ -513,7 +513,8 @@ def _specialist_window_ok(model_name: str, rows, times, i: int, j: int) -> bool:
              else _actively_preconditioning)
     previous = times[i]
     for k in range(i, j + 1):
-        if times[k] - previous > _SPECIALIST_MAX_GAP_S:
+        if (times[k] - previous > _SPECIALIST_MAX_GAP_S
+                or _get(rows[k], 'source') != _get(rows[i], 'source')):
             return False
         if not check(rows[k]):
             return False
@@ -545,14 +546,22 @@ def _conditional_window_barriers(regime, rows, times):
     return unsupported, breaks
 
 
-def build_dataset(model_name: str, *, evaluation_evidence=False):
+def build_dataset(model_name: str, *, evaluation_evidence=False, research_history=False):
     spec=MODEL_SPECS[model_name]; horizon=int(spec['horizon'])*60
     cutoff=time.time()-config.TRAIN_LOOKBACK_DAYS*86400
     car_id=db.latest_car_id() or str(config.CAR_ID)
     with db.connect() as con:
-        columns = ','.join(['id', *(field for field in db.TELEMETRY_FIELDS if field != 'raw_json')])
-        rows=con.execute(f'SELECT {columns} FROM telemetry WHERE car_id=? AND ts>=? ORDER BY ts,id',
-                         (car_id,cutoff)).fetchall()
+        fields=['id', *(field for field in db.TELEMETRY_FIELDS if field != 'raw_json')]
+        if research_history:
+            from . import historical_evidence
+            rows=historical_evidence.select(con,car_id,cutoff,time.time(),fields)
+        else:
+            rows=con.execute(f"SELECT {','.join(fields)} FROM telemetry WHERE car_id=? AND ts>=? ORDER BY ts,id",
+                             (car_id,cutoff)).fetchall()
+            if evaluation_evidence and spec.get('regime') in {
+                    'parked', 'cold_soak', 'l1_charging', 'preconditioning'}:
+                from .event_evidence import exclude_conflicting_motion
+                rows = list(exclude_conflicting_motion(rows, con))
     if not rows:
         return ([], [], [], [], []) if evaluation_evidence else ([], [], [], [])
     times=[float(r['ts']) for r in rows]
@@ -598,7 +607,9 @@ def build_dataset(model_name: str, *, evaluation_evidence=False):
         X.append(row_to_features(row,V3_FEATURES,history)); y.append(float(rows[j][target])); source_ids.append(int(row['id'])); source_ts.append(float(row['ts']))
         if evaluation_evidence:
             current_regime, session = sessions[i]
-            evidence.append((times[j], row['source'] == rows[j]['source'] == 'tessie_api',
+            live_evidence=(row['source'] == rows[j]['source'] == 'tessie_api'
+                           and (not research_history or all(r['source']=='tessie_api' for r in history)))
+            evidence.append((times[j], live_evidence,
                              current_regime, session))
     return (X,y,source_ids,source_ts,evidence) if evaluation_evidence else (X,y,source_ids,source_ts)
 

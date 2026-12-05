@@ -40,7 +40,7 @@ def get_bool(name: str, default: bool = False) -> bool:
 DATA_DIR = Path(get('GHOST_AI_DATA_DIR', '/var/lib/ghost-tesla-ai'))
 DB_PATH = Path(get('GHOST_AI_DB', str(DATA_DIR / 'ghost_ai.sqlite3')))
 MODEL_DIR = Path(get('GHOST_AI_MODEL_DIR', str(DATA_DIR / 'models')))
-HOST = get('GHOST_AI_HOST', '0.0.0.0')
+HOST = get('GHOST_AI_HOST', '127.0.0.1')
 PORT = get_int('GHOST_AI_PORT', 8766)
 
 # Source selection: auto = Tessie when a token exists, otherwise TeslaMate MQTT.
@@ -49,7 +49,17 @@ SOURCE_MODE = get('SOURCE_MODE', 'auto').strip().lower()
 MQTT_HOST = get('MQTT_HOST', '127.0.0.1')
 MQTT_PORT = get_int('MQTT_PORT', 1883)
 MQTT_USER = get('MQTT_USER', '')
-MQTT_PASSWORD = get('MQTT_PASSWORD', '')
+def mqtt_password():
+    filename = get('MQTT_PASSWORD_FILE').strip()
+    if not filename:
+        return get('MQTT_PASSWORD', '')
+    try:
+        return Path(filename).read_text().removesuffix('\n')
+    except OSError:
+        return ''
+
+
+MQTT_PASSWORD = mqtt_password()
 MQTT_TLS = get_bool('MQTT_TLS', False)
 CAR_ID = get('TESLAMATE_CAR_ID', '1')
 

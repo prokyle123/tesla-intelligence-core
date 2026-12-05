@@ -1,0 +1,17 @@
+[Unit]
+Description=Collect prospective thermal shadow calibration evidence
+After=ghost-tesla-ai-web.service
+
+[Service]
+Type=oneshot
+User=__GHOST_USER__
+Group=__GHOST_GROUP__
+WorkingDirectory=/opt/ghost-tesla-ai
+ExecStart=/opt/ghost-tesla-ai/venv/bin/python -B release-sidecars/thermal_live_shadow.py --db /var/lib/ghost-tesla-ai/ghost_ai.sqlite3 --shadow /var/lib/ghost-tesla-ai/calibration/thermal-live-shadow-v1.sqlite3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/ghost-tesla-ai/calibration
+UMask=0077
+TimeoutStartSec=150
+Nice=15

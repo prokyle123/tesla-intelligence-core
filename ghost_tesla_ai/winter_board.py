@@ -255,7 +255,10 @@ def build_winter_board(now=None, *, record=False):
     now=float(now or time.time()); db.init_db()
     with db.connect() as con:
         latest=con.execute('SELECT * FROM telemetry WHERE ts<=? ORDER BY ts DESC LIMIT 1',(now,)).fetchone()
-    if not latest:return {'status':'WAITING','score':0,'generated_at':now,'forecast':[],'message':'Waiting for Tesla telemetry.'}
+    if not latest:
+        return {'status':'WAITING','state':'WAITING','score':None,'score_available':False,
+                'confidence_label':'UNAVAILABLE','generated_at':now,'forecast':[],
+                'action':'Waiting for Tesla telemetry.','message':'Waiting for Tesla telemetry.'}
 
     raw=latest['raw_json']; lat,lon=_gps(raw)
     weather=_weather(lat,lon,now)
@@ -376,11 +379,11 @@ def build_winter_board(now=None, *, record=False):
         else: headline='DEPARTURE ACTION RECOMMENDED'
     else:
         score_parts=[]
-        score_unrounded=0.0
-        score=0
-        state='LEARNING';headline='DEPARTURE READINESS LEARNING'
-        score_breakdown={'max_score':100.0,'base_score_unrounded':0.0,
-            'rich_context_penalty':0.0,'score_unrounded':0.0,'total_penalty':0.0,
+        score_unrounded=None
+        score=None
+        state='LEARNING';headline='DEPARTURE READINESS UNAVAILABLE'
+        score_breakdown={'max_score':100.0,'base_score_unrounded':None,
+            'rich_context_penalty':None,'score_unrounded':None,'total_penalty':None,
             'components':[],'active_penalties':[],'execution_penalties':[],
             'human_penalties':[],'human_checks':[]}
 
@@ -394,7 +397,14 @@ def build_winter_board(now=None, *, record=False):
     else:action='Pack may be below the preferred warm target; continue monitoring.'
 
     if not projected.get('available'):
-        action=str(projected.get('reason') or 'Departure forecast is incomplete; no comparable score available.')
+        if trajectory.model == 'unavailable':
+            action=trajectory.source
+        elif ready.get('departure_ts') is None:
+            action='A departure time is required for a readiness forecast.'
+        elif not now < ready['departure_ts'] <= now+thermal_trajectory.HORIZON:
+            action='The next departure is outside the supported 36-hour thermal forecast window.'
+        else:
+            action=projected['reason']
     # v0.8.28.3 live execution override
     if projected.get('available') and not_enough_heat:
         action='L1 POWER LIMITED • charging and battery heating may compete for available wall power.'
@@ -423,7 +433,7 @@ def build_winter_board(now=None, *, record=False):
         weather.get('status')=='ready'
         and parked_scenario
         and all(c.get('range_calibrated') and c.get('weather_used') and c.get('weather_coverage',0)>=.9 for c in (f1,f3,f6))
-    ) else 'LOW'
+    ) else 'LOW' if parked_scenario else 'UNAVAILABLE'
 
     # v0.8.27.4 HUMAN-READINESS-V08274
     # Human-facing explanation layer. Only score_penalty values remove points;
@@ -474,8 +484,7 @@ def build_winter_board(now=None, *, record=False):
           'Right Now and Next Departure both use 55% charge, 35% pack temperature, and 10% observed vehicle conditions. Only measured versus forecast inputs differ.',
           '55 / 35 / 10')
     if not projected.get('available'):
-        _diag('forecast_missing','DEPARTURE SCORE','LEARNING','bad',
-              str(projected.get('reason') or 'Cannot score without SOC and pack forecasts.'),'UNAVAILABLE')
+        _diag('forecast_missing','DEPARTURE SCORE','UNAVAILABLE','warn',action,'—')
 
     routine=ready.get('routine') or {}
     rdyn=ready.get('dynamics') or {}
@@ -668,7 +677,8 @@ def build_winter_board(now=None, *, record=False):
     active_human=[x for x in diagnostics if float(x.get('score_penalty') or 0)>=.025]
     score_breakdown['human_penalties']=active_human
     score_breakdown['human_checks']=diagnostics
-    score_breakdown['human_penalty_total']=round(sum(float(x['score_penalty']) for x in active_human),2)
+    score_breakdown['human_penalty_total']=(round(sum(float(x['score_penalty']) for x in active_human),2)
+                                           if projected['available'] else None)
     if projected.get('available') and abs(score_breakdown['human_penalty_total']-score_breakdown['total_penalty'])>=0.06:
         raise ValueError('Shared score penalty cards do not sum to numeric score')
     score_breakdown['human_note']='Shared 55/35/10 scale. Only scored deductions affect this readiness number; commute, weather, and evidence advisories do not alter it.'
@@ -726,7 +736,8 @@ def build_winter_board(now=None, *, record=False):
     live_warmup=_live_warmup(latest['car_id'],latest,now)
     return {
         'source_observed_at':float(latest['ts']),'source_car_id':str(latest['car_id']),
-        'generated_at':now,'headline':headline,'state':state,'score':score,'score_breakdown':score_breakdown,'confidence_label':confidence,'action':action,
+        'generated_at':now,'headline':headline,'state':state,'score':score,'score_available':projected['available'],
+        'score_breakdown':score_breakdown,'confidence_label':confidence,'action':action,
         'current':{'soc':_f(latest['battery_level']),'pack_f':cur_pack,'outside_f':cur_out,'cabin_f':cur_cabin,'cabin_target_f':target_cabin,
                    'heater_on':heater,'preconditioning':_observed_flag(latest['preconditioning']),'climate_on':_observed_flag(latest['climate_on']),
                    'charging_state':latest['charging_state'],'plugged_in':_observed_flag(latest['plugged_in']),'module_min_f':mn,'module_max_f':mx,'module_spread_f':spread,

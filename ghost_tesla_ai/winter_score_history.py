@@ -18,7 +18,7 @@ DAY = 86400.0
 
 def _score(board):
     # Do not chart a fake 0 during incomplete departure forecasts.
-    if board.get('state') in ('LEARNING', 'WAITING', 'LAST KNOWN', 'STALE'):
+    if board.get('score_available') is False or board.get('state') in ('LEARNING', 'WAITING', 'LAST KNOWN', 'STALE'):
         return None
     value = (board.get('score_breakdown') or {}).get('score_unrounded', board.get('score'))
     try:
@@ -37,14 +37,22 @@ def attach_score_history(board: dict) -> dict:
     board['score_history_24h'] = []
     board['score_history_status'] = 'COLLECTING'
     current = _score(board)
+    now = float(board.get('generated_at') or time.time())
     if current is None or board.get('status') == 'WAITING':
+        board['score_history_status'] = 'SCORE UNAVAILABLE'
+        if HISTORY_DB.is_file():
+            try:
+                with closing(sqlite3.connect(HISTORY_DB.resolve().as_uri()+'?mode=ro', uri=True, timeout=1)) as con:
+                    if con.execute("SELECT 1 FROM sqlite_master WHERE name='score_samples_shared_v1'").fetchone():
+                        board['score_history_24h'] = _history_points(con, now)
+            except sqlite3.Error:
+                board['score_history_status'] = 'HISTORY UNAVAILABLE'
         try:
             from .winter_dual_mode_v1 import attach_now_score
             attach_now_score(board)
         except Exception:
             board['now_score_history_status'] = 'HISTORY UNAVAILABLE'
         return board
-    now = float(board.get('generated_at') or time.time())
     try:
         from . import db
         with db.connect() as live:
@@ -62,9 +70,8 @@ def attach_score_history(board: dict) -> dict:
             if fresh and (prev is None or (now - prev[0] >= 60.0) or (now - prev[0] >= 10.0 and abs(current - prev[1]) >= 0.05)):
                 con.execute('INSERT OR REPLACE INTO score_samples_shared_v1(ts,score) VALUES (?,?)', (now, current))
             con.execute('DELETE FROM score_samples_shared_v1 WHERE ts < ?', (now - 8 * DAY,))
-            rows = con.execute('SELECT ts,score FROM score_samples_shared_v1 WHERE ts >= ? AND ts <= ? ORDER BY ts', (now - DAY, now + 1)).fetchall()
-        board['score_history_24h'] = [{'ts': round(float(t), 2), 'score': round(float(s), 2)} for t, s in rows]
-        board['score_history_status'] = ('LIVE' if fresh else 'STALE TELEMETRY') if rows else 'COLLECTING'
+            board['score_history_24h'] = _history_points(con, now)
+        board['score_history_status'] = ('LIVE' if fresh else 'STALE TELEMETRY') if board['score_history_24h'] else 'COLLECTING'
     except Exception:
         # The graph is optional. Never make winter readiness depend on disk writes.
         board['score_history_status'] = 'HISTORY UNAVAILABLE'
@@ -75,3 +82,9 @@ def attach_score_history(board: dict) -> dict:
     except Exception:
         board['now_score_history_status'] = 'HISTORY UNAVAILABLE'
     return board
+
+
+def _history_points(con, now):
+    rows = con.execute('SELECT ts,score FROM score_samples_shared_v1 WHERE ts >= ? AND ts <= ? ORDER BY ts',
+                       (now - DAY, now + 1))
+    return [{'ts': round(float(t), 2), 'score': round(float(s), 2)} for t, s in rows]

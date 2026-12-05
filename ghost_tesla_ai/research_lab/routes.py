@@ -1,10 +1,8 @@
-"""Research Lab routes are direct Tailnet-only and desktop-independent."""
+"""Local Research Lab routes with separately authenticated controls."""
 from contextlib import closing
 from hmac import compare_digest
-from functools import lru_cache
 import json
-import subprocess
-from ipaddress import ip_address, ip_network
+from ipaddress import ip_address
 from pathlib import Path
 import re
 import secrets
@@ -13,39 +11,27 @@ import time
 
 from flask import Blueprint, abort, jsonify, request, send_from_directory
 
-from . import sync
+from . import sync, science_center, live_pi, platform
 from .engine import encode, validate_command
 
 bp=Blueprint('ghost_research_lab',__name__)
 ASSETS=Path(__file__).with_name('assets')
-ADMIN_KEY=Path('/etc/ghost-research-lab/operator.key')
-NETWORKS=(ip_network((0x64400000, 10)),ip_network('fd7a:115c:a1e0::/48'))
+from .. import config
+
+ADMIN_KEY=Path(config.get('GHOST_RESEARCH_OPERATOR_KEY','/etc/ghost-tesla-ai/research-operator.key'))
 FRESH=100
 NAV='''<a class="tab" href="/research-lab" style="display:inline-flex;align-items:center;text-decoration:none">Research Lab</a>'''
 CLIENT='<script src="/research-lab/assets/badge.js" defer></script>'
 
 
-@lru_cache(maxsize=256)
-def enrolled_peer(address, _minute):
-    # Resolve membership via the local daemon. The source CIDR alone can
-    # also appear on non-Tailscale interfaces.
-    try:
-        answer=subprocess.run(['/usr/bin/tailscale','whois','--json',address],capture_output=True,
-                              check=True,text=True,timeout=.75)
-        identity=json.loads(answer.stdout).get('Node') or {}
-        return bool(identity.get('ID')) and not identity.get('Expired',False)
-    except (OSError,ValueError,subprocess.SubprocessError):
-        return False
-
-
 def private_peer():
-    if request.headers.get('X-GHOST-Funnel-Authenticated') or request.headers.get('X-Forwarded-For'):
+    if any(request.headers.get(name) for name in (
+            'X-GHOST-Funnel-Authenticated', 'X-Forwarded-For', 'Forwarded')):
         return False
     try:
-        address=ip_address(request.remote_addr)
-    except (TypeError,ValueError):
+        return ip_address(request.remote_addr).is_loopback
+    except (TypeError, ValueError):
         return False
-    return any(address in network for network in NETWORKS) and enrolled_peer(str(address),int(time.time()//60))
 
 
 @bp.before_request
@@ -87,27 +73,205 @@ def state():
 
 @bp.get('/research-lab')
 def page():
+    return platform_page()
+
+
+@bp.get('/research-lab/theater')
+def legacy_theater():
     response=send_from_directory(ASSETS,'index.html')
     response.headers['Content-Security-Policy']="default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
     return response
 
 
+@bp.get('/research-lab/network')
+def network():
+    html=(ASSETS/'index.html').read_text().replace(
+        '</head>', '<link rel="stylesheet" href="/research-lab/assets/network.css?v=64">\n'
+        '<script src="/research-lab/assets/network.js?v=64" defer></script>\n</head>',1,
+    ).replace('<title>GHOST V6.3 · Live Inference Theater</title>',
+              '<title>GHOST V6.4 · Living Intelligence Network</title>',1)
+    return html,200,{'Content-Security-Policy':
+        "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"}
+
+
+@bp.get('/research-lab/platform')
+def platform_page():
+    html=(ASSETS/'index.html').read_text().replace(
+        '</head>', '<link rel="stylesheet" href="/research-lab/assets/network.css?v=64">\n'
+        '<link rel="stylesheet" href="/research-lab/assets/platform.css?v=71">\n'
+        '<script src="/research-lab/assets/platform.js?v=71" defer></script>\n</head>',1,
+    ).replace('<title>GHOST V6.3 · Live Inference Theater</title>',
+              '<title>GHOST V7.1 · Computational Intelligence Platform</title>',1)
+    return html,200,{'Content-Security-Policy':
+        "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"}
+
+
+@bp.get('/api/research-lab/platform')
+def platform_data():
+    job=request.args.get('job')
+    after=request.args.get('after',0,type=int)
+    if job is not None and not re.fullmatch(r'[a-f0-9]{64}',job) or not 0 <= after < 2**63:
+        abort(400)
+    return jsonify(platform.read(job,after))
+
+
 @bp.get('/research-lab/assets/<name>')
 def asset(name):
-    if name not in {'lab.css','lab.js','badge.js'}:
+    if name not in {'lab.css','lab.js','badge.js','center.css','center.js','live.css','live.js','theater.css','theater.js','network.css','network.js','platform.css','platform.js'}:
         abort(404)
     return send_from_directory(ASSETS,name)
 
 
+def workstation(data, scope, known):
+    """Project the cached snapshot for the live UI. Checkpoints are immutable."""
+    desktop = data.get('desktop') or {}
+    pi = data.get('particle_pi') or {}
+    particle = desktop.get('particle') or {}
+    receipt = (data.get('particle_verification') or {}).get(scope)
+    local = pi.get('studies', {}).get(scope)
+    remote = particle.get('studies', {}).get(scope)
+    verified = receipt and receipt.get('status') == 'VERIFIED_CUDA'
+    study = (remote if verified and remote and remote.get('result') else local or remote) or {}
+    visual_study = study if study.get('visualization') else local or {}
+    visual = visual_study.get('visualization')
+
+    def study_summary(job):
+        result = job.get('result')
+        return {
+            **{key: job.get(key) for key in ('id', 'backend', 'config', 'dataset', 'diagnostics',
+                                             'done', 'error', 'finished', 'objective', 'state', 'total', 'runtime', 'started')},
+            'result': {key: result.get(key) for key in ('days', 'prospective', 'scores', 'visits', 'decision', 'finding')} if result else None,
+        } if job else None
+
+    def convergence(result):
+        return {key: result.get(key) for key in ('convergence', 'execution')}
+
+    jobs = []
+    for job in particle.get('jobs', []):
+        config = job['config']
+        result = job.get('result')
+        jobs.append({
+            **{key: job.get(key) for key in ('id', 'scope', 'state', 'backend', 'objective',
+                                             'dataset', 'done', 'total', 'error', 'finished', 'runtime', 'started')},
+            'config': config,
+            'finding': result.get('finding') if result else None,
+            'decision': result.get('decision') if result else None,
+            'result': convergence(result) if result and job['scope'] == scope and
+                config['study'] == 'convergence' and remote and job['dataset'] == remote['dataset'] else None,
+        })
+    bench = pi.get('benchmark') or {}
+    bench = {
+        'runs': {population: convergence(result) for population, result in bench['runs'].items()},
+        'sizing': bench['sizing'],
+    } if scope == 'level1' and local and bench.get('dataset') == local['dataset'] else None
+
+    hardware = desktop.get('hardware') or []
+    fields = ('utilization_pct', 'used_mib', 'total_mib', 'temperature_c', 'power_w', 'clock_mhz', 'other_compute')
+    traces = [
+        [sample['at'], *[(sample.get('gpu') or {}).get(key) for key in fields]]
+        for sample in hardware[-144:]
+    ]
+    pi_evidence = data.get('pi') or {}
+    now = time.time()
+    output = {
+        **{key: data.get(key) for key in ('checked_at', 'connected_at', 'stale', 'transport_error')},
+        'server_at': now,
+        'vehicle': science_center.vehicle(int(now // 30)) or pi_evidence.get('telemetry'),
+        'scope': scope,
+        'study': study_summary(study),
+        'visual_backend': visual_study.get('backend') if visual else None,
+        'verification': receipt,
+        'desktop': {
+            **{key: desktop.get(key) for key in ('worker', 'inference_lease', 'settings', 'desktop_release')},
+            'hardware': {'latest': hardware[-1] if hardware else None, 'traces': traces},
+            'particle': {**{key: particle.get(key) for key in ('protocol', 'counts', 'last_batch')}, 'jobs': jobs},
+            'events': (desktop.get('events') or [])[:32],
+            'runtime_seconds': desktop.get('runtime_seconds'),
+            'discovery': desktop.get('discovery'),
+            'paths_total': desktop.get('paths_total'),
+            'other_cuda_batch': desktop.get('last_batch'),
+        },
+        'pi': {
+            'events': [{**event, 'source': 'Pi particle replay'} for event in (pi.get('events') or [])[:10]],
+            'forecast_events': (pi_evidence.get('forecast_events') or [])[:12],
+            'domains': (pi_evidence.get('domains') or [])[:24],
+            'governance': (pi_evidence.get('governance') or [])[:16],
+            'timeseries': (pi_evidence.get('timeseries') or [])[-60:],
+            'coverage': ((pi_evidence.get('archive') or {}).get('coverage') or [])[:20],
+        },
+        'sizing': (particle.get('sizing') or {}).get(scope) if remote else None,
+        'benchmark': bench,
+        'visual_revision': None,
+    }
+    if visual:
+        revision = f"{scope}/{visual_study['id']}/{visual_study.get('backend')}/{visual['issue']}"
+        output['visual_revision'] = revision
+        if revision != known:
+            paths = visual['paths']
+            count = min(144, len(paths))
+            # Evenly spaced draws preserve the existing systematic sample across its full range.
+            sample = [paths[(2 * i + 1) * len(paths) // (2 * count)] for i in range(count)]
+            output['visualization'] = {**visual, 'paths': sample, 'available_paths': len(paths)}
+    return output
+
+
 @bp.get('/api/research-lab')
 def snapshot():
-    data=state()
+    data = state()
+    if request.args.get('view') == 'workstation':
+        scope = request.args.get('scope', 'level1')
+        if scope not in {'level1', 'parked', 'stopped'}:
+            abort(400)
+        return jsonify(workstation(data, scope, request.args.get('known')))
     try:
         with closing(sync.control_db()) as con:
             data['commands']=[dict(row) for row in con.execute(
                 'SELECT id,at,action,ack FROM commands ORDER BY at DESC LIMIT 12')]
     except (OSError,sqlite3.Error):
         data['commands']=[]
+    return jsonify(data)
+
+
+@bp.get('/api/research-lab/live')
+def live():
+    return jsonify(live_pi.published(request.args.get('known',type=float)))
+
+
+@bp.get('/api/research-lab/discovery')
+def discovery():
+    data=state()
+    desktop=data.get('desktop') or {}
+    return jsonify({'release':desktop.get('desktop_release'),'stale':data['stale'],
+                    'research':desktop.get('discovery')})
+
+
+@bp.get('/api/research-lab/trace')
+def computation_trace():
+    issue=request.args.get('issue',type=float)
+    after=request.args.get('after',0,type=int)
+    if not 0 <= after < 2**63 or 'issue' in request.args and (issue is None or not 0 < issue < 5e9):
+        abort(400)
+    return jsonify(live_pi.trace_events(after,issue))
+
+
+@bp.get('/api/research-lab/explorer')
+def explorer():
+    if request.args.get('view') == 'telemetry':
+        bucket = int(time.time() // 300)
+        if 'day' in request.args:
+            day = request.args.get('day', type=int)
+            today = bucket * 300 // 86400 * 86400
+            if day is None or day % 86400 or not today - 29 * 86400 <= day <= today:
+                abort(400)
+            return jsonify(science_center.daily_evidence(day, bucket if day == today else None))
+        return jsonify(science_center.evidence(bucket))
+    job = request.args.get('job', '')
+    done = request.args.get('done', type=int)
+    if not re.fullmatch(r'[a-f0-9]{64}', job) or done is None or not 1 <= done <= 96:
+        abort(400)
+    data = science_center.cohort(job, done)
+    if data is None:
+        abort(404)
     return jsonify(data)
 
 

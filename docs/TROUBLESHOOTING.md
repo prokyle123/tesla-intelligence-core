@@ -116,22 +116,14 @@ Make sure Funnel targets `127.0.0.1:8777`, not the raw dashboard port.
 
 ## Installer fails
 
-Re-run the installer and keep the exact error text:
+Run the installer from the unpacked source archive and retain the error text.
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/prokyle123/tesla-intelligence-core/main/install.sh)
+bash install.sh
 ```
 
 Before posting logs publicly, redact VINs, coordinates, tokens and private addresses.
 
-## Full reset
+## Remove a managed installation
 
-Use:
-
-```bash
-./uninstall.sh
-```
-
-and choose to remove learned data/config when prompted.
-
-This is destructive. Back up anything you want to keep first.
+Run `bash uninstall.sh` from the source bundle. The uninstaller preserves local state and credentials. See [installation and recovery](INSTALL.md) for the locations of retained data.

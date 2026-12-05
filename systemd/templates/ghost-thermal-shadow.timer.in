@@ -1,0 +1,10 @@
+[Unit]
+Description=Schedule independent thermal shadow calibration
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=5min
+Unit=ghost-thermal-shadow.service
+
+[Install]
+WantedBy=timers.target

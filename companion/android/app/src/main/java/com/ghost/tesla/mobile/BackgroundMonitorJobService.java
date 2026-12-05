@@ -89,7 +89,7 @@ public class BackgroundMonitorJobService extends JobService {
         c.setConnectTimeout(7000);
         c.setReadTimeout(9000);
         c.setRequestProperty("Accept", "application/json");
-        c.setRequestProperty("User-Agent", "TIC-Companion-Background/0.9.5");
+        c.setRequestProperty("User-Agent", "TIC-Companion-Background/" + BuildConfig.VERSION_NAME);
         c.setInstanceFollowRedirects(false);
 
         try {
@@ -152,8 +152,21 @@ public class BackgroundMonitorJobService extends JobService {
         if (current == null) current = new JSONObject();
         if (departure == null) departure = new JSONObject();
 
-        double score = w.optDouble("score", Double.NaN);
         String state = w.optString("state", "readiness");
+        double observedAt = w.optDouble("source_observed_at", Double.NaN);
+        double sampleAge = System.currentTimeMillis() / 1000.0 - observedAt;
+        boolean stale = sampleAge < -120 || sampleAge > 600
+                || "STALE".equalsIgnoreCase(state) || "LAST KNOWN".equalsIgnoreCase(state);
+        boolean available = !stale && w.optBoolean("score_available",
+                !"LEARNING".equalsIgnoreCase(state) && !"WAITING".equalsIgnoreCase(state));
+        JSONObject breakdown = w.optJSONObject("score_breakdown");
+        double canonicalScore = w.optDouble("score", Double.NaN);
+        if (breakdown != null && Double.isFinite(canonicalScore)) {
+            canonicalScore = breakdown.optDouble("score_unrounded", canonicalScore);
+        }
+        double score = available ? canonicalScore : Double.NaN;
+        if (!Double.isFinite(score) || score < 0 || score > 100) score = Double.NaN;
+        if (stale) state = "STALE";
         String action = w.optString("action", "Winter readiness data is available.");
 
         double currentSoc = current.optDouble("soc", Double.NaN);
@@ -187,12 +200,13 @@ public class BackgroundMonitorJobService extends JobService {
         double preconditionTargetPackF = departure.optDouble("precondition_target_pack_f", Double.NaN);
         boolean heaterOn = current.optBoolean("heater_on", false);
         boolean preconditioning = current.optBoolean("preconditioning", false);
-        long dataAt = System.currentTimeMillis();
+        long checkedAt = System.currentTimeMillis();
+        long dataAt = Double.isFinite(observedAt) ? (long) (observedAt * 1000.0) : 0L;
 
         SharedPreferences.Editor e = p.edit()
                 .putInt("monitor_fail_count", 0)
                 .putBoolean("monitor_offline_alerted", false)
-                .putLong("last_monitor_at", dataAt)
+                .putLong("last_monitor_at", checkedAt)
                 .putLong("last_monitor_data_at", dataAt)
                 .putString("last_monitor_status", "OK")
                 .putString("last_monitor_state", state)
@@ -201,13 +215,21 @@ public class BackgroundMonitorJobService extends JobService {
                 .putBoolean("last_monitor_heater_on", heaterOn)
                 .putBoolean("last_monitor_preconditioning", preconditioning);
         if (!Double.isNaN(score)) e.putFloat("last_monitor_score", (float) score);
+        else e.remove("last_monitor_score");
         if (!Double.isNaN(currentSoc)) e.putFloat("last_monitor_current_soc", (float) currentSoc);
+        else e.remove("last_monitor_current_soc");
         if (!Double.isNaN(departureSoc)) e.putFloat("last_monitor_departure_soc", (float) departureSoc);
+        else e.remove("last_monitor_departure_soc");
         if (!Double.isNaN(arrivalSoc)) e.putFloat("last_monitor_arrival_soc", (float) arrivalSoc);
+        else e.remove("last_monitor_arrival_soc");
         if (!Double.isNaN(packF)) e.putFloat("last_monitor_pack_f", (float) packF);
+        else e.remove("last_monitor_pack_f");
         if (!Double.isNaN(departurePackF)) e.putFloat("last_monitor_departure_pack_f", (float) departurePackF);
+        else e.remove("last_monitor_departure_pack_f");
         if (!Double.isNaN(moduleSpreadF)) e.putFloat("last_monitor_module_spread_f", (float) moduleSpreadF);
+        else e.remove("last_monitor_module_spread_f");
         if (!Double.isNaN(outsideF)) e.putFloat("last_monitor_outside_f", (float) outsideF);
+        else e.remove("last_monitor_outside_f");
         if (!Double.isNaN(pack6hF)) e.putFloat("last_monitor_pack_6h_f", (float) pack6hF);
         else e.remove("last_monitor_pack_6h_f");
         if (!Double.isNaN(outside6hF)) e.putFloat("last_monitor_outside_6h_f", (float) outside6hF);

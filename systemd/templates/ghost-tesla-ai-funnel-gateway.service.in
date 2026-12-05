@@ -7,7 +7,7 @@ Requires=ghost-tesla-ai-web.service
 [Service]
 Type=simple
 User=__GHOST_USER__
-Group=__GHOST_USER__
+Group=__GHOST_GROUP__
 WorkingDirectory=/opt/ghost-tesla-ai
 Environment=PYTHONPATH=/opt/ghost-tesla-ai
 Environment=GHOST_FUNNEL_PIN_FILE=/var/lib/ghost-tesla-ai/funnel_pin.json

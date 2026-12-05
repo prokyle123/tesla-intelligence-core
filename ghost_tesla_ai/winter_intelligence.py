@@ -1,16 +1,15 @@
 """Additive, measured-data-only winter monitor. Never actuates or changes scores."""
 from __future__ import annotations
 from pathlib import Path
-import collections,contextlib,copy,hashlib,json,math,os,sqlite3,statistics,subprocess,threading,time,urllib.request
+import collections,contextlib,copy,hashlib,json,math,os,sqlite3,statistics,subprocess,sys,threading,time,urllib.request
 from flask import Blueprint,jsonify,request,send_from_directory
 
 from .intelligence_evidence import trends, fingerprint, analysis_view, vehicle_key
-from . import thermal_calibration, weather_context_v1
+from . import config, thermal_calibration, weather_context_v1
 
 FRESH=300
 LOCAL_BRIEFING_HISTORY=90*60  # historical display only; speech still requires fresh evidence
 ROOT=Path(__file__).resolve().parents[1]
-HELPER=Path('/var/lib/ghost-tesla-ai/weather')
 SCHEMA='''
 CREATE TABLE IF NOT EXISTS winter_intelligence_events(id INTEGER PRIMARY KEY, event_key TEXT NOT NULL, at REAL NOT NULL, observed_at REAL NOT NULL, severity TEXT NOT NULL, category TEXT NOT NULL, message TEXT NOT NULL, resolved INTEGER NOT NULL DEFAULT 0, car_id TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS winter_intelligence_event_at ON winter_intelligence_events(at);
@@ -246,11 +245,12 @@ TELEMETRY_FIELDS='ts,car_id,battery_temp_c,outside_temp_c,inside_temp_c,battery_
 def read_rows(path,now):
     with contextlib.closing(sqlite3.connect(Path(path).as_uri()+'?mode=ro',uri=True,timeout=2)) as con:
         con.row_factory=sqlite3.Row;con.execute('PRAGMA query_only=ON')
-        latest=con.execute('SELECT car_id FROM telemetry ORDER BY ts DESC LIMIT 1').fetchone()
+        latest=con.execute("""SELECT car_id,source FROM telemetry WHERE source!='tessie_history'
+                              ORDER BY ts DESC LIMIT 1""").fetchone()
         if not latest:return []
-        return [dict(r) for r in con.execute('SELECT '+TELEMETRY_FIELDS+' FROM telemetry WHERE car_id=? AND ts BETWEEN ? AND ? ORDER BY ts DESC LIMIT 12000',(latest['car_id'],now-48*3600,now))][::-1]
+        return [dict(r) for r in con.execute('SELECT '+TELEMETRY_FIELDS+' FROM telemetry WHERE car_id=? AND source=? AND ts BETWEEN ? AND ? ORDER BY ts DESC LIMIT 12000',(latest['car_id'],latest['source'],now-48*3600,now))][::-1]
 
-def legacy_forecasts(car,path=Path('/var/lib/ghost-tesla-ai/calibration/forecast_observations.sqlite3')):
+def legacy_forecasts(car,path=config.DATA_DIR/'calibration'/'forecast_observations.sqlite3'):
     """Existing frozen recorder outputs, never reconstructed historical guesses."""
     if not Path(path).is_file():return []
     try:
@@ -302,7 +302,8 @@ class Runtime:
                 c.update(module_spread_f=None if number(r.get('module_temp_min_c')) is None or number(r.get('module_temp_max_c')) is None else (r['module_temp_max_c']-r['module_temp_min_c'])*1.8,pack_f=pack,outside_f=fahrenheit(r.get('outside_temp_c')),cabin_f=fahrenheit(r.get('inside_temp_c')),soc=number(r.get('battery_level')),wall_kw=power(r),pack_kw=number(r.get('pack_power_kw')),
                          heater_on=None if r.get('battery_heater_on') not in (0,1) else bool(r['battery_heater_on']),climate_on=None if r.get('climate_on') not in (0,1) else bool(r['climate_on']),
                          preconditioning=None if r.get('preconditioning') not in (0,1) else bool(r['preconditioning']),plugged_in=None if r.get('plugged_in') not in (0,1) else bool(r['plugged_in']))
-                if not aligned:board['forecast']=[];board['departure']={};board['now_score']={}
+                if not aligned:
+                    board.update(forecast=[], departure={}, now_score={}, score=None, score_available=False)
                 board.update(source_car_id=str(r['car_id']),source_observed_at=r['ts'])
             self.ledger.resolve(rows,now)
             forecasts=self.ledger.forecasts(rows[-1]['car_id']) if rows else []
@@ -330,7 +331,10 @@ class Runtime:
             old=self.ledger.state('readiness_comparison',{}) or {}
             departure=board.get('departure',{})
             board['verified_readiness']={'right_now_score':number((board.get('now_score') or {}).get('score')), 'departure_readiness_score':number(board.get('score')), 'departure_confidence_score':number(departure.get('confidence')), 'score_meaning':'local heuristic score; not a calibrated probability'}
-            if old.get('car_id')==board.get('source_car_id') and old.get('departure_ts')==departure.get('departure_ts') and old.get('scenario')==board.get('parked_scenario_kind') and fresh(old.get('at'),now,3600) and now-old['at']>=600:
+            if (old.get('car_id')==board.get('source_car_id') and old.get('departure_ts')==departure.get('departure_ts')
+                    and old.get('scenario')==board.get('parked_scenario_kind') and fresh(old.get('at'),now,3600)
+                    and now-old['at']>=600 and number(old.get('departure_pack_f')) is not None
+                    and number(old.get('departure_soc')) is not None):
                 board['verified_readiness']['prior_forecast']={k:old.get(k) for k in ('at','departure_soc','departure_pack_f','departure_ts','departure_readiness_score')}
             if not old or now-old.get('at',0)>=600:
                 self.ledger.save('readiness_comparison',{'car_id':board.get('source_car_id'),'at':now,'scenario':board.get('parked_scenario_kind'),'departure_readiness_score':number(board.get('score')),**{k:departure.get(k) for k in ('departure_ts','departure_soc','departure_pack_f')}})
@@ -375,7 +379,7 @@ class Runtime:
         def request_cloud():
             diagnostic=None
             try:
-                p=subprocess.run([str(HELPER/'.sdk-test-venv/bin/python'),str(ROOT/'ghost_tesla_ai/winter_cloud.py')],input=json.dumps(payload),capture_output=True,text=True,timeout=90)
+                p=subprocess.run([sys.executable,str(ROOT/'ghost_tesla_ai/winter_cloud.py')],input=json.dumps(payload),capture_output=True,text=True,timeout=90)
                 if len(p.stdout)>12000:raise ValueError()
                 answer=json.loads(p.stdout)
                 if not isinstance(answer,dict):raise ValueError()
@@ -431,7 +435,7 @@ def voice_demo_cloud():
     payload={'telemetry_age_seconds':None,'measurements':{},'observed_flags':{},'departure_forecast':{},'forecast_sources':[],
              'confirmed_findings':[{'key':'SIMULATED-charging-demo','severity':'SIMULATED CRITICAL','age_seconds':0,
                'measured_explanation':'SIMULATED voice demonstration only, not a measured event. Explain briefly how GHOST would announce a hypothetical charging-power interruption. Explicitly say this is a simulation, no actual charging problem is being reported, and no action is needed for this test. No actual vehicle measurements were supplied. Do not infer a real vehicle condition.'}]}
-    p=subprocess.run([str(HELPER/'.sdk-test-venv/bin/python'),'-B',str(ROOT/'ghost_tesla_ai/winter_cloud.py')],input=json.dumps(payload),capture_output=True,text=True,timeout=90)
+    p=subprocess.run([sys.executable,'-B',str(ROOT/'ghost_tesla_ai/winter_cloud.py')],input=json.dumps(payload),capture_output=True,text=True,timeout=90)
     if p.returncode!=0 or len(p.stdout)>12000:raise ValueError('voice_test_transport_unavailable')
     return json.loads(p.stdout)
 

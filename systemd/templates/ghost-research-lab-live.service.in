@@ -1,0 +1,17 @@
+[Unit]
+Description=Generate eligible research forecasts in shadow mode
+
+[Service]
+Type=oneshot
+User=__GHOST_USER__
+WorkingDirectory=/opt/ghost-tesla-ai
+EnvironmentFile=-/etc/ghost-tesla-ai/ghost.env
+EnvironmentFile=-/etc/ghost-tesla-ai/research.env
+ExecStart=/opt/ghost-tesla-ai/venv/bin/python -B -m ghost_tesla_ai.research_lab.live_pi
+StateDirectory=ghost-research-lab-pi
+StateDirectoryMode=0700
+TimeoutStartSec=150
+Nice=15
+NoNewPrivileges=true
+ProtectSystem=strict
+PrivateTmp=true

@@ -45,7 +45,7 @@ def _tolerance_seconds(horizon_minutes:int)->float:
     return max(600.0,min(3600.0,horizon_minutes*60*0.20))
 
 
-def _context_interruption(con, audit, car_id, actual_ts):
+def _context_interruption(con, audit, car_id, actual_ts, source=None):
     """Detect evidenced changes to conditional forecast assumptions."""
     model = str(audit['model_name'])
 
@@ -58,11 +58,11 @@ def _context_interruption(con, audit, car_id, actual_ts):
     if not car_id or end <= start:
         return None
 
-    bounds = (str(car_id), start, end)
+    bounds = (str(car_id), source, source, start, end)
 
     moved = con.execute("""
         SELECT 1 FROM telemetry
-        WHERE car_id=? AND ts>=? AND ts<=?
+        WHERE car_id=? AND (? IS NULL OR source=?) AND ts>=? AND ts<=?
           AND (
               UPPER(COALESCE(shift_state,'')) IN ('D','R','N')
               OR COALESCE(speed_kmh,0)>2.0
@@ -77,7 +77,7 @@ def _context_interruption(con, audit, car_id, actual_ts):
     if model == 'charge_soc_60m':
         changed = con.execute("""
             SELECT 1 FROM telemetry
-            WHERE car_id=? AND ts>? AND ts<=?
+            WHERE car_id=? AND (? IS NULL OR source=?) AND ts>? AND ts<=?
               AND (
                   plugged_in=0
                   OR LOWER(COALESCE(charging_state,''))='disconnected'
@@ -91,7 +91,7 @@ def _context_interruption(con, audit, car_id, actual_ts):
     if model == 'park_soc_180m':
         changed = con.execute("""
             SELECT 1 FROM telemetry
-            WHERE car_id=? AND ts>? AND ts<=?
+            WHERE car_id=? AND (? IS NULL OR source=?) AND ts>? AND ts<=?
               AND (
                   COALESCE(charger_power_kw,0)>0.15
                   OR LOWER(COALESCE(charging_state,''))='charging'
@@ -113,12 +113,19 @@ def resolve_due_predictions(now_ts:float|None=None)->dict:
         due=con.execute("SELECT * FROM prediction_audit WHERE status='pending' AND target_ts<=? ORDER BY target_ts LIMIT 1000",(now_ts,)).fetchall()
         allowed={spec['target'] for spec in MODEL_SPECS.values()}
         for a in due:
-            src=con.execute('SELECT car_id FROM telemetry WHERE id=?',(a['source_telemetry_id'],)).fetchone(); car=None if not src else src['car_id']; tol=_tolerance_seconds(int(a['horizon_minutes'])); field=a['target_field']
+            src=con.execute('SELECT car_id,source FROM telemetry WHERE id=?',(a['source_telemetry_id'],)).fetchone()
+            car = src['car_id'] if src else None
+            source = 'tessie_api' if src and src['source'] == 'tessie_api' else None
+            tol = _tolerance_seconds(int(a['horizon_minutes']))
+            field = a['target_field']
             if field not in allowed:continue
-            cand=con.execute(f'''SELECT id,ts,{field} AS actual FROM telemetry WHERE car_id=? AND {field} IS NOT NULL AND ts BETWEEN ? AND ? ORDER BY ABS(ts-?) ASC LIMIT 1''',(car,float(a['target_ts'])-tol,float(a['target_ts'])+tol,float(a['target_ts']))).fetchone()
+            cand=con.execute(f'''SELECT id,ts,{field} AS actual FROM telemetry
+                WHERE car_id=? AND (? IS NULL OR source=?) AND {field} IS NOT NULL
+                AND ts BETWEEN ? AND ? ORDER BY ABS(ts-?) ASC LIMIT 1''',
+                (car,source,source,float(a['target_ts'])-tol,float(a['target_ts'])+tol,float(a['target_ts']))).fetchone()
             if cand:
                 actual=float(cand['actual']); pred=float(a['predicted_value']); signed=pred-actual
-                reason=_context_interruption(con,a,car,float(cand['ts']))
+                reason=_context_interruption(con,a,car,float(cand['ts']),source)
                 status='interrupted' if reason in {'driving','unplugged'} else 'resolved'
                 con.execute("UPDATE prediction_audit SET actual_value=?,signed_error=?,abs_error=?,actual_telemetry_id=?,resolved_at=?,resolution_gap_seconds=?,status=? WHERE id=?",(actual,signed,abs(signed),int(cand['id']),time.time(),abs(float(cand['ts'])-float(a['target_ts'])),status,int(a['id'])))
                 if status=='interrupted': interrupted+=1

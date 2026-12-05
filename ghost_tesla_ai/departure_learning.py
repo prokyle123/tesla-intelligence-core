@@ -4,6 +4,7 @@ import math
 import statistics
 import time
 from collections import defaultdict
+from datetime import datetime, timedelta
 
 from . import config, db
 
@@ -30,6 +31,19 @@ def _day_key(ts: float) -> str:
 def _minute_of_day(ts: float) -> int:
     lt = time.localtime(float(ts))
     return lt.tm_hour * 60 + lt.tm_min
+
+
+def _local_departure_on(day, minute):
+    hour, minute = divmod(int(minute), 60)
+    return time.mktime((day.year, day.month, day.day, hour, minute, 0, 0, 0, -1))
+
+
+def next_local_departure(now, minute):
+    day = datetime.fromtimestamp(now).date()
+    departure = _local_departure_on(day, minute)
+    if departure <= now + 5 * 60:
+        departure = _local_departure_on(day + timedelta(days=1), minute)
+    return departure
 
 
 def _minute_delta(a: float, b: float) -> float:
@@ -315,11 +329,7 @@ def next_departure(now: float | None = None, state=None):
     if not state.get('grids'):
         if anchor is None:
             return {'departure_ts': None, 'probability': 0.0, 'confidence': 0, 'source': 'learning', 'class': 'LEARNING'}
-        lt = time.localtime(now)
-        midnight = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, lt.tm_wday, lt.tm_yday, lt.tm_isdst))
-        dep = midnight + float(anchor) * 60
-        if dep <= now + 5 * 60:
-            dep += 86400
+        dep = next_local_departure(now, anchor)
         return {'departure_ts': dep, 'probability': 0.25, 'confidence': 20, 'source': 'anchor_prior', 'class': 'ANCHOR'}
 
     peaks = _candidate_peaks(now, state)
@@ -479,16 +489,13 @@ def _ghost_multitrip_next(now, state):
     if not patterns:
         return None
     earliest = []
-    from datetime import datetime, timedelta
     today = datetime.fromtimestamp(now).date()
     for day_offset in range(3):
         day = today + timedelta(days=day_offset)
         for p in patterns:
             if (day.weekday() < 5) != (p['group'] == 'weekday'):
                 continue
-            minute = int(p['minute'])
-            ts = time.mktime((day.year, day.month, day.day,
-                              minute // 60, minute % 60, 0, 0, 0, -1))
+            ts = _local_departure_on(day, p['minute'])
             if now + 5 * 60 < ts <= now + 36 * 3600:
                 earliest.append((ts, p))
     if not earliest:

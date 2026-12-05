@@ -20,6 +20,44 @@ ACTIVE_CHARGE_STATES = {"charging", "starting"}
 INACTIVE_CHARGE_STATES = {"disconnected", "complete", "completed", "stopped", "nopower", "no power"}
 
 
+def exclude_conflicting_motion(rows, connection):
+    """Keep historical samples except motion contradicted by live Park brackets."""
+    from .thermal_trajectory import timestamp_verified
+
+    live = {}
+    for row in rows:
+        if row['source'] == LIVE:
+            live.setdefault(_get(row, 'car_id'), []).append(row)
+    times = {car: [row['ts'] for row in series] for car, series in live.items()}
+    verified = {}
+
+    def stationary(row):
+        speed = _finite(_get(row, 'speed_kmh'))
+        if (str(_get(row, 'shift_state')).upper() != 'P' or speed is None
+                or abs(speed) > 2 or str(_get(row, 'state')).lower() not in ('online','awake','charging')):
+            return False
+        identity = row['id']
+        if identity not in verified:
+            raw = connection.execute('SELECT ts,raw_json FROM telemetry WHERE id=?',
+                                     (identity,)).fetchone()
+            verified[identity] = raw is not None and timestamp_verified(raw)
+        return verified[identity]
+
+    for row in rows:
+        speed = _finite(_get(row, 'speed_kmh'))
+        motion = (str(_get(row, 'shift_state')).upper() in ('D', 'R', 'N')
+                  or str(_get(row, 'state')).lower() in ('drive', 'driving')
+                  or speed is not None and abs(speed) > 2)
+        car = _get(row, 'car_id')
+        if row['source'] == HISTORY and motion and car in live:
+            series = live[car]
+            idx = bisect_left(times[car], row['ts'])
+            if (0 < idx < len(series) and series[idx]['ts']-series[idx-1]['ts'] <= OVERLAP_GAP_SECONDS
+                    and stationary(series[idx-1]) and stationary(series[idx])):
+                continue
+        yield row
+
+
 def preferred_observations(rows):
     """Prefer live observations where they cover the same time.
 

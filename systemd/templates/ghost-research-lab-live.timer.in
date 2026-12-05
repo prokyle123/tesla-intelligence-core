@@ -1,0 +1,10 @@
+[Unit]
+Description=Schedule Research Lab shadow forecast updates
+
+[Timer]
+OnBootSec=35s
+OnUnitInactiveSec=25s
+Unit=ghost-research-lab-live.service
+
+[Install]
+WantedBy=timers.target

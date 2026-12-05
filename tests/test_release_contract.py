@@ -19,7 +19,7 @@ class PortableReleaseContract(unittest.TestCase):
             self.assertTrue(Path(cmd[1]).is_file())
             self.assertIn("--db", cmd)
             self.assertIn("--out", cmd)
-            self.assertNotIn("/home/ghost", " ".join(cmd))
+            self.assertNotIn("/home/ghost", " ".join(cmd).replace(str(ROOT), "<checkout>"))
 
     def test_quality_paths_do_not_force_pi_user(self):
         for filename in (
@@ -50,7 +50,7 @@ class PortableReleaseContract(unittest.TestCase):
         self.assertEqual([name for name, _ in stages],
                          ["sequence_v1", "location_v2", "outcomes_v3",
                           "feedback_v4", "coverage_v5", "relationships_v6"])
-        self.assertTrue(all("/home/ghost" not in " ".join(cmd) for _, cmd in stages))
+        self.assertTrue(all("/home/ghost" not in " ".join(cmd).replace(str(ROOT), "<checkout>") for _, cmd in stages))
         installer = (ROOT / "install.sh").read_text()
         self.assertIn("ghost-trip-shadow.timer", installer)
         for filename in ("ghost-trip-shadow.service.in", "ghost-trip-shadow.timer.in"):

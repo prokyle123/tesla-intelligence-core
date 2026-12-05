@@ -1,4 +1,4 @@
-# Tesla Intelligence Core Companion — Android v0.9.5
+# Tesla Intelligence Core Android Companion
 
 Android companion for the Tesla Intelligence Core Raspberry Pi dashboard.
 
@@ -166,3 +166,11 @@ Tesla browser
 ```
 
 See [the Tesla browser guide](../../docs/TESLA_BROWSER.md).
+
+## Build 0.9.6
+
+Install JDK 17, Android SDK Platform 35, and Build Tools 35.0.0. Set `ANDROID_HOME` to the SDK directory and run `./gradlew :app:assembleDebug` on Linux or `gradlew.bat :app:assembleDebug` on Windows from this directory. The Gradle wrapper pins the distribution and its SHA-256.
+
+The API used by the monitor is `GET /api/v3/winter`. A current, available departure can contain a finite score from 0 to 100. JSON `null` or `score_available: false` means the core withheld the assessment. `source_observed_at` is the Unix timestamp of the underlying vehicle observation. It can be older than the connection check. The Android app can use its WebView session for a compatible PIN gateway.
+
+GitHub development builds are provided for sideloading. Android permits an in-place upgrade only if the APK uses the same application ID and signing certificate. Keep an established signing key outside the repository. A different signing identity requires removing the previous app, which removes its stored settings. The current phone package has no verified Wear OS pairing transport.

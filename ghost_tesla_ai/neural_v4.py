@@ -357,11 +357,15 @@ def _target_index(times, i, horizon_min):
     return j
 
 
-def build_sequence_dataset():
+def build_sequence_dataset(*, research_history=False):
     cutoff = time.time() - config.TRAIN_LOOKBACK_DAYS * 86400
     car_id = db.latest_car_id() or str(config.CAR_ID)
     with db.connect() as con:
-        rows = con.execute('SELECT * FROM telemetry WHERE car_id=? AND ts>=? ORDER BY ts', (car_id, cutoff)).fetchall()
+        if research_history:
+            from . import historical_evidence
+            rows = historical_evidence.select(con,car_id,cutoff,time.time())
+        else:
+            rows = con.execute('SELECT * FROM telemetry WHERE car_id=? AND ts>=? ORDER BY ts', (car_id, cutoff)).fetchall()
     if not rows:
         return None
     times = [float(r['ts']) for r in rows]
@@ -401,6 +405,7 @@ def build_sequence_dataset():
         'source_ids': source_ids,
         'source_ts': source_ts,
         'source_indices': source_indices,
+        'retrospective_research_only':research_history,
         'rows': rows,
         'times': times,
         'max_ages': max_ages,

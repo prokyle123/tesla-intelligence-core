@@ -15,7 +15,9 @@ import sqlite3
 import statistics
 import time
 
-DB = Path('/var/lib/ghost-tesla-ai/ghost_ai.sqlite3')
+from . import config
+
+DB = config.DB_PATH
 PAST_SECONDS = 30 * 86400
 MAX_ROWS = 9000
 

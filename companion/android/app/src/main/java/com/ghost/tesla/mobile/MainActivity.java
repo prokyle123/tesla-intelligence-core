@@ -19,7 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 public class MainActivity extends Activity {
-    static final String VER = "0.9.5";
+    static final String VER = BuildConfig.VERSION_NAME;
 
     WebView web;
     TextView status;

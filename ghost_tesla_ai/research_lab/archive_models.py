@@ -7,7 +7,7 @@ if __package__:
 else:
     import archive
 
-POLICY = 'archive-architecture-1'
+POLICY = 'archive-architecture-fixed-horizon-2'
 RATE_PAIRS = ((.015, .10), (.03, .15), (.05, .225), (.075, .30))
 FAST_SHARES = (.25, .5, .75)
 RIDGE_PENALTY = 4
@@ -24,16 +24,16 @@ def double_response(hours, slow, fast, share):
             (1-share)*slow_change/slow+share*fast_change/fast)
 
 
-def double_features(row, slow, fast, share):
-    change, heat_response = double_response((row[1]-row[0])/3600, slow, fast, share)
+def double_features(row, slow, fast, share, *, horizon=None):
+    change, heat_response = double_response(horizon if horizon is not None else (row[1]-row[0])/3600, slow, fast, share)
     return row[2]+(row[3]-row[2])*change, row[4]*heat_response
 
 
-def fit_double(rows, charging):
+def fit_double(rows, charging, *, horizon=None):
     candidates = []
     for slow, fast in RATE_PAIRS:
         for share in FAST_SHARES:
-            inputs = [double_features(row, slow, fast, share) for row in rows]
+            inputs = [double_features(row, slow, fast, share, horizon=horizon) for row in rows]
             heat = 0
             if charging:
                 heat = min(5,max(0,sum(x*(row[-1]-base) for row,(base,x) in zip(rows,inputs))
@@ -54,19 +54,19 @@ def ridge(values, errors):
     return [center,scale,bias,slope]
 
 
-def fit(rows, charging):
-    thermal = archive.fit(rows,charging)
-    errors = [row[-1]-archive.predict(row,thermal['rate'],thermal['heat']) for row in rows]
-    return {'single':thermal, 'double':fit_double(rows,charging),
+def fit(rows, charging, *, horizon=None):
+    thermal = archive.fit(rows,charging,horizon=horizon)
+    errors = [row[-1]-archive.predict(row,thermal['rate'],thermal['heat'],horizon=horizon) for row in rows]
+    return {'single':thermal, 'double':fit_double(rows,charging,horizon=horizon),
             'gap_ridge':ridge([row[2]-row[3] for row in rows],errors),
             'ambient_ridge':ridge([row[3] for row in rows],errors)}
 
 
-def predict(row, model):
+def predict(row, model, *, horizon=None):
     thermal = model['single']
-    physical = archive.predict(row,thermal['rate'],thermal['heat'])
+    physical = archive.predict(row,thermal['rate'],thermal['heat'],horizon=horizon)
     double = model['double']
-    base, response = double_features(row,*double[:3])
+    base, response = double_features(row,*double[:3],horizon=horizon)
     results = {'persistence':row[2], 'single_rate':physical,
                'two_rate':base+double[3]*response,'median_residual':physical+thermal['residual']}
     for method,value in (('gap_ridge',row[2]-row[3]),('ambient_ridge',row[3])):
@@ -77,10 +77,10 @@ def predict(row, model):
     return results
 
 
-def errors(rows, model, blend=()):
+def errors(rows, model, blend=(), *, horizon=None):
     output = {}
     for row in rows:
-        points = predict(row,model)
+        points = predict(row,model,horizon=horizon)
         if blend:
             points['walk_selected_ensemble']=statistics.mean(points[name] for name in blend)
         for name,point in points.items():
@@ -91,14 +91,15 @@ def errors(rows, model, blend=()):
 def replay(item):
     archive.validate(item)
     rows = item['rows']
+    horizon=archive.HORIZONS[item['label']]
     cal_start,test_start = len(rows)//2,3*len(rows)//4
     charging = item['scope']=='level1'
     walk = []
     walk_errors = {}
     for index in range(FOLD_START,cal_start,FOLD_SIZE):
         forward = rows[index:min(cal_start,index+FOLD_SIZE)]
-        model = fit(rows[:index],charging)
-        scored = errors(forward,model)
+        model = fit(rows[:index],charging,horizon=horizon)
+        scored = errors(forward,model,horizon=horizon)
         for name,values in scored.items():
             walk_errors.setdefault(name,[]).extend(values)
         walk.append({'training_visits':index,'test_start':forward[0][0],'model':model,
@@ -109,9 +110,9 @@ def replay(item):
         ranked = sorted((statistics.mean(map(abs,values)),name) for name,values in walk_errors.items())
         blend = [name for _,name in ranked[:2]]
 
-    model = fit(rows[:cal_start],charging)
-    calibrated = errors(rows[cal_start:test_start],model,blend)
-    holdout = errors(rows[test_start:],model,blend)
+    model = fit(rows[:cal_start],charging,horizon=horizon)
+    calibrated = errors(rows[cal_start:test_start],model,blend,horizon=horizon)
+    holdout = errors(rows[test_start:],model,blend,horizon=horizon)
     candidates = {}
     for name,values in holdout.items():
         calibration_errors = sorted(map(abs,calibrated[name]))

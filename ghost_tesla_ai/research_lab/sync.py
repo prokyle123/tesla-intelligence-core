@@ -4,6 +4,7 @@ import fcntl
 import hashlib
 import hmac
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -14,22 +15,33 @@ import tempfile
 import time
 
 if __package__:
-    from . import pi_archive
+    from . import particle_evidence, particle_jobs, pi_archive
     from .engine import LABELS, SCENARIOS, STEPS, encode, metrics
 else:
-    import pi_archive
+    import particle_evidence, particle_jobs, pi_archive
     from engine import LABELS, SCENARIOS, STEPS, encode, metrics
 
-ROOT=Path(os.environ.get('GHOST_RESEARCH_STATE', '/var/lib/ghost-research-lab-pi'))
-LEDGER=Path(os.environ.get('GHOST_AI_DATA_DIR', '/var/lib/ghost-tesla-ai'))/'thermal-v5.1-outcomes.sqlite3'
+from .. import config
+
+ROOT=Path(config.get('GHOST_RESEARCH_LAB_STATE','/var/lib/ghost-research-lab-pi'))
+LEDGER=config.DATA_DIR/'thermal-v5.1-outcomes.sqlite3'
 RESEARCH_DB=Path('/var/lib/ghost-tesla-research-v5/research.sqlite3')
-PRIMARY=LEDGER.with_name('ghost_ai.sqlite3')
+PRIMARY=config.DB_PATH
 OP='research-lab-v1'
 LIMIT=1_000_000
 SCHEMA="""
 CREATE TABLE IF NOT EXISTS commands(id TEXT PRIMARY KEY, at REAL NOT NULL, action TEXT NOT NULL,
  value TEXT NOT NULL, ack REAL);
 CREATE TABLE IF NOT EXISTS state(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS development_receipts(
+ id TEXT PRIMARY KEY, received REAL NOT NULL, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS gpu_history(
+ bucket INTEGER PRIMARY KEY, timestamp REAL NOT NULL, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS worker_checks(
+ bucket INTEGER PRIMARY KEY, connected INTEGER NOT NULL, disconnected INTEGER NOT NULL,
+ stale INTEGER NOT NULL);
+
+
 """
 
 
@@ -46,6 +58,82 @@ def control_db():
     db.row_factory=sqlite3.Row
     db.executescript(SCHEMA)
     return db
+
+
+def preserve_development(db, desktop, now):
+    """Retain bounded shadow-only scores independently of the rolling worker cache."""
+    existing=db.execute('SELECT count(*) FROM development_receipts').fetchone()[0]
+    if existing>=4096:
+        return 0
+    saved=0
+    for job in (desktop.get('particle',{}).get('jobs') or [])[:30]:
+        cfg=job.get('config') or {}
+        report=job.get('result') or {}
+        identity=job.get('id','')
+        if (job.get('state')!='completed' or not cfg.get('design')
+                or report.get('decision')!='SHADOW_ONLY'
+                or report.get('prospective')!=0 or not re.fullmatch(r'[0-9a-f]{64}',identity)):
+            continue
+        body=encode({'classification':'development_replay','job':identity,
+                     'dataset':job.get('dataset'),'scope':job.get('scope'),'config':cfg,
+                     'finished':job.get('finished'),'backend':job.get('backend'),
+                     'desktop_release':desktop.get('desktop_release'),
+                     'scores':report.get('scores'),'visits':report.get('visits'),
+                     'days':report.get('days'),'execution':report.get('execution'),
+                     'new_independent_observations':0})
+        if len(body.encode())>8192:
+            continue
+        saved+=db.execute('INSERT OR IGNORE INTO development_receipts VALUES(?,?,?)',
+                          (identity,now,body)).rowcount
+        if existing+saved>=4096:
+            break
+    return saved
+
+
+GPU_HISTORY_RETENTION=7*86400
+GPU_HISTORY_BIN=300
+GPU_METRICS=('utilization_pct','used_mib','total_mib','temperature_c','power_w','clock_mhz')
+
+
+def retain_gpu_history(db, desktop, now):
+    """Keep one actual GPU sample per five-minute bin, without filling gaps."""
+    newest={}
+    for sample in (desktop.get('hardware') or [])[-144:]:
+        at=sample.get('at')
+        gpu=sample.get('gpu') or {}
+        if type(at) not in (int,float) or not now-GPU_HISTORY_RETENTION<=at<=now+5:
+            continue
+        metrics=[gpu.get(key) for key in GPU_METRICS]
+        metrics=[round(value,2) if type(value) in (int,float) and math.isfinite(value)
+                 else None for value in metrics]
+        if not any(value is not None for value in metrics):
+            continue
+        bucket=int(at//GPU_HISTORY_BIN)
+        if bucket not in newest or at>newest[bucket][0]:
+            newest[bucket]=(at,encode([at,*metrics]))
+    db.executemany("""INSERT INTO gpu_history VALUES(?,?,?)
+        ON CONFLICT(bucket) DO UPDATE SET timestamp=excluded.timestamp,data=excluded.data
+        WHERE excluded.timestamp>gpu_history.timestamp""",
+        [(bucket,*value) for bucket,value in newest.items()])
+    db.execute('DELETE FROM gpu_history WHERE timestamp<?',(now-GPU_HISTORY_RETENTION,))
+    return [json.loads(row[0]) for row in db.execute('SELECT data FROM gpu_history ORDER BY bucket')]
+
+
+def retain_worker_check(db, desktop, now):
+    """Count attempted checks only. Gaps in Pi observation remain unmeasured."""
+    connected = desktop is not None
+    heartbeat = (desktop.get('worker') or {}).get('at') if connected else None
+    fresh = type(heartbeat) in (int, float) and -5 <= now - heartbeat <= 100
+    db.execute("""INSERT INTO worker_checks VALUES(?,?,?,?)
+        ON CONFLICT(bucket) DO UPDATE SET connected=connected+excluded.connected,
+        disconnected=disconnected+excluded.disconnected, stale=stale+excluded.stale""",
+        (int(now//GPU_HISTORY_BIN), int(connected and fresh), int(not connected),
+         int(connected and not fresh)))
+    db.execute('DELETE FROM worker_checks WHERE bucket<?',
+               (int((now-GPU_HISTORY_RETENTION)//GPU_HISTORY_BIN),))
+    return [list(row) for row in db.execute(
+        'SELECT bucket*?,connected,disconnected,stale FROM worker_checks ORDER BY bucket',
+        (GPU_HISTORY_BIN,))]
 
 
 def put(db,key,value):
@@ -127,11 +215,19 @@ def pending_issues(now,key):
     return [item for row in rows if (item:=encode_issue(row,key,scored=False))]
 
 
+class DesktopTransportError(OSError):
+    """The enrolled SSH exchange did not establish or complete a transport."""
+
+
 def remote(target,payload):
     if not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.@-]{0,127}',target):
         raise ValueError('invalid enrolled desktop target')
     args=['ssh','-oBatchMode=yes','-oStrictHostKeyChecking=yes','-oConnectTimeout=3',
-          '-oClearAllForwardings=yes','-oRequestTTY=no','-oUpdateHostKeys=no',target,os.environ.get('GHOST_WORKER_SSH_COMMAND','ghost-research-lab')]
+          '-oClearAllForwardings=yes','-oRequestTTY=no','-oUpdateHostKeys=no']
+    ssh_config = config.get('GHOST_RESEARCH_SSH_CONFIG')
+    if ssh_config:
+        args.extend(('-F', ssh_config))
+    args.extend((target, config.get('GHOST_WORKER_SSH_COMMAND', 'ghost-research-lab')))
     with subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL) as process:
         import threading
         timer=threading.Timer(16,process.kill)
@@ -142,11 +238,19 @@ def remote(target,payload):
             response=process.stdout.read(LIMIT+1)
             if len(response)>LIMIT:
                 raise ValueError('desktop response exceeds budget')
-            if process.wait():
-                raise ValueError('desktop exchange failed')
+            code=process.wait()
+            if code==255 or code<0:
+                raise DesktopTransportError('desktop SSH transport did not complete')
+            if code:
+                raise ValueError('desktop worker rejected exchange')
             obj=json.loads(response)
-            if type(obj) is not dict or obj.get('operation')!=OP or type(obj.get('snapshot')) is not dict:
+            operation=payload.get('operation')
+            if type(obj) is not dict or obj.get('operation')!=operation:
                 raise ValueError('invalid desktop exchange response')
+            if operation==OP and type(obj.get('snapshot')) is not dict:
+                raise ValueError('missing research snapshot')
+            if operation=='research-live-v1' and (obj.get('protocol')!=1 or type(obj.get('issues')) is not list):
+                raise ValueError('missing live forecast result')
             return obj
         finally:
             timer.cancel()
@@ -242,48 +346,116 @@ def once(now):
                       for row in local.execute('SELECT * FROM commands WHERE ack IS NULL ORDER BY at LIMIT 12')]
             previous=cache()
             try:
+                if __package__:
+                    from . import gradient_shadow
+                else:
+                    import gradient_shadow
+                with ro(ROOT/'archive.sqlite3') as archive_db, ro(LEDGER) as outcomes:
+                    previous['gradient_shadow']=gradient_shadow.update(local,archive_db,outcomes,now)
+            except (OSError,sqlite3.Error,ValueError,TypeError,KeyError):
+                pass  # Optional research must not interrupt the enrolled exchange.
+            try:
                 request={'operation':OP,'rows':rows,'pending':pending,'commands':commands}
                 if previous.get('desktop',{}).get('archive_protocol')==1:
                     try:
                         with closing(pi_archive.connect(ROOT)) as research:
                             manifests=pi_archive.manifests(research)
                         known=set(previous['desktop'].get('archive_ids',[]))
-                        missing=[item for item in manifests if pi_archive.archive.digest(item) not in known]
-                        if missing:
-                            request['archive']=missing
+                        missing=next((item for item in manifests
+                                      if pi_archive.archive.digest(item) not in known), None)
+                        if missing is not None:
+                            # Each immutable manifest is a transfer checkpoint.
+                            # A disconnected exchange can repeat this hash safely.
+                            request['archive']=[missing]
                     except (OSError,sqlite3.Error,ValueError):
                         pass
+                particle_status=previous.get('desktop',{}).get('particle',{})
+                if particle_status.get('protocol')==1:
+                    try:
+                        with ro(ROOT/'archive.sqlite3') as research:
+                            missing=next((item for key,item in particle_evidence.exports(research)
+                                          if key not in particle_status.get('datasets',[])),None)
+                        if missing is not None:
+                            request['particle']=[missing]
+                    except (OSError,sqlite3.Error,ValueError):
+                        pass
+                discovery=previous.get('desktop',{}).get('discovery') or {}
+                if discovery.get('protocol')==1 and not discovery.get('datasets') and not {'archive','particle'}.intersection(request):
+                    try:
+                        candidate=(ROOT/'discovery-v7.json').read_text()
+                        if len(candidate)<=550000:
+                            request['discovery']=json.loads(candidate)
+                    except (OSError,ValueError):
+                        pass
                 target=os.environ.get('GHOST_RESEARCH_SSH','')
-                if not target:
-                    raise ValueError('desktop not configured')
                 try:
                     result=remote(target,request)
                 except ValueError:
                     # A rollback can restore an older bridge after its capability was cached.
-                    if 'archive' not in request:
+                    if not {'archive','particle','discovery'}.intersection(request):
                         raise
-                    del request['archive']
+                    request.pop('archive',None)
+                    request.pop('particle',None)
+                    request.pop('discovery',None)
                     result=remote(target,request)
                 if result.get('snapshot',{}).get('archive_protocol')==1:
                     try:
                         with closing(pi_archive.connect(ROOT)) as research, research:
                             ingested=pi_archive.ingest_results(research,result['snapshot'],now)
+                            fits=pi_archive.ingest_thermal_fits(research,result['snapshot'],now)
                         if ingested:
                             print(encode({'event':'cuda_results_ingested','experiments':ingested}),flush=True)
+                        if fits:
+                            print(encode({'event':'thermal_fit_results_ingested','experiments':fits}),flush=True)
                     except (OSError,sqlite3.Error,ValueError,TypeError,KeyError) as error:
                         print(encode({'event':'cuda_receipt_error','error':type(error).__name__}),flush=True)
                 if result.get('accepted')!=[item['id'] for item in commands]:
                     raise ValueError('desktop did not acknowledge submitted controls')
                 previous.update(desktop=result['snapshot'],connected_at=now,transport_error=None)
+                try:
+                    from . import platform
+                    platform.record(result['snapshot'],now)
+                except (OSError,sqlite3.Error,ValueError,KeyError):
+                    pass  # A research display receipt cannot interrupt scientific synchronization.
+
+                try:
+                    with local:
+                        preserved=preserve_development(local,result['snapshot'],now)
+                        previous['gpu_history']=retain_gpu_history(local,result['snapshot'],now)
+                    if preserved:
+                        print(encode({'event':'development_receipts_preserved','count':preserved}),flush=True)
+                except (sqlite3.Error,TypeError,ValueError) as error:
+                    print(encode({'event':'development_receipt_error','error':type(error).__name__}),flush=True)
                 with local:
                     put(local,'cursor',advance)
                     local.executemany('UPDATE commands SET ack=? WHERE id=?',[(now,item['id']) for item in commands])
             except (ValueError,OSError,subprocess.SubprocessError) as error:
                 previous['transport_error']=type(error).__name__
             try:
+                with local:
+                    observed=previous['desktop'] if previous.get('connected_at')==now else None
+                    previous['worker_checks']=retain_worker_check(local,observed,now)
+            except sqlite3.Error:
+                pass  # Monitoring writes must not interrupt research synchronization.
+            try:
                 previous['pi']=pi_evidence(now)
             except (OSError,sqlite3.Error,ValueError):
                 previous.setdefault('pi',{})
+            try:
+                study=particle_jobs.pi_dashboard(ROOT/'particle.sqlite3')
+                verified=particle_jobs.independent_verification(study,previous.get('desktop',{}).get('particle',{}))
+                if verified:
+                    with local:
+                        for receipt in verified.values():
+                            put(local,'particle_receipt:'+receipt['job'],receipt)
+                try:
+                    study['benchmark']=json.loads((ROOT/'particle-population-benchmark.json').read_text())
+                except (OSError, ValueError):
+                    pass
+                previous['particle_pi']=study
+                previous['particle_verification']=verified
+            except (OSError,sqlite3.Error,ValueError):
+                pass
             previous['checked_at']=now
             write_cache(previous)
             print(encode({'checked_at':now,'connected':previous.get('connected_at')==now,

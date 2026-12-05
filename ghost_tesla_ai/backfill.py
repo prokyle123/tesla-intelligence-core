@@ -1,5 +1,6 @@
 from __future__ import annotations
-import argparse, json, sqlite3, time
+import argparse, fcntl, json, os, sqlite3, time
+from contextlib import contextmanager
 from . import db, config
 from .tessie_source import TessieClient, parse_state
 
@@ -88,7 +89,27 @@ def _merge_batch(batch: list[dict], fallback_car: str, attempts: int = 8):
     raise RuntimeError('unreachable')
 
 
+@contextmanager
+def history_lock():
+    path = config.DB_PATH.with_suffix('.history.lock')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+    finally:
+        os.close(fd)
+
+
 def import_history(days: int = 2500, interval: int = 300, train_after: bool = False):
+    try:
+        with history_lock():
+            return _import_history(days, interval, train_after)
+    except BlockingIOError:
+        return {'status': 'error', 'error': 'Another historical import is running'}
+
+
+def _import_history(days: int, interval: int, train_after: bool):
     db.init_db()
 
     days = max(1, min(int(days), 3650))

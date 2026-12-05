@@ -776,7 +776,7 @@ html.tic-companion.tic-companion-more #ticCompanionMore{
            <button id="winterModeNow" type="button" aria-pressed="true" onclick="winterSetMode('now')">RIGHT NOW</button>
            <button id="winterModeNext" type="button" aria-pressed="false" onclick="winterSetMode('next')">NEXT DEPARTURE</button>
          </div>
-         <div id="winterScoreRing" class="winter-score-ring" style="--score:0"><div><b id="winterScore">0</b><span id="winterDialCaption">CURRENT SCORE</span></div></div>
+         <div id="winterScoreRing" class="winter-score-ring" style="--score:0"><div><b id="winterScore">—</b><span id="winterDialCaption">CURRENT SCORE</span></div></div>
         <div id="winterScoreState" class="winter-score-state">LEARNING</div>
         <div class="winter-score-note">Operational readiness, not model accuracy</div>
           <div class="winter-level-legend" aria-label="Readiness status levels">
@@ -1137,7 +1137,9 @@ function renderWinterForecasts(w){
   const source=({retention:'retention',approved_retention:'approved retention',charging_retention:'Level 1 charging retention',persistence:'persistence'})[forecasts[0]?.model]||'unavailable';
   $('winterThermalSource').textContent=experimental
     ?`${experimental<panels.length?'Some cards: ':''}Experimental Level 1 · LOW · assumes continued charging`
-    :`Thermal · ${source} · ${w.thermal_learning?.independent_sessions||0} verified sessions`;
+    :source==='unavailable'
+      ?`Thermal · unavailable${w.observed_thermal_state?' · '+w.observed_thermal_state.replace(/_/g,' '):''}`
+      :`Thermal · ${source} · ${w.thermal_learning?.independent_sessions||0} verified sessions in this scenario`;
   return experimental>0;
 }
 /* READINESS-COCKPIT-V08275: fixed compact cockpit; hover a tile for detail. */
@@ -1184,23 +1186,29 @@ let winterMode='now',winterLatestPayload=null;
 
 // GHOST-READINESS-STATUS-THEMES-V1: UI-only score severity; does not alter either score.
 const winterThemeColors=Object.freeze({ready:'#59e0a5',watch:'#ffc157',action:'#ff9d58',critical:'#ff6f76',unknown:'#80adc4'});
+function winterScoreValue(board){
+  const value=board?.score_breakdown?.score_unrounded ?? board?.score;
+  return board?.score_available===false||!Number.isFinite(value)?null:value;
+}
 function winterReadinessLevel(board){
-  const raw=board?.score_breakdown?.score_unrounded ?? board?.score;
-  const val=raw==null?NaN:Number(raw);
+  const val=winterScoreValue(board);
   const state=String(board?.state||'').toUpperCase();
-  if(board?.__nowUnavailable || ['LEARNING','WAITING','LAST KNOWN','STALE'].includes(state)||!Number.isFinite(val))return 'unknown';
-  return val>=75?'ready':val>=55?'watch':val>=35?'action':'critical';
+  if(val==null||['LEARNING','WAITING','LAST KNOWN','STALE'].includes(state))return 'unknown';
+  if(val<35)return 'critical';
+  if(state==='ACTION'||val<55)return 'action';
+  if(state==='WATCH'||val<75)return 'watch';
+  return 'ready';
 }
 function winterApplyReadinessTheme(board){
   const level=winterReadinessLevel(board);
   board.__readinessLevel=level;
   const hero=document.querySelector('.winter-ready-hero');
   if(hero)hero.setAttribute('data-readiness-level',level);
-  const labels={ready:'READY',watch:'WATCH',action:'ACTION',critical:'CRITICAL',unknown:board?.state||'LEARNING'};
+  const labels={ready:'READY',watch:'WATCH',action:'ACTION',critical:'CRITICAL',unknown:winterScoreValue(board)==null?'UNAVAILABLE':board?.state||'LEARNING'};
   const el=$('winterScoreState');
   if(el){
     el.textContent=labels[level];
-    el.title='READY: 75–100 · WATCH: 55–74.9 · ACTION: 35–54.9 · CRITICAL: below 35';
+    el.title='Score bands · READY 75–100 · WATCH 55–74.9 · ACTION 35–54.9 · CRITICAL below 35. Vehicle limits may raise the alert level.';
   }
   document.querySelectorAll('.winter-level-legend [data-level]').forEach(node=>{
     node.classList.toggle('is-active',node.dataset.level===level);
@@ -1226,8 +1234,8 @@ function winterBuildSmartMessage(board,mode){
   if(level==='unknown')return {
     kicker:'DATA UNAVAILABLE · '+label,
     title:next?'Departure readiness is waiting for reliable data':'Current vehicle measurements are unavailable or stale',
-    detail:next?'The next departure score cannot be explained until fresh forecast inputs arrive.':'Ghost cannot make a current readiness claim without fresh battery measurements.',
-    context:'No score or readiness assumption should be inferred from missing data.'
+    detail:next?(board.action||'Waiting for departure forecast inputs.'):'Waiting for fresh battery measurements.',
+    context:''
   };
   const sb=board?.score_breakdown||{},current=board?.current||{},departure=board?.departure||{};
   const parts=Array.isArray(sb.components)?sb.components:[];
@@ -1326,10 +1334,9 @@ function winterApplyMode(src){
   if(bm)bm.setAttribute('aria-pressed',String(!next));
   if(bn)bn.setAttribute('aria-pressed',String(next));
   const preview=$('winterOtherPreview'),caption=$('winterDialCaption'),graph=$('winterSparkTitle');
-  const future=Number((src.score_breakdown||{}).score_unrounded??src.score);
-  const futureTxt=Number.isFinite(future)?future.toFixed(1):'—';
-  const nowVal=Number(n.score);
-  const nowTxt=haveNow&&Number.isFinite(nowVal)?nowVal.toFixed(1):'—';
+  const future=winterScoreValue(src);
+  const futureTxt=future==null?'Unavailable':future.toFixed(1);
+  const nowTxt=haveNow&&Number.isFinite(n.score)?n.score.toFixed(1):'Unavailable';
   if(caption)caption.textContent=next?'DEPARTURE SCORE':'CURRENT SCORE';
   if(graph)graph.textContent=(next?'DEPARTURE':'NOW')+' SCORE (LAST 12 HOURS)';
   if(preview){
@@ -1342,10 +1349,10 @@ function winterApplyMode(src){
   }
   if(!haveNow){
     return {...src,headline:'CURRENT READINESS LEARNING',state:'LEARNING',action:n.reason||'Waiting for current SOC and pack temperature.',
-      score:0,score_breakdown:{score_unrounded:0,total_penalty:0,human_penalties:[],human_checks:[]},score_history_24h:[],score_history_status:'COLLECTING',__nowUnavailable:true};
+      score:null,score_available:false,score_breakdown:{},score_history_24h:[],score_history_status:'SCORE UNAVAILABLE'};
   }
   return {...src,headline:n.headline||'CURRENT WINTER READINESS',state:n.state||'LEARNING',action:n.action||src.action,
-    score:n.score,score_breakdown:n.score_breakdown,
+    score:n.score,score_available:true,score_breakdown:n.score_breakdown,
     score_history_24h:src.now_score_history_12h||[],score_history_status:src.now_score_history_status||'COLLECTING',
     __nowReferenceNote:n.reference_note,__nowAge:n.data_age_minutes};
 }
@@ -1353,12 +1360,17 @@ function winterApplyMode(src){
 // GHOST-WINTER-SPARKLINE-V1: real recorded score history. No fabricated values.
 let winterScoreShown=null, winterScoreFrame=null;
 function winterDisplayScore(v){
-  const target=Math.max(0,Math.min(100,Number(v)));
-  if(!Number.isFinite(target))return;
   const label=$('winterScore'), ring=$('winterScoreRing');
   if(!label||!ring)return;
-  const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if(winterScoreFrame!=null){cancelAnimationFrame(winterScoreFrame);winterScoreFrame=null}
+  if(v==null){
+    winterScoreShown=null;
+    label.textContent='—';
+    ring.style.setProperty('--score',0);
+    return;
+  }
+  const target=Math.max(0,Math.min(100,v));
+  const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const from=winterScoreShown;
   winterScoreShown=target;
   ring.style.setProperty('--score',target);
@@ -1378,11 +1390,10 @@ function winterRenderSpark(board){
   if(!svg||!foot||!delta)return;
   const now=Number(board.generated_at)||Date.now()/1000;
   const points=(Array.isArray(board.score_history_24h)?board.score_history_24h:[])
-    .map(p=>({ts:Number(p.ts),score:Number(p.score)}))
+    .map(p=>({ts:Number(p.ts),score:p.score}))
     .filter(p=>Number.isFinite(p.ts)&&Number.isFinite(p.score)&&p.ts>=now-43200&&p.ts<=now+60&&p.score>=0&&p.score<=100)
     .sort((a,b)=>a.ts-b.ts);
-  const current=Number((board.score_breakdown||{}).score_unrounded??board.score);
-  const live=Number.isFinite(current)?Math.max(0,Math.min(100,current)):null;
+  const live=winterScoreValue(board);
   const data=points.slice();
   if(live!=null&&board.score_history_status==='LIVE'&&data.length&&now-data[data.length-1].ts>3) data.push({ts:now,score:live});
   const L=28,R=39,T=12,B=24,W=300,H=108;
@@ -1420,6 +1431,10 @@ function winterRenderSpark(board){
   }
   if(board.score_history_status==='STALE TELEMETRY'){
     foot.textContent='Historical scores · car data stale';delta.textContent='STALE';return;
+  }
+  if(board.score_history_status==='SCORE UNAVAILABLE'){
+    foot.textContent=points.length?'Recorded history · Current score unavailable':'Waiting for a readiness score';
+    delta.textContent='—';return;
   }
   foot.textContent=points.length<2?'Collecting actual scores…':`${hours.toFixed(1)}h recorded · ${points.length} samples`;
   if(points.length<2||hours<.5){delta.textContent='COLLECTING';return}
@@ -1464,13 +1479,35 @@ function ghostRenderWeatherOutlook(weather){
  }
 }
 
-function renderWinterBoard(sourceBoard){if(!sourceBoard)return;ghostRenderWeatherOutlook(sourceBoard.weather||{});winterLatestPayload=sourceBoard;const w=winterApplyMode(sourceBoard);winterApplyReadinessTheme(w);renderRichReadiness(w);const c=w.current||{},d=w.departure||{},t=w.thermal||{},weather=w.weather||{};$('winterHeadline').textContent=w.headline||'LEARNING WINTER READINESS';const preciseScore=Number((w.score_breakdown||{}).score_unrounded ?? w.score ?? 0);winterDisplayScore(preciseScore);winterRenderSpark(w);
-  if(w.__nowUnavailable){if(winterScoreFrame!=null){cancelAnimationFrame(winterScoreFrame);winterScoreFrame=null;}winterScoreShown=null;$('winterScore').textContent='—';$('winterScoreRing').style.setProperty('--score',0);$('winterSparkFoot').textContent='Waiting for current vehicle measurements';}
-  else if(winterMode==='now'){$('winterSparkSvg').setAttribute('aria-label','Actual recorded measured-only Right Now readiness history');}
-  else {$('winterSparkSvg').setAttribute('aria-label','Actual recorded learned Next Departure readiness history');}
-  const forecastConfidence=renderWinterForecasts(w)?'LOW':w.confidence_label||'LOW';
-  /* Level/status label handled by winterApplyReadinessTheme(). */$('winterConfidence').textContent=`${forecastConfidence} CONFIDENCE`;$('winterConfidence').className=`tiny-pill ${forecastConfidence==='HIGH'?'good':''}`;$('winterSubline').textContent=`Pack ${wf(c.pack_f)} · outside ${wf(c.outside_f)} · ${t.current_margin_f==null?'margin learning':`${t.current_margin_f>=0?'+':''}${Number(t.current_margin_f).toFixed(1)}°F above outside`}`;winterRenderSmartBanner(w);$('winterNowMeta').textContent=`● Now · pack ${wf(c.pack_f)} · outside ${wf(c.outside_f)}`;$('winterHeaterMeta').textContent=`● Heater · ${c.heater_on===true?'ON':c.heater_on===false?'OFF':'UNKNOWN'}${c.preconditioning?' · preconditioning':''}`;$('winterDepartureMeta').textContent=`● Departure · ${d.departure_ts?tm(d.departure_ts):'learning'}`;
-  const sb=w.score_breakdown||{},parts=Array.isArray(sb.components)?sb.components:[],penalty=Number(sb.total_penalty||0),human=Array.isArray(sb.human_penalties)?sb.human_penalties:[],checks=Array.isArray(sb.human_checks)?sb.human_checks:[];const pt=$('winterPenaltyTotal');if(pt){pt.textContent=penalty<.05?'NO SCORE HITS':`-${penalty.toFixed(1)} POINT${Math.abs(penalty-1)<.05?'':'S'}`;pt.className=penalty<.05?'full':'';}const hn=$('winterHumanNote');if(hn){hn.innerHTML=penalty<.05?'<b>No active readiness limiters.</b> GHOST is awarding the full available Winter Score.':`<b>These are the active conditions reducing winter readiness.</b> Every point hit below adds up to the score shown at right.`;}if(winterMode==='now'&&w.__nowReferenceNote&&hn)hn.innerHTML+='<br><small>Current thermal/SOC inputs; arrival reserve is a conditional reference commute, not a verified route.</small>';const pl=$('winterPenaltyList');if(pl){pl.innerHTML=human.length?human.map(x=>`<div class="winter-hit ${esc(x.severity||'warn')}"><div class="winter-hit-top"><span class="winter-hit-label">${esc(x.label||'READINESS LIMITER')}</span><strong class="winter-hit-points">-${Number(x.score_penalty||0).toFixed(1)} PTS</strong></div><span class="winter-hit-value">${esc(x.value||x.state||'')}</span><small class="winter-hit-detail">${esc(x.detail||'')}</small></div>`).join(''):'<div class="winter-hit"><div class="winter-hit-top"><span class="winter-hit-label">NO ACTIVE READINESS LIMITERS</span><strong class="winter-hit-points" style="color:#64e9ac">FULL</strong></div><span class="winter-hit-value">100-point conditions satisfied</span><small class="winter-hit-detail">GHOST is not subtracting points from the Winter Score right now.</small></div>';}const liveChecks=checks.filter(x=>!String(x.key||'').startsWith('score_'));const sideKeys=new Set(['pack_forecast','outside_air','departure_pack','arrival_reserve','departure_soc','schedule','next_trip','telemetry','power_state']);const card=x=>`<div class="winter-check ${esc(x.severity||'info')}" data-key="${esc(x.key||'')}" title="${esc(x.detail||'')}"><div class="winter-check-head"><span class="winter-check-label">${esc(x.label||'CHECK')}</span><span class="winter-check-state">${esc(x.state||'MONITOR')}</span></div><strong class="winter-check-value">${esc(x.value==null?'—':String(x.value))}</strong><small class="winter-check-detail">${esc(x.detail||'')}</small></div>`;const mainChecks=liveChecks.filter(x=>!sideKeys.has(String(x.key||''))),sideChecks=liveChecks.filter(x=>sideKeys.has(String(x.key||'')));const cgm=$('winterCheckGridMain');if(cgm)cgm.innerHTML=mainChecks.length?mainChecks.map(card).join(''):'<div class="empty">Supporting readiness checks are still learning.</div>';const cgs=$('winterCheckGridSide');if(cgs)cgs.innerHTML=sideChecks.length?sideChecks.map(card).join(''):'<div class="empty">Live conditions are still learning.</div>';const sm=$('winterScoreMath');if(sm){sm.innerHTML=`GHOST ${winterMode==='now'?'Right Now':'Next Departure'} Score: <b>100</b> − <b>${penalty.toFixed(1)}</b> = <b>${Number(sb.score_unrounded ?? w.score ?? 0).toFixed(1)}</b> · exact score; only active readiness limiters reduce it.`;}
+function renderWinterBoard(sourceBoard){if(!sourceBoard)return;ghostRenderWeatherOutlook(sourceBoard.weather||{});winterLatestPayload=sourceBoard;const w=winterApplyMode(sourceBoard);winterApplyReadinessTheme(w);renderRichReadiness(w);const c=w.current||{},d=w.departure||{},t=w.thermal||{},weather=w.weather||{};$('winterHeadline').textContent=w.headline||'LEARNING WINTER READINESS';const preciseScore=winterScoreValue(w);winterDisplayScore(preciseScore);winterRenderSpark(w);
+  $('winterSparkSvg').setAttribute('aria-label',winterMode==='now'
+    ?'Actual recorded measured-only Right Now readiness history':'Actual recorded learned Next Departure readiness history');
+  const forecastConfidence=renderWinterForecasts(w)?'LOW':w.confidence_label||'UNAVAILABLE';
+  /* Level/status label handled by winterApplyReadinessTheme(). */$('winterConfidence').textContent=`${forecastConfidence==='UNAVAILABLE'?'FORECAST UNAVAILABLE':forecastConfidence+' CONFIDENCE'}`;$('winterConfidence').className=`tiny-pill ${forecastConfidence==='HIGH'?'good':''}`;$('winterSubline').textContent=`Pack ${wf(c.pack_f)} · outside ${wf(c.outside_f)} · ${t.current_margin_f==null?'margin learning':`${t.current_margin_f>=0?'+':''}${Number(t.current_margin_f).toFixed(1)}°F above outside`}`;winterRenderSmartBanner(w);$('winterNowMeta').textContent=`● Now · pack ${wf(c.pack_f)} · outside ${wf(c.outside_f)}`;$('winterHeaterMeta').textContent=`● Heater · ${c.heater_on===true?'ON':c.heater_on===false?'OFF':'UNKNOWN'}${c.preconditioning?' · preconditioning':''}`;$('winterDepartureMeta').textContent=`● Departure · ${d.departure_ts?tm(d.departure_ts):'learning'}`;
+  const sb=w.score_breakdown||{},penalty=sb.total_penalty,available=preciseScore!=null;
+  const human=Array.isArray(sb.human_penalties)?sb.human_penalties:[],checks=Array.isArray(sb.human_checks)?sb.human_checks:[];
+  const pt=$('winterPenaltyTotal');
+  if(pt){
+    pt.textContent=available?(penalty<.05?'NO SCORE HITS':`-${penalty.toFixed(1)} POINT${Math.abs(penalty-1)<.05?'':'S'}`):'SCORE UNAVAILABLE';
+    pt.className=available&&penalty<.05?'full':'';
+  }
+  const hn=$('winterHumanNote');
+  if(hn){
+    hn.textContent=available
+      ?(penalty<.05?'All measured or projected score components received full credit.':'Each deduction below contributes to the score.')
+      :(w.action||'Waiting for score inputs.');
+    if(winterMode==='now'&&w.__nowReferenceNote)hn.innerHTML+='<br><small>Current thermal/SOC inputs; arrival reserve is a conditional reference commute, not a verified route.</small>';
+  }
+  const pl=$('winterPenaltyList');
+  if(pl){
+    pl.innerHTML=!available?'':human.length?human.map(x=>`<div class="winter-hit ${esc(x.severity||'warn')}"><div class="winter-hit-top"><span class="winter-hit-label">${esc(x.label||'READINESS LIMITER')}</span><strong class="winter-hit-points">-${Number(x.score_penalty||0).toFixed(1)} PTS</strong></div><span class="winter-hit-value">${esc(x.value||x.state||'')}</span><small class="winter-hit-detail">${esc(x.detail||'')}</small></div>`).join(''):'<div class="winter-hit"><div class="winter-hit-top"><span class="winter-hit-label">NO ACTIVE READINESS LIMITERS</span><strong class="winter-hit-points" style="color:#64e9ac">FULL</strong></div><span class="winter-hit-value">100-point conditions satisfied</span></div>';
+  }
+  const liveChecks=checks.filter(x=>!String(x.key||'').startsWith('score_'));const sideKeys=new Set(['pack_forecast','outside_air','departure_pack','arrival_reserve','departure_soc','schedule','next_trip','telemetry','power_state']);const card=x=>`<div class="winter-check ${esc(x.severity||'info')}" data-key="${esc(x.key||'')}" title="${esc(x.detail||'')}"><div class="winter-check-head"><span class="winter-check-label">${esc(x.label||'CHECK')}</span><span class="winter-check-state">${esc(x.state||'MONITOR')}</span></div><strong class="winter-check-value">${esc(x.value==null?'—':String(x.value))}</strong><small class="winter-check-detail">${esc(x.detail||'')}</small></div>`;const mainChecks=liveChecks.filter(x=>!sideKeys.has(String(x.key||''))),sideChecks=liveChecks.filter(x=>sideKeys.has(String(x.key||'')));const cgm=$('winterCheckGridMain');if(cgm)cgm.innerHTML=mainChecks.length?mainChecks.map(card).join(''):'<div class="empty">Supporting readiness checks are still learning.</div>';const cgs=$('winterCheckGridSide');if(cgs)cgs.innerHTML=sideChecks.length?sideChecks.map(card).join(''):'<div class="empty">Live conditions are still learning.</div>';
+  const sm=$('winterScoreMath');
+  if(sm){
+    if(available)sm.innerHTML=`GHOST ${winterMode==='now'?'Right Now':'Next Departure'} Score · <b>100</b> − <b>${penalty.toFixed(1)}</b> = <b>${preciseScore.toFixed(1)}</b>`;
+    else sm.textContent='Score unavailable';
+  }
   const cold=w.coldest||{};
   $('heaterDirect').textContent=c.heater_on?'ON':'OFF';$('heaterPre').textContent=c.preconditioning?'ON':'OFF';$('heaterPackPower').textContent=wkw(c.pack_kw);$('heaterNeed').textContent=d.precondition_start_ts?'RECOMMENDED':c.heater_on?'ACTIVE':'NOT NEEDED';$('heaterHeadline').textContent=c.heater_on?'HEATER ACTIVE':d.precondition_start_ts?'WARM-UP RECOMMENDED':'HEATER OFF · NOT NEEDED';$('heaterExplain').textContent=`Pack ${wf(c.pack_f)} · ${t.current_margin_f==null?'ambient margin learning':`${Number(t.current_margin_f).toFixed(1)}°F above outside`}.`;$('heaterCallout').textContent=c.heater_on?'Direct battery-heater sensor confirms ON.':d.precondition_start_ts?`Suggested start ${tm(d.precondition_start_ts)} based on learned thermal behavior.`:'Direct heater sensor confirms OFF.';
   $('packAverage').textContent=wf(c.pack_f);$('packRange').textContent=c.module_min_f==null||c.module_max_f==null?'—':`${wf(c.module_min_f)} → ${wf(c.module_max_f)}`;$('packSpread').textContent=wf(c.module_spread_f);$('packMove').textContent=c.pack_move_30m_f==null?'—':`${c.pack_move_30m_f>=0?'+':''}${Number(c.pack_move_30m_f).toFixed(1)}°F over 30 min`;$('packHeadline').textContent=c.pack_f!=null&&c.outside_f!=null&&c.pack_f>c.outside_f+5?'PACK WARM AND STABLE':'PACK TRACKING AMBIENT';$('packExplain').textContent=`Pack is ${wf(c.pack_f)} with ${wf(c.module_spread_f)} module spread.`;
@@ -1479,10 +1516,16 @@ function renderWinterBoard(sourceBoard){if(!sourceBoard)return;ghostRenderWeathe
   const wu=w.live_warmup||{};const wuMove=wu.move_20m_f==null?'—':`${Number(wu.move_20m_f)>=0?'+':''}${Number(wu.move_20m_f).toFixed(1)}°F`;const wuRate=wu.heat_rate_f_per_hr==null?'—':`${Number(wu.heat_rate_f_per_hr)>=0?'+':''}${Number(wu.heat_rate_f_per_hr).toFixed(1)}°F/hr`;$('warmupState').textContent=wu.active?'ACTIVE':'IDLE';$('warmupState').style.color=wu.active?'#69e8b2':'#75a6bd';$('warmupPack').textContent=wf(wu.pack_f??c.pack_f);$('warmupMove').textContent=wuMove;$('warmupMove').className=wu.move_20m_f!=null&&Number(wu.move_20m_f)>0?'good':'';$('warmupRate').textContent=wuRate;$('warmupRate').className=wu.heat_rate_f_per_hr!=null&&Number(wu.heat_rate_f_per_hr)>0?'hot':'';$('warmupElapsed').textContent=wu.active?welapsed(wu.elapsed_sec):'—';
   $('thermalPlanBadge').textContent=w.confidence_label||'LEARNING';$('thermalPlanHeadline').textContent=t.coldest_margin_f!=null&&t.coldest_margin_f>5?'PACK RETAINS A STRONG OUTSIDE-AIR MARGIN':'MONITOR PACK-TO-AIR MARGIN';$('thermalPlanExplain').textContent=t.coldest_margin_f==null?'GHOST is still learning thermal retention.':`Coolest estimate ${wf(cold.pack_f)} · ${cold.margin_f>=0?'+':''}${Number(cold.margin_f).toFixed(1)}°F versus outside.`;$('thermalPlanCallout').textContent=w.action||'Thermal plan is learning.';$('thermalCoolest').textContent=cold.target_ts?`${tm(cold.target_ts)} · ${wf(cold.pack_f)}`:'—';$('thermalMargin').textContent=cold.margin_f==null?'—':`${cold.margin_f>=0?'+':''}${Number(cold.margin_f).toFixed(1)}°F`;$('thermalRetention').textContent=t.retention_k_per_hr==null?'LEARNING':`${Number(t.retention_k_per_hr).toFixed(4)}/h · ${t.retention_samples} events`;
   $('seasonBadge').textContent=t.season||'SEASON';$('seasonHeadline').textContent=c.pack_f!=null&&c.outside_f!=null&&c.pack_f>=c.outside_f?'PACK TEMPERATURE NORMAL':'PACK BELOW OUTSIDE AIR';$('seasonExplain').textContent=`Pack ${wf(c.pack_f)}; forecast low ${wf(weather.forecast_low_f)}.`;$('seasonMargin').textContent=t.current_margin_f==null?'—':`${t.current_margin_f>=0?'+':''}${Number(t.current_margin_f).toFixed(1)}°F`;$('seasonLow').textContent=wf(weather.forecast_low_f);$('seasonWeather').textContent=weather.source||'ambient fallback';$('seasonCallout').textContent=w.action||'No action calculated.';
-  $('departureBadge').textContent=d.status||'LEARNING';$('departureHeadline').textContent=d.arrival_soc!=null&&d.arrival_soc>=20?'SOC AND THERMAL PLAN READY':'DEPARTURE PLAN LEARNING';$('departureWhen').textContent=d.departure_ts?dt(d.departure_ts):'LEARNING';const dl=d.departure_learning||{};$('departureSchedule').textContent=dl.routine_text?`${dl.routine_text} · ${Number(dl.confidence||0).toFixed(0)}% learned`:(dl.anchor_text?`${dl.anchor_text} seed · learning`:'LEARNING');$('departurePattern').textContent=d.probability==null?(d.departure_class||'LEARNING'):`${d.departure_class||'LIKELY'} · ${(Number(d.probability)*100).toFixed(0)}%`;$('departureSocTarget').textContent=d.departure_soc==null?'—':`${Number(d.departure_soc).toFixed(0)}% → target ${Number(d.charge_target_soc||80).toFixed(0)}%`;$('departureArrival').textContent=d.arrival_soc==null?'—':`${Number(d.arrival_soc).toFixed(0)}%`;$('departurePack').textContent=wf(d.departure_pack_f);wrangeInfo($('departurePack'),d.range_evidence,d.range_f);$('departureWarmup').textContent=d.precondition_start_ts?`${tm(d.precondition_start_ts)} · ${d.precondition_minutes||'—'} min`:'NOT EXPECTED';
+  const departureAvailable=winterScoreValue(sourceBoard)!=null;
+  $('departureBadge').textContent=departureAvailable?d.status||'LEARNING':'UNAVAILABLE';
+  $('departureHeadline').textContent=departureAvailable
+    ?(d.status==='READY'?'SOC AND THERMAL PLAN READY':'REVIEW DEPARTURE PLAN'):'DEPARTURE READINESS UNAVAILABLE';
+  $('departureWhen').textContent=d.departure_ts?dt(d.departure_ts):'LEARNING';const dl=d.departure_learning||{};$('departureSchedule').textContent=dl.routine_text?`${dl.routine_text} · ${Number(dl.confidence||0).toFixed(0)}% learned`:(dl.anchor_text?`${dl.anchor_text} seed · learning`:'LEARNING');$('departurePattern').textContent=d.probability==null?(d.departure_class||'LEARNING'):`${d.departure_class||'LIKELY'} · ${(Number(d.probability)*100).toFixed(0)}%`;$('departureSocTarget').textContent=d.departure_soc==null?'—':`${Number(d.departure_soc).toFixed(0)}% → target ${Number(d.charge_target_soc||80).toFixed(0)}%`;$('departureArrival').textContent=d.arrival_soc==null?'—':`${Number(d.arrival_soc).toFixed(0)}%`;$('departurePack').textContent=wf(d.departure_pack_f);wrangeInfo($('departurePack'),d.range_evidence,d.range_f);$('departureWarmup').textContent=d.precondition_start_ts?`${tm(d.precondition_start_ts)} · ${d.precondition_minutes||'—'} min`:'NOT EXPECTED';
   const tripPreview=w.trip_energy_preview||{};
   if($('tripDemand24h'))$('tripDemand24h').textContent=tripPreview.route_soc_demand_pp!=null?`${Number(tripPreview.route_soc_demand_pp).toFixed(1)}% demand · ${tripPreview.trip_count} leg${tripPreview.trip_count===1?'':'s'} · ${tripPreview.mode==='DIRECT_OBSERVED_ORIGIN'?'DIRECT':'CONDITIONAL'}`:'INSUFFICIENT ROUTE EVIDENCE';
-  if($('tripDemandNote'))$('tripDemandNote').textContent=tripPreview.note||'Read-only historical route scenario. Not used in Winter Score.';$('departureExplain').textContent=dl.message||((d.reasons||[])[0])||'Learned charge, thermal and commute margins look normal.';
+  if($('tripDemandNote'))$('tripDemandNote').textContent=tripPreview.note||'Read-only historical route scenario. Not used in Winter Score.';$('departureExplain').textContent=departureAvailable
+    ?dl.message||(d.reasons||[])[0]||'Learned charge, thermal and commute margins look normal.'
+    :sourceBoard.action||'Waiting for a departure forecast.';
   renderWinterHistory(w.history||[]);$('winterSamples').textContent=`${(w.history||[]).length} SAMPLES`;const ev=w.timeline||[];$('winterEventCount').textContent=`${ev.length} EVENTS`;$('winterTimeline').innerHTML=ev.map(e=>`<div class="winter-timeline-row"><time>${tm(e.ts)}</time><i class="winter-event-dot ${esc(e.type)}"></i><span>${esc(e.text)}</span></div>`).join('')||'<div class="empty">No recent thermal events yet.</div>';
   $('winterLiveSource').textContent=DATA?.source?.active==='tessie_api'?'TESSIE':'LOCAL';$('winterSourceAge').textContent=DATA?.latest?.age_seconds==null?'—':`${Math.round(DATA.latest.age_seconds)} sec`;$('winterPackFooter').textContent=wf(c.pack_f);$('winterHvacFooter').textContent=c.climate_on?'ON':'OFF';$('winterHeaterFooter').textContent=c.heater_on?'ON':'OFF';$('winterChargingFooter').textContent=(c.charging_state||'—').toUpperCase();
 }

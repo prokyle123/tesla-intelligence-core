@@ -1,53 +1,250 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GHOST Research Lab</title><link rel="stylesheet" href="/research-lab/assets/lab.css?v=ghost-v2-fidelity">
-<script src="/research-lab/assets/lab.js?v=ghost-v2-fidelity" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#060914">
+  <title>GHOST V6.3 · Live Inference Theater</title>
+  <link rel="stylesheet" href="/research-lab/assets/lab.css?v=61">
+  <script src="/research-lab/assets/lab.js?v=62" defer></script>
+  <link rel="stylesheet" href="/research-lab/assets/center.css?v=62">
+  <script src="/research-lab/assets/center.js?v=62" defer></script>
+  <link rel="stylesheet" href="/research-lab/assets/live.css?v=62">
+  <script src="/research-lab/assets/live.js?v=63" defer></script>
+  <link rel="stylesheet" href="/research-lab/assets/theater.css?v=63">
+  <script src="/research-lab/assets/theater.js?v=63" defer></script>
 </head>
 <body>
-<header class="top"><nav aria-label="Tesla Winter Readiness"><a href="/">← Winter Readiness</a><span>GHOST <b>RESEARCH LAB</b></span></nav>
-<div class="intro"><div><h1>Thermal Research Lab</h1><p>Desktop computation · Pi 5 forecast evidence</p></div><div class="status"><strong id="connection">Connecting</strong><small id="connection-time"></small></div></div></header>
-<main>
-<section class="tiles" aria-label="Research counters" id="counters"></section>
-<section class="split">
-  <article class="panel"><div class="head"><div><h2>Compute telemetry</h2><p id="worker">Waiting for desktop telemetry</p></div><span id="mode" class="pill">—</span></div>
-    <div id="hardware" class="readings"></div>
-    <div class="chartbar"><label>Signal <select id="signal"><option value="utilization_pct">GPU utilization</option><option value="temperature_c">GPU temperature</option><option value="used_mib">VRAM used</option><option value="power_w">GPU power</option></select></label><span id="signal-info"></span></div>
-    <canvas id="hardware-chart" role="img" aria-label="Recent measured GPU telemetry"></canvas>
-    <details><summary>GPU-only energy and efficiency</summary><div id="energy" class="readings"></div></details>
-  </article>
-  <article class="panel"><div class="head"><div><h2>Simulation laboratory</h2><p>Synthetic paths and model sensitivity</p></div><span class="pill yellow">SYNTHETIC</span></div>
-    <div class="chartbar"><label>Operating scenario <select id="scenario"><option value="stopped">Charging stopped</option><option value="parked">Parked cooling</option><option value="level1">Level 1 charging</option><option value="heating">Active heating</option><option value="cold_soak">Cold soak</option></select></label><span id="sim-progress"></span></div>
-    <canvas id="sim-chart" role="img" aria-label="Simulated temperature paths, ambient and 5th to 95th percentile envelope"></canvas>
-    <div class="legend"><span class="cyan">Median and 90% synthetic envelope</span><span class="yellow-text">Sample ambient</span><span class="green-text">Latest Tessie pack, at issue reference only</span></div>
-    <details><summary>Simulation inputs and reproducibility</summary><pre id="parameters"></pre></details>
-  </article>
-</section>
-<section class="split">
-  <article class="panel"><div class="head"><div><h2>Forecast accuracy</h2><p>Measured outcomes · error in °F</p></div></div>
-    <div class="chartbar"><label>State <select id="accuracy-scope"><option value="stopped_passive">Charging stopped</option><option value="unplugged_passive">Unplugged</option><option value="charging_passive">Charging</option><option value="charge_complete_passive">Charge complete</option></select></label><label>Period <select id="period"><option value="14">14 days</option><option value="30">30 days</option><option value="60">60 days</option></select></label><label>Metric <select id="metric"><option value="mae_f">MAE</option><option value="bias_f">Signed bias</option><option value="coverage">Interval coverage</option></select></label></div>
-    <canvas id="accuracy-chart" role="img" aria-label="Prospective temperature forecast accuracy"></canvas><div id="accuracy-legend" class="legend"></div>
-  </article>
-  <article class="panel"><div class="head"><div><h2>Evidence coverage</h2><p>Independent parking sessions by ambient band and horizon</p></div></div><div id="coverage" class="scroll"></div></article>
-</section>
-<section class="panel"><div class="head"><div><h2>Champion and challenger arena</h2><p>Separate prospective outcomes and sealed historical replays</p></div></div><div id="arena" class="scroll"></div></section>
-<section class="split">
-  <article class="panel"><div class="head"><div><h2>Research timeline</h2><p>Timestamped work and its evidence</p></div></div><div id="timeline" class="feed"></div></article>
-  <article class="panel"><div class="head"><div><h2>Findings</h2><p>Experiment conclusions and governance review</p></div></div><div id="findings" class="feed"></div></article>
-</section>
-<section class="panel"><div class="head"><div><h2>Experiment explorer</h2><p>Current queue, checkpoints and experiment results</p></div></div>
-  <div class="chartbar"><label>Scope <select id="job-scope"><option value="">All</option></select></label><label>State <select id="job-state"><option value="">All</option><option>queued</option><option>running</option><option>completed</option><option>failed</option></select></label><label>Backend <select id="job-backend"><option value="">All</option><option>CUDA</option><option>CPU</option></select></label><label>Evidence <select id="job-kind"><option value="">All</option><option value="simulation">Synthetic</option><option value="replay">Historical replay</option></select></label><label>Horizon <select id="job-horizon"><option value="">All</option><option value="h1">1h</option><option value="h3">3h</option><option value="h6">6h</option><option value="h12">12h</option></select></label><label>Result <select id="job-result"><option value="">All</option><option value="PROSPECTIVE_EVIDENCE_REQUIRED">Awaiting prospective evidence</option><option value="REJECTED_REPLAY">Rejected replay</option><option value="SIMULATION_ONLY">Synthetic result</option></select></label><label>From <input type="date" id="job-date"></label></div>
-  <div id="jobs"></div>
-</section>
-<section class="panel"><div class="head"><div><h2>Research controls</h2><p>Pi queues authorized requests until the enrolled desktop acknowledges them.</p></div></div>
-  <label>Operator key <input type="password" id="key" autocomplete="off" spellcheck="false"></label>
-  <div class="controls" id="modes"><button data-mode="STANDBY">Standby</button><button data-mode="ECO">Eco</button><button data-mode="CONTINUOUS">Continuous</button><button data-mode="MAXIMUM">Maximum</button><button data-action="pause">Pause</button><button data-action="resume">Resume</button><button data-action="cycle">Request cycle</button></div>
-  <div class="controls"><label>Prioritize scope <select id="priority"></select></label><button id="set-priority">Set priority</button></div>
-  <form id="limits" class="controls"><label>Temperature limit (°F) <input type="number" id="limit" min="122" max="167" step="1" required></label><label>Research buffer (MiB) <input type="number" id="vram" min="32" max="512" required></label><label>Power admission ceiling (W, 0 = auto) <input type="number" id="power-cap" min="0" max="300" required></label><label>Utility rate ($/kWh) <input type="number" id="cost" min="0" max="5" step=".001" required></label><button>Apply limits</button></form>
-  <p id="control-feedback" aria-live="polite"></p><div id="commands" class="feed"></div>
-</section>
-</main>
-<footer>GHOST Tesla Thermal Intelligence · Private Tailnet Research Lab</footer>
-
-</body></html>
+  <header class="mast" id="lab-top">
+    <div class="brand"><div class="emblem" aria-hidden="true"><i></i></div><strong>GHOST <span>V6.3</span></strong><span class="brand-context">Live Inference Theater</span></div>
+    <div class="mast-links"><span class="link-state" role="status"><i id="beacon"></i><span id="connection">Connecting to Pi</span></span><a class="back" href="/">← Tesla Intelligence</a></div>
+  </header>
+  <div class="command-deck">
+    <nav aria-label="Research sections"><a class="command-brand" href="#lab-top">GHOST V6.3</a><a href="#inference-theater">Theater</a><a href="/research-lab/network">V6.4 network</a><span id="deck-live-state" class="deck-live-state">Waiting for feed</span><span id="deck-live-issue" class="deck-live-issue"></span><a href="#live-landscape">Forecast detail</a><a href="#probability">Historical landscape</a><a href="#reactor-panel">Reactor</a><a href="#thermal-twin">Battery</a><a href="#particle-evolution">Particles</a><a href="#uncertainty">Uncertainty</a><a href="#compute-center">Compute</a><a href="#model-arena">Models</a><a href="#errors">Errors</a><a href="#timeline">Timeline</a><a href="#progress">Progress</a><a href="#telemetry-center">Telemetry</a></nav>
+    <dl id="command-status"></dl>
+  </div>
+  <main>
+    <section id="network-fabric" class="network-fabric" hidden aria-labelledby="network-title">
+      <header class="network-head"><div><p class="eyebrow"><span class="bar"></span> GHOST V6.4 · Computational trace</p><h1 id="network-title">Living Intelligence Network</h1></div><div><span id="network-status" role="status">Connecting to evidence</span><button id="network-fullscreen" type="button">Fullscreen</button></div></header>
+      <div class="network-tools">
+        <button id="network-live" type="button" aria-pressed="true">Live</button>
+        <button id="network-latest" type="button">Inspect latest trace</button>
+        <label>Retained issue<select id="network-replay"><option value="">Choose issue</option></select></label>
+        <button id="network-play" type="button" disabled>Play slowed trace</button>
+        <button id="network-prev" type="button" aria-label="Previous recorded event" disabled>‹</button><button id="network-next" type="button" aria-label="Next recorded event" disabled>›</button>
+        <button id="network-out" type="button" aria-label="Zoom out">−</button><button id="network-in" type="button" aria-label="Zoom in">+</button><button id="network-reset" type="button">Reset view</button>
+        <a href="#live-landscape">Detailed instruments</a>
+      </div>
+      <div class="network-stage">
+        <canvas id="network-base" tabindex="0" aria-label="Computation network. Drag to pan. Use arrow keys to select a node. Use plus or minus to zoom."></canvas>
+        <canvas id="network-motion" aria-hidden="true"></canvas>
+        <div class="network-cue" id="network-cue" aria-live="polite"></div>
+      </div>
+      <div class="network-legend"><span class="network-measured">Measured input</span><span class="network-modeled">Model and inferred state</span><span class="network-forecast">Experimental outputs</span><span class="network-research">Research and validation</span><span>Faint paths show system topology · moving signals mark received events</span></div>
+      <div class="network-readout"><div><h2 id="network-node-name">Tessie telemetry</h2><p id="network-node-detail"></p><dl id="network-fields"></dl></div><div><h2>Recorded events</h2><p id="network-playback-note"></p><ol id="network-events"></ol></div></div>
+    </section>
+    <section class="theater" id="inference-theater" aria-labelledby="theater-title" data-state="waiting">
+      <header class="theater-head">
+        <div><p class="eyebrow"><span class="bar"></span> GHOST Research Lab</p><h1 id="theater-title">Live inference theater</h1></div>
+        <div class="theater-control"><span class="theater-status" role="status" id="theater-status">WAITING FOR FEED</span><button type="button" data-expand="inference-theater">Fullscreen</button></div>
+      </header>
+      <div class="theater-toolbar">
+        <div class="theater-modes" role="group" aria-label="Inference views">
+          <button type="button" data-view="inference" aria-pressed="true">Live inference</button>
+          <button type="button" data-view="futures" aria-pressed="false">Forecast futures</button>
+          <button type="button" data-view="twin" aria-pressed="false">Thermal twin</button>
+          <button type="button" data-view="posterior" aria-pressed="false">Latent space</button>
+          <button type="button" data-view="compute" aria-pressed="false">Compute &amp; research</button>
+          <button type="button" data-view="validation" aria-pressed="false">Reality check</button>
+        </div>
+        <div class="theater-options">
+          <label id="theater-horizon-label">Horizon<select id="theater-horizon"><option value="1">+1 h</option><option value="3">+3 h</option><option value="6" selected>+6 h</option></select></label>
+          <label id="theater-scenario-label" hidden>Conditional branch<select id="theater-scenario"><option value="on">Show interrupted charge</option><option value="off">Observed condition only</option></select></label>
+          <label id="theater-twin-controls" hidden>Modeled time <output id="theater-twin-time">+6 h</output><input id="theater-time" type="range" min="0" max="24" value="24" aria-label="Steps of fifteen minutes"></label>
+        </div>
+      </div>
+      <div class="fabric-stage">
+        <canvas id="fabric-data" aria-hidden="true"></canvas><canvas id="fabric-motion" aria-hidden="true"></canvas>
+        <div class="fabric-labels"><span id="fabric-left">Tessie ingress</span><span id="fabric-center">Particle inference</span><span id="fabric-right">Forecast branches</span></div>
+        <dl class="fabric-rail" id="fabric-ingress"></dl>
+        <dl class="fabric-rail" id="fabric-output"></dl>
+        <div class="fabric-explain"><span id="fabric-legend"></span><a id="fabric-inspect" href="#live-landscape">Inspect forecast</a></div>
+      </div>
+      <div class="theater-channel">
+        <dl id="fabric-meta"></dl>
+        <div class="fabric-gpu"><span>GPU · sampled device load</span><canvas id="fabric-gpu-trace" aria-label="Recent whole-device utilization samples"></canvas><strong id="fabric-gpu-number">—</strong></div>
+      </div>
+      <div class="fabric-pulse"><h2>Signal log</h2><ol id="fabric-events"></ol></div>
+      <p class="fabric-status-line" id="fabric-reason"></p>
+    </section>
+    <div class="titlebar">
+      <div><p class="eyebrow"><span class="bar"></span> Thermal forecasting research</p><h2>Particle Intelligence instruments</h2></div>
+      <dl class="status-strip">
+        <div class="history"><dt>Historical research</dt><dd id="replay-status">Awaiting replay</dd></div>
+        <div class="shadow"><dt>Shadow forecasts</dt><dd>Research only</dd></div>
+        <div class="prospective"><dt>Prospective evidence</dt><dd id="prospective-status">Awaiting ledger</dd></div>
+      </dl>
+    </div>
+    <section id="live-landscape" class="science-section live-section">
+      <header class="section-title"><div><p class="eyebrow"><span class="bar"></span> Experimental · observation-driven</p><h2>Live probability landscape</h2></div><span id="live-status-tag" class="tag">CONNECTING</span></header>
+      <div class="live-toolbar toolbar">
+        <label>View<select id="live-mode"><option value="field">Probability field</option><option value="terrain">3D density terrain</option><option value="paths">Particle trajectories</option><option value="waterfall">Probability waterfall</option><option value="posterior">Weighted posterior</option></select></label>
+        <label>Horizon<select id="live-horizon"><option value="1">1 hour</option><option value="3">3 hours</option><option value="6" selected>6 hours</option></select></label>
+        <label>Forecast branch<select id="live-branch"><option value="base">Continue observed condition</option><option value="both" disabled>Compare charge interruption</option></select></label>
+        <button type="button" id="live-zoom-out" aria-label="Zoom out" disabled>−</button><button type="button" id="live-zoom-in" aria-label="Zoom in" disabled>+</button>
+        <button type="button" id="live-flat" aria-pressed="false" disabled>Flatten</button>
+        <button type="button" data-expand="live-landscape">Observation mode</button>
+      </div>
+      <p class="live-message" id="live-message" role="status">Waiting for the experimental worker handshake.</p>
+      <div class="live-layout">
+        <div class="live-main"><div class="viz-well live-field"><canvas id="live-canvas" aria-label="Latest GPU experimental thermal prediction"></canvas></div>
+          <div class="legend live-legend"><span class="teal">Tessie observations</span><span class="gold">Experimental mean</span><span class="blue">Latent paths</span><span class="median-key">Production · matched issue where available</span><span class="bands"><i></i><i></i><i></i>50 / 80 / 95% predictive intervals</span></div>
+        </div>
+        <div class="live-side">
+          <div class="viz-well live-pack"><canvas id="live-twin-canvas" aria-label="Conceptual uniform pack temperature"></canvas><span class="viz-label">Uniform reduced-order pack · conceptual geometry</span></div>
+          <div class="live-twin-controls"><label>State<select id="live-twin-mode"><option value="expected">Expected future</option><option value="measured">Last measured</option><option value="cold">Cold-side 2.5%</option><option value="warm">Warm-side 97.5%</option></select></label><label>Forecast time <output id="live-twin-time">+6h</output><input type="range" id="live-slider" min="0" max="24" value="24" aria-label="Forecast steps of fifteen minutes"></label></div>
+          <dl class="readouts" id="live-twin-data"></dl>
+        </div>
+      </div>
+      <div class="science-split equal live-proof">
+        <div class="science-data"><h3>Forecast and compute</h3><label class="live-threshold">Threshold °F<input type="number" id="live-threshold" min="-100" max="150" step=".5" value="45"></label><dl class="readouts" id="live-forecast-data"></dl></div>
+        <div class="science-data"><h3>Issued predictions and observed outcomes</h3><p class="caption" id="live-outcomes-message">Waiting for resolved measurements.</p><div class="table-wrap"><table><thead><tr><th>Issue / horizon</th><th>Measured</th><th>Particle</th><th>Actual − particle</th><th>95%</th><th>Production</th><th>Physical</th><th>Persistence</th></tr></thead><tbody id="live-outcomes"></tbody></table></div></div>
+      </div>
+    </section>
+    <div class="workstation">
+      <div class="main-stack">
+        <section class="instrument landscape" id="probability">
+          <header><div><p class="eyebrow">Historical visit replay</p><h2>Probability landscape</h2></div>
+            <div class="selectors">
+              <label>Condition<select id="scope"><option value="level1">Level 1 charging</option><option value="parked">Parked</option><option value="stopped">Plugged, stopped</option></select></label>
+              <label>Horizon<select id="horizon" disabled><option value="6">6 hours</option></select></label>
+            </div>
+          </header>
+          <div class="explorer toolbar">
+            <label>View<select id="land-mode"><option value="combined">Combined scientific view</option><option value="terrain">Probability terrain · 3D</option><option value="paths">Particle trajectories</option><option value="heat">Density heatmap</option><option value="models">Forecast comparison</option><option value="bands">Uncertainty envelope</option></select></label>
+            <label>Historical visit<select id="visit"><option value="">Representative checkpoint</option></select></label>
+            <button type="button" id="land-flatten" aria-pressed="false" disabled>Flatten</button><button type="button" id="land-zoom-out" aria-label="Zoom out" disabled>−</button><button type="button" id="land-zoom-in" aria-label="Zoom in" disabled>+</button>
+            <button type="button" data-expand="probability">Expand</button>
+          </div>
+          <p id="explorer-status" class="caption" aria-live="polite">Historical replay · live research status</p>
+          <div class="chart-meta"><span><i class="teal-dot"></i>Tessie history</span><span id="issue-stamp">Awaiting forecast issue</span><span>Probabilistic projection <span id="path-count"></span></span></div>
+          <div class="stage"><canvas id="landscape" aria-label="Historical Tessie temperatures, sampled trajectories, predictive probability, and forecast intervals"></canvas><canvas id="forecast-cursor" aria-hidden="true"></canvas><p class="empty" id="land-empty">Loading verified Tessie evidence…</p><canvas id="explorer-screen" aria-label="Archived forecast visualization" hidden></canvas></div>
+          <div class="legend"><span class="teal">Tessie readings</span><span class="gold">Weighted mean</span><span class="median-key">Weighted median</span><span class="blue">Sampled latent paths</span><span class="bands" aria-label="50, 80 and 95 percent forecast intervals"><i></i><i></i><i></i>50 / 80 / 95% intervals</span></div>
+          <footer id="land-caption">Forecast time is relative to the last assimilated measurement.</footer>
+        </section>
+        <div class="split">
+          <section class="instrument state"><header><div><p class="eyebrow">Inferred state at issue</p><h2>Posterior state space</h2></div><button id="projection" type="button" aria-pressed="false">Flatten</button></header>
+            <div class="stage"><canvas id="state" aria-label="Posterior sample colored by relative normalized weight"></canvas><p class="empty" id="state-empty">Waiting for filter posterior</p></div>
+            <div class="legend"><span class="weight-key">Lower → higher normalized weight</span><span id="state-count"></span></div>
+            <footer id="state-caption">Drag to rotate the projection.</footer>
+          </section>
+          <section class="instrument density"><header><div><p class="eyebrow" id="density-title">Conditional forecast</p><h2>Temperature density</h2></div><span class="value" id="median">—</span></header>
+            <div class="stage"><canvas id="density" aria-label="Weighted probability by temperature bin, with median, mean, and matched measurement"></canvas><p class="empty" id="density-empty">Waiting for forecast density</p></div>
+            <div class="legend"><span class="gold">Median</span><span class="median-key">Mean</span><span class="teal">Matched reading</span></div>
+            <footer id="density-caption">Weighted forecast probability per temperature bin</footer>
+          </section>
+        </div>
+        <section class="instrument performance"><header><div><p class="eyebrow">Retrospective scoring</p><h2>Prediction performance</h2></div><span class="tag" id="verification">AWAITING REPLAY</span></header>
+          <p id="cohort" class="caption">Waiting for checkpointed historical scoring.</p>
+          <div class="table-wrap"><table><thead><tr><th>Forecast</th><th>MAE</th><th>RMSE</th><th>Bias</th><th>50% coverage · width</th><th>80% coverage · width</th><th>95% coverage · width</th></tr></thead><tbody id="scores"></tbody></table></div>
+          <p class="caption">Bias is measured minus predicted. Counts are independent visits and UTC days.</p>
+          <div id="benchmarks" class="table-wrap"></div><p class="caption" id="sizing"></p>
+        </section>
+        <section class="instrument activity"><header><div><p class="eyebrow">Experiment queue &amp; evidence ledger</p><h2>Research activity</h2></div><span class="tag" id="queue">WAITING</span></header>
+          <dl class="readouts" id="research"></dl>
+          <div class="progress" id="checkpoints" hidden><div><span>Committed visit checkpoints</span><strong id="checkpoint-count"></strong></div><progress id="checkpoint-progress" aria-label="Committed visit checkpoints"></progress></div>
+          <ol id="events"><li class="pending-event">Waiting for research events.</li></ol>
+        <details>
+          <summary>Operator controls</summary>
+          <form id="controls">
+            <label>Research key<input name="key" type="password" autocomplete="off" required></label>
+            <label>Command<select name="command"><option value="pause">Pause</option><option value="resume">Resume</option><option value="cycle">Request cycle</option><option value="mode">Set compute mode</option><option value="priority">Set research priority</option><option value="limits">Set hardware limits</option></select></label>
+            <label id="mode-control" hidden>Mode<select name="mode"><option>CONTINUOUS</option><option>ECO</option><option>MAXIMUM</option><option>STANDBY</option></select></label>
+            <label id="priority-control" hidden>Priority<select name="priority"><option value="level1">Level 1</option><option value="parked">Parked</option><option value="stopped">Plugged, stopped</option><option value="cold_soak">Cold soak</option><option value="heating">Heating</option></select></label>
+            <div id="limit-control" hidden>
+              <label>GPU limit °F<input name="limit" type="number" min="122" max="167" step=".1" value="154.4"></label>
+              <label>Buffer MiB<input name="vram" type="number" min="32" max="512" value="128"></label>
+              <label>Power cap W (0 = auto)<input name="power" type="number" min="0" max="300" value="0"></label>
+              <label>Utility rate $/kWh<input name="cost" type="number" min="0" max="5" step=".001" value="0"></label>
+            </div>
+            <button type="submit">Queue command</button>
+          </form>
+          <p class="caption" id="control-feedback" aria-live="polite"></p>
+        </details>
+        </section>
+      </div>
+      <aside>
+        <section class="instrument reactor" id="reactor-panel"><header><div><p class="eyebrow">Desktop research worker</p><h2>Research reactor</h2></div><span class="tag" id="worker">WAITING</span></header>
+          <div class="stage"><canvas id="reactor" aria-hidden="true"></canvas><div id="reactor-label"><strong id="population">—</strong><small id="population-label">PARTICLES</small></div></div>
+          <div class="reactor-caption"><span id="reactor-reason">Waiting for the desktop worker</span><small>Decorative field · motion follows worker status</small></div>
+          <dl class="readouts" id="compute"></dl>
+        </section>
+        <section class="instrument gpu"><header><div><p class="eyebrow">Sampled whole-device load</p><h2>GPU telemetry</h2></div><span class="tag" id="gpu-state">WAITING</span></header>
+          <div id="gpu-traces">
+            <div class="trace"><div><span>Utilization</span><strong id="gpu-pct">—</strong></div><canvas id="gpu-util" aria-label="Rolling utilization"></canvas></div>
+            <div class="trace"><div><span>VRAM</span><strong id="gpu-mem">—</strong></div><canvas id="gpu-vram" aria-label="Rolling VRAM usage"></canvas></div>
+            <div class="trace"><div><span>Temperature</span><strong id="gpu-temp">—</strong></div><canvas id="gpu-thermal" aria-label="Rolling GPU temperature"></canvas></div>
+            <div class="trace"><div><span>Board power</span><strong id="gpu-power">—</strong></div><canvas id="gpu-watts" aria-label="Rolling board power"></canvas></div>
+            <div class="trace"><div><span>Core clock</span><strong id="gpu-clock">—</strong></div><canvas id="gpu-mhz" aria-label="Rolling core clock"></canvas></div>
+          </div>
+          <footer id="gpu-source">Waiting for desktop GPU telemetry</footer>
+          <dl class="readouts" id="hardware"></dl>
+        </section>
+        <section class="instrument diagnostics"><header><div><p class="eyebrow">Historical filter checkpoint</p><h2>Filter diagnostics</h2></div><span class="value" id="ess">—</span></header>
+          <meter id="ess-meter" min="0" max="1" value="0" aria-label="Effective sample size as a fraction of particle count"></meter>
+          <dl class="readouts" id="filter"></dl>
+        </section>
+      </aside>
+    </div>
+    <section class="science-section" id="thermal-twin">
+      <header class="section-title"><div><p class="eyebrow">Measured telemetry and inferred heat transfer</p><h2>Battery digital twin</h2></div><button type="button" data-expand="thermal-twin">Expand</button></header>
+      <div class="science-split">
+        <div class="viz-well twin-well"><canvas id="twin-screen" aria-label="Conceptual reduced-order pack thermal response"></canvas><span class="viz-label" id="twin-label">Conceptual reduced-order pack · uniform temperature</span></div>
+        <div class="science-data" id="twin-data"><div class="label-line"><span class="tag" id="twin-current">TESSIE</span><label>Replay horizon<select id="twin-hour"><option value="1">1 hour</option><option value="3">3 hours</option><option value="6" selected>6 hours</option></select></label></div><dl class="readouts" id="twin-measured"></dl><div class="section-divider">Historical forecast scenario</div><dl class="readouts" id="twin-model"></dl></div>
+      </div>
+    </section>
+    <section class="science-section" id="particle-evolution">
+      <header class="section-title"><div><p class="eyebrow">Sequential measurement updates</p><h2>Particle evolution laboratory</h2></div><div class="toolbar"><button type="button" id="assim-play" aria-pressed="false">Play observations</button><button type="button" data-expand="particle-evolution">Expand</button></div></header>
+      <div class="science-split equal">
+        <div class="viz-well"><canvas id="assim-screen" aria-label="Actual Tessie assimilation readings in the selected visit"></canvas><div class="viz-label" id="assim-label"></div></div>
+        <div class="viz-well"><canvas id="weight-screen" aria-label="Weighted posterior sample and coefficient spread"></canvas><div class="viz-label">Representative checkpoint · relative normalized weight</div></div>
+      </div>
+      <div class="viz-well ess-well"><canvas id="ess-history" aria-label="Final and minimum effective sample size across retained evaluation visits"></canvas><span class="viz-label">Teal · final ESS · amber · lowest pre-resample ESS · one point per archived visit</span></div>
+      <div class="inline-readouts"><dl class="readouts" id="evolution-data"></dl><p class="caption">Observation playback uses recorded timestamps in sequence. Retained diagnostics summarize the final posterior and minimum pre-resample ESS. Per-update weights and resampling timestamps are unavailable.</p></div>
+    </section>
+    <section class="science-section" id="uncertainty">
+      <header class="section-title"><div><p class="eyebrow">Predictive intervals and retrospective calibration</p><h2>Uncertainty and calibration</h2></div><button type="button" data-expand="uncertainty">Expand</button></header>
+      <div class="science-split equal">
+        <div class="viz-well"><canvas id="coverage-screen" aria-label="Nominal interval coverage against historically observed coverage"></canvas><div class="viz-label">Nominal vs observed coverage · same replay cohort</div></div>
+        <div class="viz-well"><canvas id="width-screen" aria-label="Interval widths by forecast horizon"></canvas><div class="viz-label">50% · 80% · 95% predictive interval width</div></div>
+      </div><p class="caption" id="uncertainty-caption"></p>
+    </section>
+    <section class="science-section" id="compute-center">
+      <header class="section-title"><div><p class="eyebrow">TITAN X instrumentation</p><h2>GPU computational science</h2></div><div class="toolbar"><label>Range<select id="gpu-range"><option value="60">Last minute</option><option value="3600" selected>Last hour</option><option value="21600">Last 6 hours</option><option value="86400">Last 24 hours</option><option value="604800">Last 7 days</option></select></label><button type="button" data-expand="compute-center">Expand</button></div></header>
+      <div class="science-split"><div class="viz-well tall"><canvas id="gpu-screen" aria-label="Time-aligned sampled GPU utilization, memory, temperature, board power and core clock"></canvas><span class="viz-label" id="gpu-window"></span></div><div class="science-data"><dl class="readouts" id="gpu-science-data"></dl><p class="caption">Utilization is whole-device telemetry. Kernel time, particle compute time and recorded batch wall time are separate fields from the last committed particle batch.</p></div></div>
+    </section>
+    <section class="science-section" id="model-arena">
+      <header class="section-title"><div><p class="eyebrow">Matched historical visits · frozen challengers</p><h2>Model competition arena</h2></div><div class="toolbar"><label>Method<select id="model-select"><option value="particle">Particle filter</option><option value="persistence">Persistence</option><option value="single_rate">Physical model</option><option value="median_residual">Physical + residual</option><option value="gap_ridge">Gradient-dependent</option></select></label><button type="button" data-expand="model-arena">Expand</button></div></header>
+      <div class="science-split"><div class="viz-well"><canvas id="models-screen" aria-label="Matched forecasts against measured targets"></canvas><span class="viz-label">Predicted / measured resolved endpoint temperatures</span></div><div class="science-data"><div id="arena-callout" class="insight"></div><dl class="readouts" id="arena-data"></dl></div></div>
+      <p class="caption" id="model-finding"></p>
+    </section>
+    <section class="science-section" id="errors">
+      <header class="section-title"><div><p class="eyebrow">Residual investigation · associations only</p><h2>Prediction error laboratory</h2></div><div class="toolbar"><label>Residual vs<select id="residual-axis"><option value="ambient">Ambient</option><option value="initial">Issue pack temperature</option><option value="power">Charging power</option><option value="hour">Horizon</option><option value="time">UTC hour of issue</option><option value="gap">Largest assimilation gap</option></select></label><button type="button" data-expand="errors">Expand</button></div></header>
+      <div class="science-split equal"><div class="viz-well"><canvas id="residual-screen" aria-label="Archived signed residual against the selected covariate"></canvas><span class="viz-label">Signed error = measured minus predicted</span></div><div class="viz-well"><canvas id="error-screen" aria-label="Historical error distribution"></canvas><span class="viz-label">Matched historical residual distribution</span></div></div><div id="residual-caption" class="caption"></div>
+    </section>
+    <section class="science-section" id="timeline">
+      <header class="section-title"><div><p class="eyebrow">Scientific operations · read-only inspection</p><h2>Research timeline &amp; pipeline</h2></div><button type="button" data-expand="timeline">Expand</button></header>
+      <div class="pipeline" id="pipeline"></div>
+      <div class="science-split equal ledger"><div><h3>Experiment directory</h3><label>Inspect experiment<select id="experiment-select"></select></label><dl class="readouts" id="experiment-data"></dl></div><div><h3>Recorded events</h3><label>Timeline filter<select id="timeline-filter"><option value="all">All evidence</option><option value="replay">Historical checkpoints</option><option value="desktop">Desktop activity</option><option value="prospective">Prospective outcomes</option></select></label><ol id="center-events"></ol></div></div>
+    </section>
+    <section class="science-section" id="progress">
+      <header class="section-title"><div><p class="eyebrow">Independent evidence and research throughput</p><h2>Scientific progress</h2></div><button type="button" data-expand="progress">Expand</button></header>
+      <div class="science-split"><div class="viz-well"><canvas id="progress-screen" aria-label="Prospective ledger error by day for a single generation and domain"></canvas><span class="viz-label" id="progress-label"></span></div><div class="science-data"><label>Prospective series<select id="progress-domain"></select></label><dl class="readouts" id="progress-data"></dl></div></div>
+    </section>
+    <section class="science-section" id="telemetry-center">
+      <header class="section-title"><div><p class="eyebrow">Source provenance · UTC day coverage</p><h2>Telemetry intelligence</h2></div><button type="button" data-expand="telemetry-center">Expand</button></header>
+      <div class="science-split"><div class="science-data"><div id="coverage-calendar" aria-label="Thirty-day observation coverage"></div><p class="caption" id="calendar-detail">Select a day to inspect stored Tessie readings and recovered observations.</p></div><div class="science-data"><dl class="readouts" id="coverage-data"></dl></div></div>
+    </section>
+  </main>
+</body>
+</html>

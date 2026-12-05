@@ -192,11 +192,16 @@ public final class NotificationCenter {
         boolean waiting = Double.isNaN(score) && Double.isNaN(packF) && Double.isNaN(currentSoc);
 
         String stateLabel = state == null ? "" : state.trim().toUpperCase(Locale.US);
+        if (updatedAt > 0 && System.currentTimeMillis() - updatedAt > 600_000L) {
+            stateLabel = "STALE";
+        }
         String title;
         if (offline) {
             title = "GHOST Winter • OFFLINE";
+        } else if ("STALE".equals(stateLabel)) {
+            title = "GHOST Winter • STALE TELEMETRY";
         } else if (!Double.isNaN(score)) {
-            title = "GHOST Winter • " + Math.round(score) + "/100" +
+            title = String.format(Locale.US, "GHOST Winter • %.1f/100", score) +
                     (stateLabel.isEmpty() ? "" : " " + stateLabel);
         } else {
             title = "GHOST Winter • MONITORING";
@@ -240,8 +245,8 @@ public final class NotificationCenter {
 
         String stamp = updatedAt > 0
                 ? new SimpleDateFormat("h:mm a", Locale.getDefault()).format(new Date(updatedAt))
-                : "not checked yet";
-        style.addLine(activity + " • " + (offline ? "Last good " : "Updated ") + stamp);
+                : "unavailable";
+        style.addLine(activity + " • " + "Observed " + stamp);
 
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(context, CHANNEL_STATUS)
