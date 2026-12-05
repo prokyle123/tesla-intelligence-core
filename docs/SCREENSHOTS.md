@@ -13,6 +13,7 @@ Browser captures of the running application use synthetic Tesla observations, wi
 - [Research Lab](images/v2-candidate/research-lab.webp)
 - [Living Intelligence Network](images/v2-candidate/living-network.webp)
 - [Ensemble inversion](images/v2-candidate/ensemble-inversion.webp)
+- [Android companion 0.9.6](images/companion/companion-v0.9.6-home.webp), captured with synthetic telemetry and cropped to exclude connection details
 
 ## Capturing and reviewing screenshots
 
