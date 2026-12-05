@@ -22,7 +22,7 @@ The Pi handles telemetry, history, inference, and dashboard serving on its own. 
 
 Use a **64-bit systemd host** running Debian or Raspberry Pi OS. Raspberry Pi 5 is the reference deployment. Linux x86-64 hosts can run the core and an ordinary CPU is enough for core operation. A TeslaMate MQTT broker provides live telemetry. Tessie provides live telemetry and historical reconciliation with account and endpoint access.
 
-After the [preview release](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.5) is available, run this from a sudo-enabled account in an interactive terminal.
+To install the [preview release](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.5), run this from a sudo-enabled account in an interactive terminal.
 
 ```bash
 installer=$(curl -fsSL https://github.com/prokyle123/tesla-intelligence-core/releases/download/v2.0.0-preview.5/install-ghost.sh) && bash -c "$installer" install-ghost.sh
@@ -34,7 +34,7 @@ The installer verifies the release archive against its SHA-256 manifest and guid
 
 The [Android companion guide](companion/android/README.md) covers configuration and building. Use a route to your own installation over a trusted private network or an authenticated HTTPS reverse proxy. The preview workflow builds the [Android 0.9.6 development APK](https://github.com/prokyle123/tesla-intelligence-core/releases/download/v2.0.0-preview.5/Tesla-Intelligence-Core-Companion-v0.9.6-debug.apk). Updating an installed APK requires a matching signing certificate.
 
-Wear OS source, pairing, and a Galaxy Watch7 APK are pending verification for this release.
+Wear OS source, pairing, and a Galaxy Watch7 APK are pending verification. See [wireless ADB setup](docs/WEAR_OS.md) for a development watch.
 
 ## Dashboard gallery
 

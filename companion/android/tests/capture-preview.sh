@@ -41,4 +41,18 @@ render() {
   return 1
 }
 render morning 'CURRENT WINTER|WINTER READINESS' docs/images/companion/companion-v0.9.6-home.png
-render neural4 'Neural Command Atlas' docs/images/companion/companion-v0.9.6-neural.png
+# The neural panel animates continuously, so UIAutomator may never report idle.
+adb shell am force-stop "$app"
+adb shell am start -W -n "$app/.MainActivity" --es tic_local http://10.0.2.2:8766 --es tic_view neural4
+for _ in {1..30}; do
+  if grep -Eq 'GET /\?companion=1&view=neural4 HTTP/1.1" 200' "$work/http.log" &&
+     grep -Fq 'GET /api/v4/neural/status HTTP/1.1" 200' "$work/http.log"; then
+    break
+  fi
+  sleep 1
+done
+grep -Eq 'GET /\?companion=1&view=neural4 HTTP/1.1" 200' "$work/http.log"
+grep -Fq 'GET /api/v4/neural/status HTTP/1.1" 200' "$work/http.log"
+adb shell pidof "$app"
+sleep 5
+adb exec-out screencap -p > docs/images/companion/companion-v0.9.6-neural.png
