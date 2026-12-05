@@ -34,6 +34,8 @@ The installer verifies the release archive against its SHA-256 manifest and guid
 
 The [Android companion guide](companion/android/README.md) covers configuration and building. Use a route to your own installation over a trusted private network or an authenticated HTTPS reverse proxy. The preview workflow builds the [Android 0.9.6 development APK](https://github.com/prokyle123/tesla-intelligence-core/releases/download/v2.0.0-preview.5/Tesla-Intelligence-Core-Companion-v0.9.6-debug.apk). Updating an installed APK requires a matching signing certificate.
 
+<img src="docs/images/companion/companion-v0.9.6-home.webp" width="280" alt="Android companion 0.9.6 displaying Winter Readiness with synthetic telemetry">
+
 Wear OS source, pairing, and a Galaxy Watch7 APK are pending verification. See [wireless ADB setup](docs/WEAR_OS.md) for a development watch.
 
 ## Dashboard gallery
