@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh duration-aware preconditioning evidence each hour
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+Unit=ghost-preconditioning-shadow.service
+
+[Install]
+WantedBy=timers.target

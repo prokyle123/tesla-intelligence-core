@@ -1,0 +1,7 @@
+.network-fabric { --research:#d9a5ff; border-top-color:#71cddd; }
+.network-stage { height:clamp(570px,calc(100vh - 345px),790px); background:#070d1c; }
+.network-head { background:radial-gradient(ellipse at 20% 0,#1a3a55,transparent 58%),radial-gradient(ellipse at 91% 100%,#291c48,transparent 60%),#0d172b; }
+.network-tools label { min-width:105px; }
+.network-fabric:fullscreen .network-stage { height:max(590px,76vh); }
+#network-status { border:1px solid #385f73; border-radius:4px; padding:6px 8px; }
+@media(max-width:720px){.network-stage{height:550px}.network-tools label{min-width:0}.network-head h1{font-size:32px}}

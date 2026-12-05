@@ -26,7 +26,7 @@ jobs:
           python-version: '3.12'
 
       - name: Compile Python source
-        run: python -m compileall -q ghost_tesla_ai
+        run: python -m compileall -q ghost_tesla_ai optional-intelligence research-worker
 
       - name: Validate shell scripts
         run: |
@@ -39,7 +39,7 @@ jobs:
           grep -q 'prokyle123/tesla-intelligence-core.git' install.sh
           ! grep -R 'prokyle123/ghost-tesla-ai' --exclude-dir=.git --exclude=smoke.yml .
 
-      - name: v1 package completeness
+      - name: Source package completeness
         run: python3 scripts/release_preflight.py --strict
 
       - name: Portable evaluator and trip regression tests
@@ -51,6 +51,7 @@ jobs:
       - name: Verify published screenshots are real review-approved assets
         run: |
           sha256sum --check docs/images/v1.sha256
+          sha256sum --check docs/images/v2-candidate.sha256
           python3 - <<'PY'
           from pathlib import Path
           files=sorted(Path("docs/images/v1").glob("v1-*.webp"))

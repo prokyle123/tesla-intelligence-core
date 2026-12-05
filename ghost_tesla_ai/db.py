@@ -308,6 +308,26 @@ CREATE TABLE IF NOT EXISTS neural_v4_governor_events (
 );
 CREATE INDEX IF NOT EXISTS idx_neural_v4_governor_events ON neural_v4_governor_events(generation,ts DESC);
 
+CREATE TABLE IF NOT EXISTS tessie_state_counters (
+  telemetry_id INTEGER PRIMARY KEY REFERENCES telemetry(id),
+  measured_at REAL NOT NULL,
+  lifetime_energy_used_counter REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS tessie_battery_measurements (
+  car_id TEXT NOT NULL,
+  measured_at REAL NOT NULL,
+  first_received_at REAL NOT NULL,
+  last_enriched_at REAL NOT NULL,
+  state_telemetry_id INTEGER REFERENCES telemetry(id),
+  lifetime_energy_used_counter REAL,
+  payload TEXT NOT NULL,
+  PRIMARY KEY(car_id, measured_at)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS tessie_collection_diagnostics (
+  id INTEGER PRIMARY KEY,
+  started_at REAL NOT NULL,
+  detail TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS system_state (
   key TEXT PRIMARY KEY,
   value TEXT,

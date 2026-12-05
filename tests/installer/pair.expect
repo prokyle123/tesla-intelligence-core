@@ -1,0 +1,22 @@
+#!/usr/bin/expect -f
+set timeout 180
+set fingerprint [lindex $argv 0]
+spawn bash /opt/tic-fixture/scripts/pair_worker.sh pi
+set pi $spawn_id
+expect -re {(ssh-ed25519 [A-Za-z0-9+/=]+)}
+set key $expect_out(1,string)
+expect -exact "Desktop hostname or IP"
+spawn bash /opt/tic-fixture/scripts/pair_worker.sh desktop
+set desktop $spawn_id
+expect -exact "Paste the Pi pairing public key"
+send -- "$key\r"
+expect eof
+set result [wait -i $desktop]
+if {[lindex $result 3] != 0} { exit 4 }
+set spawn_id $pi
+send -- "127.0.0.1\r"
+expect -exact "Desktop SHA256 fingerprint"
+send -- "$fingerprint\r"
+expect eof
+set result [wait -i $pi]
+exit [lindex $result 3]

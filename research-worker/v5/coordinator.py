@@ -138,10 +138,14 @@ def schedule_window_study(con, source, now):
 def execute_remote(target, request, timeout=20, on_accept=None):
     if not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.@-]{0,127}', target):
         raise ValueError('invalid SSH target')
-    options = ('-oBatchMode=yes', '-oStrictHostKeyChecking=yes', '-oConnectTimeout=3',
-               '-oClearAllForwardings=yes', '-oRequestTTY=no')
+    options = ['-oBatchMode=yes', '-oStrictHostKeyChecking=yes', '-oConnectTimeout=3',
+               '-oClearAllForwardings=yes', '-oRequestTTY=no']
+    ssh_config = os.environ.get('GHOST_RESEARCH_SSH_CONFIG')
+    if ssh_config:
+        options.extend(('-F', ssh_config))
+    command = os.environ.get('GHOST_WORKER_SSH_COMMAND', 'ghost-research-lab')
     # Cap disk and heap use even if an enrolled worker sends an invalid response.
-    with subprocess.Popen(['ssh', *options, target, os.environ.get('GHOST_WORKER_SSH_COMMAND', 'ghost-research-lab')],
+    with subprocess.Popen(['ssh', *options, target, command],
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL) as process:
         timed_out = threading.Event()
@@ -158,18 +162,39 @@ def execute_remote(target, request, timeout=20, on_accept=None):
             process.stdin.write(worker.canonical(request))
             process.stdin.close()
             if on_accept:
-                notice=process.stdout.readline(512)
-                if json.loads(notice)!={'event':'accepted','job':worker.digest(request['job'])}:
+                notice = process.stdout.readline(512)
+                if not notice:
+                    check_remote_exit(process, timed_out)
+                    raise ValueError('remote worker sent no acknowledgement')
+                try:
+                    acknowledgement = json.loads(notice)
+                except (ValueError, UnicodeError):
+                    raise ValueError('remote worker sent malformed acknowledgement') from None
+                if acknowledgement != {'event':'accepted','job':worker.digest(request['job'])}:
                     raise ValueError('invalid worker acknowledgement')
                 on_accept()
-            response = worker.read_message(process.stdout)
-            if process.wait() or timed_out.is_set():
-                raise ValueError('remote worker failed')
-            return response
+            raw = process.stdout.read(worker.LIMIT + 1)
+            if len(raw) > worker.LIMIT:
+                raise ValueError('remote response exceeds protocol limit')
+            check_remote_exit(process, timed_out)
+            if not raw:
+                raise ValueError('remote worker sent no response')
+            try:
+                return json.loads(raw)
+            except (ValueError, UnicodeError):
+                raise ValueError('remote worker sent malformed JSON') from None
         finally:
             timer.cancel()
             if process.poll() is None:
                 process.kill()
+
+
+def check_remote_exit(process, timed_out):
+    status = process.wait()
+    if timed_out.is_set():
+        raise TimeoutError('remote worker exceeded its deadline')
+    if status:
+        raise ValueError(f'remote worker exited with status {status}')
 
 
 def run_one(con, now, target):

@@ -12,4 +12,6 @@ Tesla Intelligence Core is released under the [MIT License](../LICENSE). The rel
 | Eclipse Paho MQTT | Optional TeslaMate input | [EPL-2.0 or EDL-1.0](https://github.com/eclipse-paho/paho.mqtt.python/blob/master/LICENSE.txt) |
 | llama.cpp | Optional locally installed inference runtime | [MIT](https://github.com/ggml-org/llama.cpp/blob/master/LICENSE) |
 
+The Android build redistributes the Gradle 8.9 wrapper under the [Apache License 2.0](https://github.com/gradle/gradle/blob/v8.9.0/LICENSE).
+
 NVIDIA drivers and CUDA are separately installed under NVIDIA terms. For GGUF, Qwen, or other optional model files, review the license and provenance of the specific artifact you install. This release does not redistribute weights, GPU drivers, or an inference binary. The generated PTX source used by the research worker is part of the project source.

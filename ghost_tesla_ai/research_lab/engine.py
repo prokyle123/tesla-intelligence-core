@@ -5,19 +5,23 @@ import hashlib
 import fcntl
 import json
 import math
+import os
 from pathlib import Path
 import random
 import signal
+import socket
 import sqlite3
 import statistics
 import time
 
 if __package__:
     from . import archive
+    from . import particle, particle_jobs, thermal_fit
 else:
     import archive
+    import particle, particle_jobs, thermal_fit
 
-GPU_KINDS = ('simulation', 'sensitivity')
+GPU_KINDS = ('simulation', 'sensitivity', 'thermal_fit', 'particle')
 
 MODES = {'STANDBY': (0, 0), 'ECO': (20,40), 'CONTINUOUS': (60,85), 'MAXIMUM': (90,100)}
 SCOPES = ('parked', 'stopped', 'level1', 'heating', 'cold_soak')
@@ -26,6 +30,7 @@ SCENARIOS = {'unplugged_passive':'parked','stopped_passive':'stopped',
              'charge_complete_passive':'complete','charging_passive':'level1'}
 DEFAULT = {'mode':'CONTINUOUS','paused':False,'limit_c':68,'vram_mb':128,'power_ceiling_w':0,'rate_kwh':0.0,'priority':'stopped'}
 VERSION = '1.0.0'
+DESKTOP_RELEASE = '2026.12.02.2'
 STEPS = 48
 BATCH = 1024
 BATCH_MULTIPLIER = {'ECO':1,'CONTINUOUS':2,'MAXIMUM':4}
@@ -42,9 +47,10 @@ OBJECTIVES = {
     'heating':'Stress-test heater input uncertainty and pack inertia under low ambient temperatures.',
     'cold_soak':'Examine low-ambient boundary conditions, residual heat decay and sheltered/exposed sensitivity.',
 }
-SCHEMA = """
+SCHEMA = particle_jobs.SCHEMA + """
 CREATE TABLE IF NOT EXISTS config(id INTEGER PRIMARY KEY CHECK(id=1),data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS requests(id TEXT PRIMARY KEY, at REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS inference_leases(token TEXT PRIMARY KEY, expires REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS evidence(id TEXT PRIMARY KEY, scope TEXT NOT NULL, label TEXT NOT NULL,
  issue REAL NOT NULL, target REAL NOT NULL, resolved REAL NOT NULL, session TEXT NOT NULL, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, kind TEXT NOT NULL, scope TEXT NOT NULL, objective TEXT NOT NULL,
@@ -265,6 +271,8 @@ def plan(db,now):
             payload = {'label':label,'sessions':len(rows),'ids':[[row['id'] for row in part] for part in split]}
             enqueue(db,'replay',scope,identity(payload['ids']),payload,priority,len(split[-1]),now)
     plan_archive(db,now)
+    plan_thermal_fits(db,now)
+    particle_jobs.plan(db,now)
 
 
 def ingest_archive(db, manifests, now):
@@ -308,6 +316,30 @@ def plan_archive(db, now):
     db.execute('''INSERT OR IGNORE INTO jobs
        (id,kind,scope,objective,priority,dataset,config,created,total) VALUES(?,'sensitivity',?,?,?,?,?,?,?)''',
        (key,item['scope'],objective,priority,dataset,encode(cfg),now,cost))
+
+
+def plan_thermal_fits(db,now):
+    for row in db.execute('''SELECT a.* FROM archive_datasets a WHERE a.id=(
+        SELECT b.id FROM archive_datasets b WHERE a.scope=b.scope AND a.label=b.label
+        ORDER BY b.last_end DESC,b.id LIMIT 1)'''):
+        item=json.loads(row['data'])
+        split=thermal_fit.partitions(item)
+        if not split:
+            continue
+        previous=db.execute('''SELECT max(a.last_end) FROM jobs j JOIN archive_datasets a ON j.dataset=a.id
+                          WHERE j.kind='thermal_fit' AND a.scope=? AND a.label=?''',
+                            (row['scope'],row['label'])).fetchone()[0]
+        if previous is not None and sum(r[0]>previous for r in item['rows'])<archive.NEW_VISITS:
+            continue
+        key=identity([thermal_fit.POLICY,row['id']])
+        cfg={'policy':thermal_fit.POLICY,'label':row['label'],'partition_sizes':list(map(len,split))}
+        error=statistics.median(abs(r[2]-r[-1]) for r in split[0])
+        priority=65+min(15,round(error*4))+(5 if row['scope']=='level1' else 0)
+        db.execute('''INSERT OR IGNORE INTO jobs
+           (id,kind,scope,objective,priority,dataset,config,created,total)
+           VALUES(?,'thermal_fit',?,?,?,?,?,?,?)''',
+                   (key,row['scope'],'Optimize thermal dynamics against persistence on independent visits.',
+                    priority,row['id'],encode(cfg),now,thermal_fit.CANDIDATES))
 
 
 def metrics(errors, inside=None):
@@ -523,7 +555,7 @@ def select(db,settings,now):
         (now,settings['priority'])).fetchone()
 
 
-def run_batch(db,job,settings,probe,runner,now,*,batch_limit=None):
+def run_batch(db,job,settings,probe,runner,now,*,batch_limit=None,particle_step=None):
     with db:
         update=db.execute("""UPDATE jobs SET state='running',started=COALESCE(started,?)
             WHERE id=? AND done=?""",(now,job['id'],job['done']))
@@ -536,6 +568,23 @@ def run_batch(db,job,settings,probe,runner,now,*,batch_limit=None):
         if job['kind']=='replay':
             completion,result,backend=job['total'],replay(db,job),'CPU'
             record=None
+        elif job['kind']=='particle':
+            completion=job['done']+1
+            data=particle_jobs.batch(db,job,particle_step)
+            backend=data['execution']['backend']
+            result=None
+            record=(job['id'],job['done'],1,now,None,encode(data))
+        elif job['kind']=='thermal_fit':
+            manifest=json.loads(db.execute('SELECT data FROM archive_datasets WHERE id=?',
+                                          (job['dataset'],)).fetchone()[0])
+            train,_,_=thermal_fit.partitions(manifest)
+            path_limit=batch_limit or BATCH
+            completion=min(job['total'],job['done']+max(1,min(64,path_limit//(2*len(train)))))
+            data,count=thermal_fit.batch(manifest,job['done'],completion,probe['gpu'],
+                                         settings['vram_mb'],runner,reference_paths)
+            backend='CUDA'
+            result=None
+            record=(job['id'],job['done'],count,now,None,encode(data))
         else:
             limit=batch_limit if batch_limit is not None else BATCH*BATCH_MULTIPLIER[settings['mode']]
             completion=min(job['total'],job['done']+limit)
@@ -572,6 +621,22 @@ def run_batch(db,job,settings,probe,runner,now,*,batch_limit=None):
             if record:
                 db.execute('INSERT INTO batches VALUES(?,?,?,?,?,?)',(*record[:4],seconds,record[5]))
             finished=completion==job['total']
+            if finished and job['kind']=='particle':
+                records=[json.loads(row[0]) for row in db.execute(
+                    'SELECT data FROM batches WHERE job=? ORDER BY offset',(job['id'],))]
+                result=particle.report(records)
+                result['finding']=job['objective']
+            if finished and job['kind']=='thermal_fit':
+                records=[json.loads(row[0]) for row in db.execute(
+                    'SELECT data FROM batches WHERE job=? ORDER BY offset',(job['id'],))]
+                best={}
+                for batch in records:
+                    for family,candidate in batch['best'].items():
+                        best[family]=min(best.get(family,candidate),candidate)
+                result=thermal_fit.report(manifest,{family:choice[1] for family,choice in best.items()})
+                result['execution']={**data['execution'],'batches':len(records),
+                    'kernel_seconds':sum(r['execution']['kernel_seconds'] for r in records),
+                    'max_cpu_disagreement_f':max(r['execution']['max_cpu_disagreement_f'] for r in records)}
             if finished and job['kind']=='sensitivity':
                 records=[json.loads(row[0]) for row in db.execute(
                     'SELECT data FROM batches WHERE job=? ORDER BY offset',(job['id'],))]
@@ -594,14 +659,23 @@ def run_batch(db,job,settings,probe,runner,now,*,batch_limit=None):
             if updated.rowcount!=1:
                 raise RuntimeError('checkpoint changed during execution')
             if finished:
-                event(db,now,'desktop worker','Simulation completed' if record else 'Replay evaluated',
-                      f'{completion} paths on CUDA' if record else result['finding'],job['id'])
+                if job['kind']=='particle':
+                    event(db,now,'particle worker','Particle study completed',result['finding'],job['id'])
+                elif job['kind']=='thermal_fit':
+                    event(db,now,'desktop worker','Thermal search evaluated',result['finding'],job['id'])
+                else:
+                    event(db,now,'desktop worker','Simulation completed' if record else 'Replay evaluated',
+                          f'{completion} paths on CUDA' if record else result['finding'],job['id'])
                 if result['decision']=='PROSPECTIVE_EVIDENCE_REQUIRED':
                     event(db,now,'governance intake','Shadow evidence required',
                           'Published a reproducible replay candidate for external prospective validation',job['id'])
         print(encode({'event':'checkpoint','job':job['id'],'backend':backend,'completed':completion,
                       'total':job['total'],'seconds':round(seconds,6),'at':now+seconds}),flush=True)
         return seconds
+    except particle.YieldToInference:
+        with db:
+            db.execute("UPDATE jobs SET state='queued' WHERE id=? AND done=?",(job['id'],job['done']))
+        return 0
     except (OSError,ValueError,RuntimeError,ArithmeticError,AttributeError) as error:
         attempts=job['attempts']+1
         with db:
@@ -641,8 +715,25 @@ def next_batch_size(mode,count,seconds):
     return count
 
 
+def notify_watchdog():
+    address = os.environ.get('NOTIFY_SOCKET')
+    if not address:
+        return
+    if address.startswith('@'):
+        address = '\0' + address[1:]
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as client:
+            client.settimeout(.25)
+            client.sendto(b'WATCHDOG=1', address)
+    except OSError:
+        # The service manager enforces the deadline if it stops receiving pulses.
+        pass
+
+
 def worker(path):
-    from . import hardware
+    import gpu_lease
+    import hardware
+    from particle_cuda import CUDAParticles
     stop=False
     def halt(*_):
         nonlocal stop
@@ -651,9 +742,10 @@ def worker(path):
         signal.signal(sig,halt)
     since=time.time()
     check_after=probe_after=next_batch=0
+    watchdog_after=0
     resources={}
     limits={mode:BATCH*multiplier for mode,multiplier in BATCH_MULTIPLIER.items()}
-    with closing(hardware.CUDAPaths()) as cuda, closing(connect(path)) as db:
+    with closing(hardware.CUDAPaths()) as cuda, closing(CUDAParticles()) as particles, closing(connect(path)) as db:
         recover(db,since)
         while not stop:
             now=time.time()
@@ -674,9 +766,11 @@ def worker(path):
             if settings['paused'] or mode=='STANDBY':
                 record_state(db,now,since,'standby','Manual pause' if settings['paused'] else 'Standby mode',resources,sample=sample)
             elif job is None:
-                record_state(db,now,since,'idle','No new scientific task qualifies',resources,sample=sample)
+                record_state(db,now,since,'idle',particle_jobs.idle_reason(db),resources,sample=sample)
             else:
                 blocked=hardware.admission(resources,settings,MODES[settings['mode']]) if job['kind'] in GPU_KINDS else None
+                if job['kind'] in GPU_KINDS and gpu_lease.active(db,now):
+                    blocked='Enrolled inference lease'
                 if job['kind'] in GPU_KINDS and now>=next_batch and not blocked and not sample:
                     # Recheck competing processes immediately before launching.
                     resources=hardware.snapshot()
@@ -689,13 +783,39 @@ def worker(path):
                 else:
                     record_state(db,now,since,'active',job['objective'],resources,sample=sample)
                     limit=limits[mode]
-                    elapsed=run_batch(db,job,settings,resources,cuda.paths,now,batch_limit=limit)
                     if job['kind'] in GPU_KINDS:
-                        if elapsed and job['total']-job['done']>=limit:
+                        try:
+                            with gpu_lease.slot(path):
+                                if gpu_lease.active(db,time.time()):
+                                    record_state(db,now,since,'throttled','Enrolled inference lease',resources,sample=False)
+                                    continue
+                                try:
+                                    def step(*inputs):
+                                        if gpu_lease.active(db,time.time()):
+                                            raise particle.YieldToInference
+                                        return particles.step(*inputs,gpu=resources['gpu'],budget_mib=settings['vram_mb'])
+                                    elapsed=run_batch(db,job,settings,resources,cuda.paths,now,batch_limit=limit,particle_step=step)
+                                finally:
+                                    particles.close()
+                                    cuda.close()
+                        except BlockingIOError:
+                            time.sleep(.15)
+                            continue
+                    else:
+                        elapsed=run_batch(db,job,settings,resources,cuda.paths,now,batch_limit=limit)
+                    if job['kind'] in GPU_KINDS:
+                        if not elapsed:
+                            limits[mode]=max(BATCH,limit//2)
+                        elif job['kind']=='thermal_fit' or job['total']-job['done']>=limit:
                             limits[mode]=next_batch_size(mode,limit,elapsed)
                         duty=MODES[mode][1]/100
-                        next_batch=time.time()+max(1,elapsed*(1/duty-1))
-            time.sleep(2)
+                        next_batch=time.time()+max(.03 if job['kind']=='particle' else 1,elapsed*(1/duty-1))
+            monotonic_now=time.monotonic()
+            if monotonic_now>=watchdog_after:
+                notify_watchdog()
+                watchdog_after=monotonic_now+20
+            particle_active=job is not None and job['kind']=='particle' and not settings['paused'] and mode!='STANDBY' and not blocked
+            time.sleep(min(.2,max(.03,next_batch-time.time())) if particle_active else 2)
 
 
 def energy(db,now,start):
@@ -717,7 +837,7 @@ def display_state(db,now):
     stamp=db.execute('SELECT * FROM heartbeat').fetchone()
     hardware=db.execute('SELECT at,data FROM telemetry ORDER BY at DESC LIMIT 144').fetchall()
     jobs=[]
-    for row in db.execute("""SELECT * FROM jobs ORDER BY
+    for row in db.execute("""SELECT * FROM jobs WHERE kind NOT IN ('thermal_fit','particle') ORDER BY
             CASE state WHEN 'running' THEN 0 WHEN 'queued' THEN 1 ELSE 2 END,created DESC LIMIT 70"""):
         item=dict(row)
         for key in ('config','result'):
@@ -742,28 +862,42 @@ def display_state(db,now):
             samples[scope]={**envelope(batches),'job':job['id'],'completed':job['done'],
                             'total':job['total'],'config':json.loads(job['config']),
                             'backend':job['backend'],'horizon_hours':12}
-    counts=dict(db.execute("""SELECT state,count(*) FROM jobs GROUP BY state""").fetchall())
-    sums=db.execute('SELECT COALESCE(sum(paths),0),COALESCE(sum(seconds),0) FROM batches').fetchone()
+    counts=dict(db.execute("""SELECT state,count(*) FROM jobs WHERE kind NOT IN ('thermal_fit','particle') GROUP BY state""").fetchall())
+    searches=[]
+    for row in db.execute("""SELECT * FROM jobs WHERE kind='thermal_fit' ORDER BY
+            CASE state WHEN 'running' THEN 0 WHEN 'queued' THEN 1 ELSE 2 END,created DESC LIMIT 32"""):
+        item=dict(row)
+        item['config']=json.loads(item['config'])
+        item['result']=json.loads(item['result']) if item['result'] else None
+        searches.append(item)
+    sums=db.execute("""SELECT COALESCE(sum(paths),0),COALESCE(sum(seconds),0)
+                    FROM batches b JOIN jobs j ON b.job=j.id WHERE j.kind NOT IN ('thermal_fit','particle')""").fetchone()
     start_today=int(now//DAY)*DAY
     # Month and day are both reported in UTC.
     import calendar
     start_month=calendar.timegm(time.strptime(time.strftime('%Y-%m-01',time.gmtime(now)),'%Y-%m-%d'))
-    today=db.execute('SELECT COALESCE(sum(paths),0) FROM batches WHERE at>=?',(start_today,)).fetchone()[0]
+    today=db.execute("""SELECT COALESCE(sum(paths),0) FROM batches b JOIN jobs j ON b.job=j.id
+                     WHERE b.at>=? AND j.kind NOT IN ('thermal_fit','particle')""",(start_today,)).fetchone()[0]
     replayed=db.execute("SELECT count(*) FROM jobs WHERE state='completed' AND kind='replay'").fetchone()[0]
     fits=db.execute("SELECT count(*) FROM jobs WHERE state='completed' AND kind='replay' AND json_type(result,'$.residual_f') IN ('integer','real')").fetchone()[0]
     candidates=db.execute("""SELECT count(*) FROM jobs WHERE state='completed' AND kind='replay'
                  AND json_extract(result,'$.decision')='PROSPECTIVE_EVIDENCE_REQUIRED'""").fetchone()[0]
     latest=db.execute('SELECT max(finished) FROM jobs').fetchone()[0]
-    last=db.execute('SELECT at,paths,seconds,data FROM batches ORDER BY at DESC LIMIT 1').fetchone()
+    last=db.execute("""SELECT b.at,b.paths,b.seconds,b.data FROM batches b JOIN jobs j ON b.job=j.id
+                       WHERE j.kind NOT IN ('thermal_fit','particle') ORDER BY b.at DESC LIMIT 1""").fetchone()
     last_batch=None if not last else {'at':last['at'],'rate':last['paths']/last['seconds'],
                     **json.loads(last['data'])['execution']}
-    return {'engine_version':VERSION,'worker':dict(stamp) if stamp else {},
+    return {'engine_version':VERSION,'desktop_release':DESKTOP_RELEASE,'worker':dict(stamp) if stamp else {},
             'settings':settings,'targets':MODES[settings['mode']],
             'hardware':[{'at':r['at'],**json.loads(r['data'])} for r in reversed(hardware)],
-            'jobs':jobs,'counts':counts,'paths_total':sums[0],'paths_today':today,
+            'jobs':jobs,'counts':counts,'thermal_searches':searches,
+            'paths_total':sums[0],'paths_today':today,
             'runtime_seconds':db.execute('SELECT COALESCE(sum(runtime),0) FROM jobs').fetchone()[0],
             'simulation_runtime_seconds':sums[1],'replays':replayed,'model_fits':fits,'candidates':candidates,
+            'particle':particle_jobs.dashboard(db),
             'archive_protocol':1,
+            'inference_lease_protocol':1,
+            'inference_lease':bool(db.execute('SELECT 1 FROM inference_leases WHERE expires>? LIMIT 1',(now,)).fetchone()),
             'archive_ids':[row[0] for row in db.execute('''SELECT a.id FROM archive_datasets a WHERE a.id=(
                 SELECT b.id FROM archive_datasets b WHERE b.scope=a.scope AND b.label=a.label
                 ORDER BY b.last_end DESC,b.id LIMIT 1) ORDER BY a.scope,a.label''')],
@@ -781,7 +915,7 @@ def main():
     if args.action=='work':
         work(args.db)
     else:
-        from . import hardware
+        import hardware
         gpu=hardware.snapshot()
         reason=hardware.admission(gpu,DEFAULT,MODES['CONTINUOUS'])
         if reason:

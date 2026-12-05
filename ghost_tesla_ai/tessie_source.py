@@ -1,7 +1,6 @@
 from __future__ import annotations
 import json
 import math
-import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -92,8 +91,7 @@ class TessieClient:
             with urllib.request.urlopen(req, timeout=(timeout or config.TESSIE_TIMEOUT_SECONDS)) as r:
                 raw = r.read().decode('utf-8', 'replace')
         except urllib.error.HTTPError as e:
-            body = e.read().decode('utf-8', 'replace')[:500]
-            raise TessieError(f'HTTP {e.code}: {body or e.reason}') from e
+            raise TessieError(f'Tessie returned HTTP {e.code}') from e
         except urllib.error.URLError as e:
             raise TessieError(f'network error: {e.reason}') from e
         try:
@@ -114,7 +112,7 @@ class TessieClient:
         if self.vin:
             selected = next((v for v in vehicles if isinstance(v, dict) and str(v.get('vin','')).upper() == self.vin.upper()), None)
             if selected is None:
-                raise TessieError(f'Configured VIN {self.vin} was not returned by Tessie')
+                raise TessieError('The selected vehicle was not returned by Tessie')
         else:
             selected = next((v for v in vehicles if isinstance(v, dict) and v.get('vin')), vehicles[0])
             if isinstance(selected, dict):
@@ -200,8 +198,11 @@ def parse_state(state_payload: Any, battery_payload: Any = None, vin: str = '',
         elif charge_label in {'charging', 'stopped', 'complete', 'completed', 'starting'}:
             plugged = True
 
+    timestamp = source_timestamp(state_payload)
+    battery_payload = _unwrap(battery_payload)
+    battery_timestamp = source_timestamp(battery_payload)
     batt_temp = None
-    if battery_payload is not None:
+    if timestamp is not None and timestamp == battery_timestamp:
         batt_temp = _num(_recursive_find(battery_payload, {'battery_temperature','battery_temp','pack_temperature','pack_temp','temperature_c'}))
     if batt_temp is None:
         batt_temp = _num(_recursive_find(state_payload, {'battery_temperature','battery_temp','pack_temperature','pack_temp'}))
@@ -214,9 +215,8 @@ def parse_state(state_payload: Any, battery_payload: Any = None, vin: str = '',
     if batt_temp is None and module_min is not None and module_max is not None:
         batt_temp = (module_min + module_max) / 2.0
 
-    timestamp = source_timestamp(state_payload)
     if require_timestamp and timestamp is None:
-        raise TessieError('Historical Tessie observation lacks a source timestamp')
+        raise TessieError('Tessie observation lacks a source timestamp')
 
 
     raw_state = _first(state_payload, [('state',), ('status',), ('vehicle_state','state')])
@@ -225,7 +225,7 @@ def parse_state(state_payload: Any, battery_payload: Any = None, vin: str = '',
     sample = {
         # Use the vehicle's own timestamp when available. This prevents cached
         # asleep-state responses from creating fake minute-by-minute training rows.
-        'ts': timestamp or time.time(),
+        'ts': timestamp,
         'source': 'tessie_api',
         'car_id': vin or 'tessie',
         'state': _normalize_state(raw_state),
@@ -279,5 +279,11 @@ def parse_state(state_payload: Any, battery_payload: Any = None, vin: str = '',
         'sentry_mode': _bool(_first(state_payload, [('vehicle_state','sentry_mode'), ('sentry_mode',)])),
     }
     sample['_vehicle_timestamp'] = timestamp
+    sample['_battery_timestamp'] = battery_timestamp
+    # The source does not declare a unit. Keep this separate from the legacy kWh field.
+    sample['_lifetime_energy_counter'] = _num(_first(state_payload, [
+        ('charge_state', 'lifetime_energy_used'), ('lifetime_energy_used',),
+        ('vehicle_state', 'lifetime_energy_used')]))
+    sample['_battery_payload'] = battery_payload
     sample['raw_json'] = json.dumps({'state': state_payload, 'battery': battery_payload}, separators=(',', ':'), default=str)
     return sample

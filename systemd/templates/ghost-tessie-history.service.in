@@ -1,0 +1,17 @@
+[Unit]
+Description=Reconcile Tessie history with immutable live observations
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=__GHOST_USER__
+Group=__GHOST_GROUP__
+WorkingDirectory=/opt/ghost-tesla-ai
+EnvironmentFile=/etc/ghost-tesla-ai/ghost.env
+ExecStart=/opt/ghost-tesla-ai/venv/bin/python -B -m ghost_tesla_ai.tessie_reconcile
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/ghost-tesla-ai
+UMask=0077
+TimeoutStartSec=12min

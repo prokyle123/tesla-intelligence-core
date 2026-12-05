@@ -5,13 +5,18 @@ plugins {
 android {
     namespace 'com.ghost.tesla.mobile'
     compileSdk 35
+    buildToolsVersion "35.0.0"
 
     defaultConfig {
         applicationId 'com.ghost.tesla.mobile'
         minSdk 26
         targetSdk 35
-        versionCode 21
-        versionName '0.9.5'
+        versionCode 22
+        versionName '0.9.6'
+    }
+
+    buildFeatures {
+        buildConfig true
     }
 
     buildTypes {

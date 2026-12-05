@@ -122,6 +122,8 @@ def _historical_commute_guard(distance_mi, departure_ts, car_id, now):
         return {'status':'UNAVAILABLE','count':0,'reason':type(exc).__name__}
 
 def _next_departure(profile,now):
+    from .departure_learning import next_local_departure
+
     schedule={}
     if config.DEPARTURE_LEARNING_ENABLED:
         try:
@@ -144,9 +146,7 @@ def _next_departure(profile,now):
         except Exception:
             minute=None
     if minute is None:return None,source,schedule
-    lt=time.localtime(now); midnight=time.mktime((lt.tm_year,lt.tm_mon,lt.tm_mday,0,0,0,lt.tm_wday,lt.tm_yday,lt.tm_isdst)); dep=midnight+minute*60
-    if dep<=now+5*60:dep+=86400
-    return dep,source,schedule
+    return next_local_departure(now,minute),source,schedule
 
 def _confidence(profile,dyn):
     parts=[]
@@ -291,6 +291,10 @@ def current_readiness(now:float|None=None, weather_hours=None, *, latest=None, t
     status='LEARNING'
     reasons=[]
     if dep is None:reasons.append('No stable departure routine learned yet.')
+    elif trajectory.model == 'unavailable':
+        reasons.append(thermal_basis)
+    elif not now < dep <= now+thermal_trajectory.HORIZON:
+        reasons.append('The next departure is outside the supported 36-hour thermal forecast window.')
     if profile.get('samples',0)<3:reasons.append('More first-drive events are needed for commute learning.')
     if arrival is not None:
         if arrival<config.READINESS_MIN_ARRIVAL_SOC:status='LOW MARGIN';reasons.append(f'Learned commute profile projects arrival near {arrival:.0f}% SOC.')

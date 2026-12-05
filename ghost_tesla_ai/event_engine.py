@@ -123,8 +123,8 @@ def _odometer_discontinuity(previous, row, event_type):
     return event_type != 'drive' or odometer_interval(previous, row) is None
 
 
-def extract_events(rows):
-    observations = list(preferred_observations(rows))
+def extract_events(rows, *, preselected=False):
+    observations = list(rows if preselected else preferred_observations(rows))
     max_gap = config.EVENT_MAX_GAP_MINUTES * 60
     current = []
     current_label = None

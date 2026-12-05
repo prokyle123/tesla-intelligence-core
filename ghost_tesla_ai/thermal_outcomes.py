@@ -28,7 +28,16 @@ CREATE TABLE IF NOT EXISTS thermal_issues (
 );
 CREATE INDEX IF NOT EXISTS thermal_issues_due ON thermal_issues(status,window_end);
 CREATE INDEX IF NOT EXISTS thermal_issues_cohort ON thermal_issues(car,scenario,band,resolved_at);
+CREATE TABLE IF NOT EXISTS thermal_outcome_corrections (
+    issue_id INTEGER PRIMARY KEY REFERENCES thermal_issues(id),
+    corrected_at REAL NOT NULL, method TEXT NOT NULL,
+    previous TEXT NOT NULL, corrected TEXT NOT NULL
+);
 """
+
+LIVE_SOURCE_REPAIR_IDS = (412, 401, 407, 413, 402, 408, 405, 411, 417)
+DISPOSITION_FIELDS = ('status', 'reason', 'actual_f', 'actual_at', 'resolved_at',
+                      'signed_error_f', 'absolute_error_f')
 
 
 def open_ledger(path=None):
@@ -131,7 +140,7 @@ def issue(store, live, row, curve, cards, *, weather_metadata=None, benchmarks=N
 def outcome(live, forecast):
     start, issue_time, end = (forecast[name] for name in ('observed_at', 'issued_at', 'window_end'))
     rows = live.execute(f"""SELECT {','.join(thermal.FIELDS)},raw_json FROM telemetry
-        WHERE car_id=? AND ts BETWEEN ? AND ? ORDER BY ts""",
+        WHERE car_id=? AND source='tessie_api' AND ts BETWEEN ? AND ? ORDER BY ts""",
         (forecast['car'], start, end+TARGET_TOLERANCE)).fetchall()
     targets = [row for row in rows if row['ts'] > issue_time and abs(row['ts']-end) <= TARGET_TOLERANCE]
     if not start <= issue_time < end or not rows or rows[0]['ts'] != start or not targets:
@@ -176,6 +185,36 @@ def resolve(store, live, now):
         store.executemany("""UPDATE thermal_issues SET status=?,reason=?,actual_f=?,actual_at=?,
             resolved_at=?,signed_error_f=?,absolute_error_f=? WHERE id=? AND status='PENDING'""", results)
     return len(results)
+
+
+def correct_live_source_outcomes(store, live, now):
+    """Record the reviewed December 2 corrections in one idempotent transaction."""
+    corrected = []
+    with store:
+        store.execute('BEGIN IMMEDIATE')
+        for issue_id in LIVE_SOURCE_REPAIR_IDS:
+            if store.execute('SELECT 1 FROM thermal_outcome_corrections WHERE issue_id=?',
+                             (issue_id,)).fetchone():
+                continue
+            row = store.execute('SELECT * FROM thermal_issues WHERE id=?', (issue_id,)).fetchone()
+            if (row is None or row['status'] != 'EXCLUDED'
+                    or row['reason'] != 'observed operating-state transition'
+                    or row['label'] not in ('h1', 'h3', 'h6', 'departure')
+                    or row['window_end'] + 1200 > now):
+                raise ValueError(f'Unexpected original disposition for thermal issue {issue_id}')
+            actual, observed, reason = outcome(live, row)
+            if actual is None:
+                raise ValueError(f'Thermal issue {issue_id} failed live-source verification: {reason}')
+            signed = actual - json.loads(row['predictions'])['served'][1]
+            result = ('SCORED', reason, actual, observed, now, signed, abs(signed))
+            previous = {key: row[key] for key in DISPOSITION_FIELDS}
+            store.execute('INSERT INTO thermal_outcome_corrections VALUES(?,?,?,?,?)',
+                          (issue_id, now, 'verified-live-source-v1', json.dumps(previous),
+                           json.dumps(dict(zip(DISPOSITION_FIELDS, result)))))
+            store.execute("""UPDATE thermal_issues SET status=?,reason=?,actual_f=?,actual_at=?,
+                resolved_at=?,signed_error_f=?,absolute_error_f=? WHERE id=?""", (*result, issue_id))
+            corrected.append(issue_id)
+    return corrected
 
 
 def independent(rows):

@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-echo "Tesla Intelligence Core updater preserves /etc/ghost-tesla-ai and /var/lib/ghost-tesla-ai."
-exec bash "$ROOT/install.sh" "$@"
+case "${1:-}" in
+  --stage) exec bash "$ROOT/install.sh" "$@" ;;
+  --rollback) exec sudo /usr/bin/python3 "$ROOT/scripts/manage_release.py" rollback ;;
+  '') exec sudo /usr/bin/python3 "$ROOT/scripts/manage_release.py" upgrade --source "$ROOT" ;;
+  *) echo 'Usage: update.sh [--stage DIRECTORY | --rollback]' >&2; exit 2 ;;
+esac

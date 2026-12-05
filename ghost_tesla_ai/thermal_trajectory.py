@@ -18,6 +18,16 @@ PASSIVE = {
 }
 COOLING = frozenset(PASSIVE) - {'passive_level1'}
 HEAT_FLAGS = ('battery_heater_on', 'preconditioning', 'climate_on')
+UNAVAILABLE_REASONS = {
+    'recently_driven': 'Passive pack forecasts resume with fresh parked telemetry after the one-hour post-drive hold.',
+    'stale': 'A fresh vehicle sample is required for a pack forecast.',
+    'sleeping': 'The vehicle is asleep. A pack forecast requires fresh, verified parked telemetry.',
+    'driving': 'The vehicle is driving. The passive pack model requires a verified parked state.',
+    'active_battery_heating': 'Battery heating is active and has no qualified forecast for this state.',
+    'cabin_conditioning': 'Cabin conditioning is active and has no qualified forecast for this state.',
+    'charging_other': 'The current charging state has no qualified pack forecast.',
+    'unknown': 'The current vehicle state or its source timestamp could not be verified for a pack forecast.',
+}
 FIELDS = ('ts', 'source', 'state', 'speed_kmh', 'shift_state', 'plugged_in',
           'charging_state', 'charger_power_kw', 'charge_input_kw', 'charger_voltage',
           'battery_level', 'charge_limit_soc', 'battery_temp_c', 'outside_temp_c',
@@ -46,12 +56,12 @@ def timestamp_verified(row):
         return False
 
 
-def classify(row, now=None):
+def classify(row, now=None, *, research_history=False):
     """Return the observed state. A passive label requires explicit corroboration."""
     stamp = number(row['ts'])
     if stamp is None or (now is not None and not -30 <= now - stamp <= MAX_AGE):
         return 'stale'
-    if row['source'] != 'tessie_api':
+    if row['source'] != 'tessie_api' and not (research_history and row['source']=='tessie_history'):
         return 'unknown'
     state = str(row['state'] or '').strip().lower()
     shift = str(row['shift_state'] or '').strip().upper()
@@ -272,7 +282,7 @@ def build(row, now, hourly, *, prefer_persistence=False):
     else:
         k, count = retention(now, row['car_id']) if state in PASSIVE and pack is not None else (None, 0)
     model, generation = 'unavailable', '5.1'
-    source = 'Waiting for fresh verified parked telemetry or a qualified operating-state model'
+    source = UNAVAILABLE_REASONS.get(state, 'The current verified sample has no pack temperature.')
     if state in PASSIVE and pack is not None:
         model, generation = 'persistence', '5.1-persistence'
         source = 'Pack persistence for '+scenario.replace('_', ' ')

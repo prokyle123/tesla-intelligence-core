@@ -1,0 +1,19 @@
+[Unit]
+Description=Optional local model bridge for Tesla Intelligence
+After=network-online.target
+ConditionPathExists=/etc/ghost-tesla-ai/intelligence.env
+
+[Service]
+User=__GHOST_USER__
+Group=__GHOST_GROUP__
+WorkingDirectory=/opt/ghost-tesla-ai/optional-intelligence/app
+EnvironmentFile=/etc/ghost-tesla-ai/intelligence.env
+ExecStart=/opt/ghost-tesla-ai/venv/bin/python -B llm_bridge.py --port 8895
+Restart=on-failure
+Nice=15
+NoNewPrivileges=true
+ProtectSystem=strict
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -13,7 +13,6 @@ from unittest.mock import patch
 
 from flask import Flask
 from ghost_tesla_ai.research_lab import archive, archive_models, bridge, engine, hardware, pi_archive, routes, sync
-from ipaddress import IPv4Address
 
 
 class LabTests(unittest.TestCase):
@@ -284,35 +283,34 @@ class LabTests(unittest.TestCase):
         @app.get('/')
         def home():
             return '<div class="tabs"></div><section>Winter layout</section></body>'
-        tail={'REMOTE_ADDR':str(IPv4Address(0x64400001))}
+        local={'REMOTE_ADDR':'127.0.0.1'}
         outside={'REMOTE_ADDR':'192.0.2.30'}
         key=self.dir/'operator.key'
         key.write_text('aa'*32)
-        with patch.object(routes,'enrolled_peer',return_value=True),patch.object(routes,'ADMIN_KEY',key),              patch.object(routes.sync,'ROOT',self.dir),app.test_client() as client:
+        with patch.object(routes,'ADMIN_KEY',key),              patch.object(routes.sync,'ROOT',self.dir),app.test_client() as client:
             self.assertEqual(client.get('/api/research-lab',environ_overrides=outside).status_code,404)
-            self.assertEqual(client.get('/api/research-lab',environ_overrides=tail).status_code,200)
-            self.assertEqual(client.get('/api/research-lab',environ_overrides=tail,
+            self.assertEqual(client.get('/api/research-lab',environ_overrides=local).status_code,200)
+            self.assertEqual(client.get('/api/research-lab',environ_overrides=local,
                                         headers={'X-GHOST-Funnel-Authenticated':'1'}).status_code,404)
             self.assertNotIn(b'Research Lab',client.get('/',environ_overrides=outside).data)
-            content=client.get('/',environ_overrides=tail).data
+            content=client.get('/',environ_overrides=local).data
             self.assertIn(b'Research Lab',content)
             self.assertIn(b'<section>Winter layout</section>',content)
             form={'action':'mode','value':'MAXIMUM'}
-            self.assertEqual(client.post('/api/research-lab/control',json=form,environ_overrides=tail).status_code,403)
+            self.assertEqual(client.post('/api/research-lab/control',json=form,environ_overrides=local).status_code,403)
             headers={'Origin':'http://localhost','X-GHOST-Research-Key':'aa'*32}
             self.assertEqual(client.post('/api/research-lab/control',json=form,headers=headers,
-                                         environ_overrides=tail).status_code,202)
-        with patch.object(routes,'enrolled_peer',return_value=False),app.test_client() as client:
-            self.assertEqual(client.get('/api/research-lab',environ_overrides=tail).status_code,404)
+                                         environ_overrides=local).status_code,202)
+
 
     def test_admin_command_reaches_desktop_and_round_trips_ack(self):
         app=Flask(__name__)
         app.register_blueprint(routes.bp)
         secret=self.dir/'operator'
         secret.write_text('fe'*32)
-        location={'REMOTE_ADDR':str(IPv4Address(0x64400001))}
+        location={'REMOTE_ADDR':'127.0.0.1'}
         connection=lambda _,payload:bridge.exchange(self.db,payload,self.now)
-        with patch.object(routes,'enrolled_peer',return_value=True),patch.object(routes,'ADMIN_KEY',secret), \
+        with patch.object(routes,'ADMIN_KEY',secret), \
              patch.object(routes.sync,'ROOT',self.dir),patch.object(sync,'ROOT',self.dir), \
              patch.object(sync,'LEDGER',self.dir/'missing'),patch.object(sync,'pi_evidence',return_value={}), \
              patch.object(sync,'remote',side_effect=connection),app.test_client() as client:

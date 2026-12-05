@@ -1,6 +1,7 @@
 name: companion-screenshots
 
 on:
+  workflow_call:
   workflow_dispatch:
   push:
     branches: [main]
@@ -18,7 +19,7 @@ permissions:
 jobs:
   screenshots:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v4
@@ -29,12 +30,13 @@ jobs:
           java-version: '17'
 
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
+
+      - name: Install the pinned Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build companion
         working-directory: companion/android
-        run: gradle --no-daemon :app:assembleDebug
+        run: ./gradlew --no-daemon :app:assembleDebug
 
       - name: Enable KVM
         run: |
@@ -83,7 +85,9 @@ jobs:
                     elif path == "/api/v3/events":
                         self._json({"summary": {}, "routine": {}, "events": []})
                     elif path == "/api/v3/winter":
-                        self._json({})
+                        self._json({"status": "WAITING", "state": "WAITING", "score": None,
+                                    "score_available": False, "forecast": [], "timeline": [],
+                                    "action": "Synthetic preview. Waiting for vehicle telemetry."})
                     elif path == "/api/status":
                         self._json({"error": "ci demo intentionally omits runtime telemetry"}, 503)
                     elif path.startswith("/api/v4/neural/"):
@@ -92,7 +96,7 @@ jobs:
                         self.send_error(404)
 
                 def log_message(self, fmt, *args):
-                    pass
+                    super().log_message(fmt, *args)
 
             ThreadingHTTPServer(("0.0.0.0", 8766), Handler).serve_forever()
             PY
@@ -104,18 +108,20 @@ jobs:
             adb shell am force-stop com.ghost.tesla.mobile
             adb shell am start -n com.ghost.tesla.mobile/.MainActivity --es tic_local http://10.0.2.2:8766 --es tic_view morning
             sleep 9
-            adb exec-out screencap -p > docs/images/companion/companion-v050-home.png
+            adb shell pidof com.ghost.tesla.mobile
+            grep -q "GET /api/v3/winter" /tmp/tic-demo-http.log
+            adb exec-out screencap -p > docs/images/companion/companion-v0.9.6-home.png
 
             adb shell am force-stop com.ghost.tesla.mobile
             adb shell am start -n com.ghost.tesla.mobile/.MainActivity --es tic_local http://10.0.2.2:8766 --es tic_view neural4
             sleep 7
-            adb exec-out screencap -p > docs/images/companion/companion-v050-neural.png
+            adb exec-out screencap -p > docs/images/companion/companion-v0.9.6-neural.png
 
             adb shell am force-stop com.ghost.tesla.mobile
             adb shell pm clear com.ghost.tesla.mobile
             adb shell am start -n com.ghost.tesla.mobile/.MainActivity --ez tic_settings true
             sleep 3
-            adb exec-out screencap -p > docs/images/companion/companion-v050-connector.png
+            adb exec-out screencap -p > docs/images/companion/companion-v0.9.6-connector.png
 
       # Keep generated screenshots reviewable rather than pushing to main.
       - name: Upload screenshots for review
@@ -125,6 +131,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           path: |
-            docs/images/companion/companion-v050-home.png
-            docs/images/companion/companion-v050-neural.png
-            docs/images/companion/companion-v050-connector.png
+            docs/images/companion/companion-v0.9.6-home.png
+            docs/images/companion/companion-v0.9.6-neural.png
+            docs/images/companion/companion-v0.9.6-connector.png

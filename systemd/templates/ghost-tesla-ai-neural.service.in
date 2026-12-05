@@ -6,7 +6,7 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 User=__GHOST_USER__
-Group=__GHOST_USER__
+Group=__GHOST_GROUP__
 WorkingDirectory=/opt/ghost-tesla-ai
 Environment=PYTHONPATH=/opt/ghost-tesla-ai
 Environment=GHOST_TORCH_THREADS=4

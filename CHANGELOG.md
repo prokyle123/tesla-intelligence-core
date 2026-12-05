@@ -1,13 +1,23 @@
 # Changelog
 
-## Unreleased — guided V2 preview installer (preview.3 development)
+## 2.0.0-preview.5
 
-- Integrate the published preview.2 Pi and optional desktop source into main.
-- Default remote bootstrap now downloads main instead of silently cloning v1.
-- Guided fresh install with source choice, hidden token/password entry, optional history, automatic verified memory/briefings and research timers.
-- Refuse existing installations, keep advanced integrations opt-in, require a regular sudo-enabled user, and validate service startup and dashboard health.
-- Stable v1 remains available at its tag. Independent hardware and upgrade validation still open; no stable release or new tag is implied.
+- Added guided and unattended release-asset installs, dashboard and service health checks, and isolated Tessie and TeslaMate acceptance.
+- Reconciled production departure availability, post-drive holds, daylight-saving anchors, and score history behavior.
+- Made the Android 0.9.6 build reproducible with a pinned Gradle wrapper and explicit stale and unavailable readiness.
+- Packaged the V7.1 research interface and optional restricted desktop worker. Research output remains under shadow governance.
 
+
+## 2.0.0 candidate — December 3, 2026
+
+Changes since the published v2.0.0-preview.2.
+
+- **Telemetry and history** · Strict live-source forecast outcome resolution, historical movement-conflict safeguards, provider timestamp qualification, independent supplemental measurements and same-timestamp enrichment. Lifetime-energy counters use unit-neutral storage. Collection diagnostics, reconciliation request logs and revisits are bounded.
+- **Winter Readiness** · Pack retention and Level 1 context flow through qualified thermal trajectories with weather provenance, charging completion and departure context. Existing approval data remains host-local. The deployed correction resolved eligibility for nine previously excluded outcomes without distributing the private correction ledger.
+- **Learning and calibration** · Historical evidence selection prefers overlapping verified live readings. Production and shadow forecasts remain distinct. Duration-aware preconditioning records independent heating windows of 1, 3, 5, 10, 15, 20 and 30 minutes and tracks post-heating observations separately. Predictive accuracy remains unestablished.
+- **Research** · V7 particle code supports sequential Monte Carlo and conditional futures, archived replay, thermal sensitivity, checkpointed work and optional CUDA. Ensemble Kalman Inversion investigates physical parameters, full trajectories and charging heat bias on development cohorts. SMC² is a separate CPU prototype. Neither computation throughput nor a retrospective score qualifies an experimental model for promotion.
+- **Visualization** · The V7.1 Computational Intelligence Platform, Living Intelligence Network and Live Inference Theater display computation events, conditional forecast traces, and ensemble checkpoints. Hardware diagnostics come from worker data when an enrolled worker is reachable.
+- **Release engineering** · Guided profiles and telemetry discovery, dedicated service account, loopback dashboards, portable systemd templates for reconciliation and preconditioning, restricted worker enrollment, and private configuration and SQLite backups. The core keeps learning while the optional worker is unavailable.
 
 ## v2.0.0-preview.2 — Adaptive Intelligence & Autonomous Research (2026-12-01)
 

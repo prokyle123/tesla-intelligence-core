@@ -8,15 +8,15 @@ For the in-car use case, see **[Tesla in-car browser access](TESLA_BROWSER.md)**
 
 ## Option 1: private Tailscale access
 
-This is the simplest remote approach.
+Keep the core listener on loopback. If the Pi and phone are enrolled in the same tailnet, publish the local service over private HTTPS.
 
-Install/connect Tailscale on the Pi, then access:
-
-```text
-http://TAILSCALE_IP:8766
+```bash
+sudo tailscale serve --bg http://127.0.0.1:8766
 ```
 
-That route stays inside your tailnet.
+Copy the HTTPS URL printed by Serve into the app's private route. Restrict access in your tailnet policy to the devices or users who need the dashboard. See the [Tailscale Serve reference](https://tailscale.com/docs/reference/tailscale-cli/serve).
+
+For a single machine with SSH access, use `ssh -N -L 8766:127.0.0.1:8766 user@core-host` and open `http://127.0.0.1:8766` on that client.
 
 ## Option 2: public Tailscale Funnel + PIN gateway
 

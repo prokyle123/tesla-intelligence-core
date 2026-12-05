@@ -1,175 +1,43 @@
-# Architecture
-
-Tesla Intelligence Core is split into independent pieces so live collection/dashboard work is not blocked by heavier learning jobs.
-
-The public project name is **Tesla Intelligence Core**. Internal package and service identifiers retain the original `ghost` naming for compatibility.
-
-## High-level flow
+# Architecture and evidence
 
 ```mermaid
 flowchart LR
-    T[Tessie] --> C[Collector]
-    M[TeslaMate MQTT] --> C
-    C --> DB[(SQLite)]
-    DB --> EV[Event Intelligence]
-    DB --> ML[Classical Models]
-    DB --> NN[PyTorch GRU]
-    EV --> DEP[Departure Learning]
-    EV --> TH[Thermal / Charge / Trip Evidence]
-    ML --> P[Forecast Layer]
-    NN --> P
-    DEP --> P
-    TH --> P
-    P --> R[Winter Readiness]
-    R --> W[Dashboard/API]
+    T[Tessie API] --> C[Live telemetry collector]
+    T --> H[Historical reconciliation]
+    C --> E[Timestamp and provenance qualification]
+    H --> E
+    E --> P[Production forecast and approved models]
+    P --> W[Winter Readiness]
+    P --> F[Issue-time forecast ledger]
+    E --> F
+    E --> R[Research scheduler and evidence transfer]
+    R --> A[Optional Linux CPU or CUDA worker]
+    A --> M[Experimental particle and inversion models]
+    M --> S[Scientific validation and shadow archive]
+    F --> S
+    S --> G[Governance and explicit approval]
+    G -. reviewed production approval .-> P
+    E --> B[Deterministic evidence briefing]
+    B --> I[Optional local or remote LLM commentary]
+    B --> D[Dashboard briefing]
+    I --> D
 ```
 
-## Collector
+The primary host owns the telemetry store, issued forecasts, outcome matching, and production approvals. Historical imports reconcile sampling gaps and retain source labels. A provider measurement time, reception time, and supplemental measurement time can describe different events. Qualification uses measurement provenance and operating conditions.
 
-`ghost-tesla-ai-collector.service`
+The research worker receives a bounded evidence exchange over SSH. The Pi verifies the desktop host key. An enrolled public key on the desktop runs a restricted exchange command. Work and receipts are checkpointed independently of production serving. Disconnection leaves the core running. The installed V7.1 desktop code includes CPU replay, optional CUDA particle and inversion workloads, and a cooperative lease for inference integrations that use it. SMC² is a CPU research prototype.
 
-Responsibilities:
-- read the configured source;
-- normalize telemetry;
-- avoid obvious duplicate cached Tessie samples;
-- write telemetry into SQLite.
+| Evidence | Meaning |
+| --- | --- |
+| Measured observation | A reported sensor value with its own timestamp and source. |
+| Inferred thermal state | A modeled state or parameter consistent with assumptions and observations. |
+| Conditional forecast | A frozen forecast with explicit operating, weather, or charging assumptions. |
+| Retrospective development result | Replay against data that already exists, including internal chronological holdouts. |
+| Prospective validation | A prior immutable issue matched to a later independently qualified observation. |
+| Approved production model | A model eligible for serving under an explicit governance decision and its supported conditions. |
 
-Supported source paths in the public installer:
-- Tessie API;
-- TeslaMate MQTT.
+No experiment can approve itself. An inference briefing summarizes verified evidence separately from forecast generation. The evidence brief remains available if the model runtime disconnects or commentary is rejected.
 
-## SQLite history
+## Scientific limits
 
-Default:
-
-```text
-/var/lib/ghost-tesla-ai/ghost_ai.sqlite3
-```
-
-The database is the persistent local history used by downstream event extraction and learning.
-
-## Event intelligence
-
-`ghost-tesla-ai-intelligence.timer`
-
-A scheduled intelligence cycle extracts higher-level evidence from raw telemetry, including drive/charging/thermal context.
-
-The point of the event layer is to reason about meaningful periods instead of treating every sample as an isolated row.
-
-## Departure learning
-
-Departure timing is learned from observed drive starts.
-
-A configured `EXPECTED_DEPARTURE` is a fading prior, not a permanent override.
-
-The learner is designed to:
-- recognize repeated routine timing;
-- retain secondary/random trips as useful evidence;
-- avoid letting occasional ad-hoc drives dominate the recurring commute pattern;
-- expose both schedule confidence and next-trip probability.
-
-## Classical models
-
-Scikit-learn models provide baseline prediction paths for supported targets.
-
-Model generations are stored independently rather than blindly replacing prior artifacts.
-
-## Neural engine
-
-The PyTorch GRU learns temporal behavior from sequences.
-
-The neural path is separated from live serving work so training can be CPU-intensive without making the dashboard unusable.
-
-The broader workflow includes:
-- current serving generation;
-- challenger/shadow generation;
-- audit/truth evidence;
-- promotion logic;
-- rollback-oriented governor state.
-
-## Prediction audit / Truth Lab
-
-Predictions are only useful if they are compared with later observations.
-
-The audit layer records enough context to evaluate model behavior against later truth data rather than only displaying a forecast and forgetting it.
-
-## Winter readiness
-
-Winter Readiness is an operational interpretation layer.
-
-It combines:
-- current vehicle state;
-- learned schedule context;
-- projected SOC;
-- projected pack thermal state;
-- evidence quality;
-- learned trip/thermal behavior.
-
-The readiness score is **not the same thing as model accuracy**.
-
-If readiness is below 100, the dashboard exposes **Winter Readiness Limiters** rather than hiding the deduction.
-
-## Dashboard/API
-
-`ghost-tesla-ai-web.service`
-
-Default:
-
-```text
-0.0.0.0:8766
-```
-
-Flask serves the dashboard and APIs.
-
-## Remote access
-
-Private access can use LAN or Tailscale directly on `8766`.
-
-Optional public access is intentionally separated:
-
-```text
-Tailscale Funnel
-  -> 127.0.0.1:8777
-  -> PIN gateway
-  -> 127.0.0.1:8766
-```
-
-The PIN gateway is not a replacement for a full enterprise identity layer, but it prevents the intended Funnel setup from exposing the raw dashboard directly.
-
-## Runtime separation
-
-Code:
-
-```text
-/opt/ghost-tesla-ai
-```
-
-Config/secrets:
-
-```text
-/etc/ghost-tesla-ai
-```
-
-History/models:
-
-```text
-/var/lib/ghost-tesla-ai
-```
-
-Keeping runtime state outside the repository/code directory lets normal updates replace application code without intentionally deleting learned state.
-
-## Research Lab preview data flow
-
-```mermaid
-flowchart LR
-  T[Vehicle telemetry] --> P[Pi local history]
-  P --> F[Pi production forecasts]
-  P --> V[Pi verified outcome ledger]
-  V --> R[Pi chronological shadow replay]
-  R --> D[Optional authenticated CUDA worker]
-  D --> B[Pi receipt and history ledger]
-  R --> B
-  B --> G[Independent validation and operator approval]
-```
-
-The Pi owns the vehicle history, forecast issuance and governance. Experiments reuse immutable, session-separated cohorts and qualify on evidence. Repeated sensitivity jobs need materially new evidence. Earlier retrospective partitions fit the candidates and calibrate intervals. The final holdout scores the frozen candidates. Prospective review requires predictions frozen at issue time and actual outcomes measured later.
+Simple persistence or retention baselines may outperform complex experiments. Compute throughput measures execution and GPU work may take longer than CPU work for small workloads. Overnight accuracy and uncertainty calibration need additional independent outcomes. Duration-aware preconditioning collects evidence and learns in shadow mode at 1, 3, 5, 10, 15, 20, and 30 minutes, with separate post-heating observations. Its predictive accuracy is unestablished. Ensemble inversion remains development-only. Vehicle sleep, provider caching, API limits, and missing or misaligned timestamps can suppress eligible forecasts.

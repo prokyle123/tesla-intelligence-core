@@ -1,0 +1,72 @@
+name: Publish v2.0.0-preview.5
+
+on:
+  push:
+    branches: [release/v2-preview.5]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regressions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: |
+          set -euo pipefail
+          python -m compileall -q ghost_tesla_ai optional-intelligence research-worker
+          python scripts/check_public_exposure.py
+          sha256sum --check docs/images/v2-candidate.sha256
+          python scripts/release_preflight.py --strict
+          for script in install.sh update.sh uninstall.sh scripts/*.sh tests/installer/*.sh; do bash -n "$script"; done
+          GHOST_AI_ENV_FILE=/dev/null python -m unittest discover -s tests
+  installer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [tessie, mqtt]
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/installer/debian_systemd.sh ${{ matrix.source }}
+  android:
+    uses: ./.github/workflows/companion-android.yml
+  android-emulator:
+    uses: ./.github/workflows/companion-screenshots.yml
+  publish:
+    needs: [regressions, installer, android]
+    if: github.repository == 'prokyle123/tesla-intelligence-core' && github.ref == 'refs/heads/release/v2-preview.5'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/build-release.sh "$RUNNER_TEMP/release"
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-development-apk
+          path: ${{ runner.temp }}/release
+      - name: Publish immutable prerelease assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v2.0.0-preview.5
+          test "$(cat VERSION)" = "${tag#v}"
+          cd "$RUNNER_TEMP/release"
+          test -f Tesla-Intelligence-Core-Companion-v0.9.6-debug.apk
+          sha256sum *.tar.gz install-ghost.sh RELEASE-NOTES.md *.apk > SHA256SUMS
+          sha256sum --strict --check SHA256SUMS
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Existing release retained."
+            exit 0
+          fi
+          gh release create "$tag" ./*.tar.gz ./*.apk install-ghost.sh SHA256SUMS RELEASE-NOTES.md \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Tesla Intelligence Core $tag" --notes-file RELEASE-NOTES.md

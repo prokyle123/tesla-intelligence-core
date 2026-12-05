@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for Tessie telemetry gaps every fifteen minutes
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+Unit=ghost-tessie-history.service
+
+[Install]
+WantedBy=timers.target

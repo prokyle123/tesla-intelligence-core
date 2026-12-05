@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $Root
 
-$Version = '0.9.5'
+$Version = [regex]::Match((Get-Content app/build.gradle -Raw), "versionName '([^']+)'").Groups[1].Value
 $Package = 'com.ghost.tesla.mobile'
 
 Write-Host "============================================================"
@@ -30,23 +30,8 @@ Write-Host "`n===== PHONE ====="
 & $adb -d shell getprop ro.build.version.release
 & $adb -d shell getprop ro.build.version.sdk
 
-$gradle = (Get-Command gradle -ErrorAction SilentlyContinue).Source
-if (-not $gradle) {
-  $tools = Join-Path $Root ".tools"
-  $gdir = Join-Path $tools "gradle-8.9"
-  $gradle = Join-Path $gdir "bin\gradle.bat"
-
-  if (-not (Test-Path $gradle)) {
-    New-Item -ItemType Directory -Path $tools -Force | Out-Null
-    $zip = Join-Path $tools "gradle-8.9-bin.zip"
-    Write-Host "Downloading Gradle 8.9..."
-    Invoke-WebRequest -Uri "https://services.gradle.org/distributions/gradle-8.9-bin.zip" -OutFile $zip
-    Expand-Archive -Path $zip -DestinationPath $tools -Force
-  }
-}
-
 Write-Host "`n[1/3] Building debug APK..."
-& $gradle --no-daemon :app:assembleDebug
+& (Join-Path $Root "gradlew.bat") --no-daemon :app:assembleDebug
 if ($LASTEXITCODE -ne 0) { throw "Gradle build failed with exit code $LASTEXITCODE" }
 
 $apk = Join-Path $Root "app\build\outputs\apk\debug\app-debug.apk"
