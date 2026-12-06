@@ -1,4 +1,4 @@
-﻿name: Preview 6 validation
+name: Preview 6 validation
 
 on:
   push:
@@ -30,9 +30,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
       - name: Build and test mobile packages
         run: |
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$sdkmanager" ]]; then sdkmanager="$(command -v sdkmanager)"; fi
+          "$sdkmanager" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
           bash companion/ghost-v10/gradlew -p companion/ghost-v10 \
             :phone-companion:testDebugUnitTest :phone-companion:assembleRelease :wear-app:assembleRelease
