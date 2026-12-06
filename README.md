@@ -1,53 +1,201 @@
+<div align="center">
+
 # Tesla Intelligence Core
 
-Tesla Intelligence Core is a self-hosted Tesla telemetry, forecasting, and computational research platform. It runs on a Raspberry Pi, keeps vehicle history local, and uses that history to forecast pack temperature, charging progress, and next-departure readiness.
+### Local Tesla forecasting, Winter Readiness, and a distributed scientific research lab
 
-**V2 preview.5 release source** · Research Lab V7.1 · [Releases](https://github.com/prokyle123/tesla-intelligence-core/releases)
+**[V2.0.0 Preview 6 · GHOST V10](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.6)**
 
-![Winter Readiness dashboard running with synthetic telemetry](docs/images/v2-candidate/winter-readiness.webp)
+A Raspberry Pi owns your vehicle history, forecasts, and evidence. An optional desktop GPU and Android phone investigate where those forecasts can improve. The phone and Wear OS watch bring the same Core data with you.
+
+[Install](#one-command-install) · [See it running](#screens-from-the-running-system) · [Phone and watch](#phone-and-watch) · [How it works](#architecture) · [Download the preview](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.6)
+
+[![GHOST V10 preview](https://img.shields.io/badge/preview-v2.0.0--preview.6-845ef7)](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.6)
+[![Stable release](https://img.shields.io/github/v/release/prokyle123/tesla-intelligence-core)](https://github.com/prokyle123/tesla-intelligence-core/releases)
+[![Smoke tests](https://github.com/prokyle123/tesla-intelligence-core/actions/workflows/smoke.yml/badge.svg)](https://github.com/prokyle123/tesla-intelligence-core/actions/workflows/smoke.yml)
+[![MIT license](https://img.shields.io/badge/license-MIT-32b88a)](LICENSE)
+![Raspberry Pi](https://img.shields.io/badge/Raspberry_Pi-reference_host-c51a4a?logo=raspberrypi)
+![NVIDIA CUDA](https://img.shields.io/badge/NVIDIA-CUDA-76b900?logo=nvidia)
+![Android](https://img.shields.io/badge/Android-companion-3ddc84?logo=android)
+![Wear OS](https://img.shields.io/badge/Wear_OS-watch-4285f4)
+
+![Python](https://img.shields.io/badge/Python-core-3776ab?logo=python&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-mobile-7f52ff?logo=kotlin)
+![Web](https://img.shields.io/badge/JavaScript_%2F_HTML_%2F_CSS-web-f7df1e)
+![SQLite](https://img.shields.io/badge/SQLite-local_history-003b57?logo=sqlite)
+![Bash](https://img.shields.io/badge/Bash-guided_install-4eaa25?logo=gnubash)
+![systemd](https://img.shields.io/badge/systemd-services_and_timers-5865f2)
+
+</div>
+
+![Live Winter Readiness dashboard running on the reference Pi](docs/images/v10/winter-readiness.webp)
+
+## One-command install
+
+On a **64-bit Debian or Raspberry Pi OS systemd host**, open an interactive terminal from a sudo-enabled account. Have a read-only Tessie token or access to a TeslaMate MQTT broker ready.
+
+```bash
+installer=$(curl -fsSL https://github.com/prokyle123/tesla-intelligence-core/releases/download/v2.0.0-preview.6/install-ghost.sh) && bash -c "$installer" install-ghost.sh
+```
+
+The launcher downloads a versioned archive, checks its SHA-256 checksum, and starts the guided installer. Setup validates source access, discovers available vehicles, writes private configuration, installs services, and checks the dashboard. Open **http://127.0.0.1:8766/** on the host or use the private access options in the install guide.
+
+| Next step | Guide |
+| --- | --- |
+| Set up telemetry, choose a vehicle, or deploy unattended | [Install and operations](docs/INSTALL.md) |
+| Reach the Core from a phone or another computer | [Private remote access](docs/REMOTE_ACCESS.md) |
+| Enable the V10 EDGE coordinator or an optional worker | [GHOST V10 setup](docs/GHOST_V10.md#enable-edge) |
+| Upgrade an existing installation or roll back | [Upgrade and recovery](docs/INSTALL.md) |
+| Inspect or download every release artifact | [Preview 6 release](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.6) |
 
 ## What it does
 
-| Capability | What you can see |
+After an overnight cold soak, a plugged-in Tesla can still have a cold battery and limited usable charging power. Tesla Intelligence Core combines observed pack temperature, charging input, weather, and learned departure context to answer a more useful question than “is it plugged in?” **What conditions should I expect when I leave, and how confident is the forecast?**
+
+| Surface | What you can use it for |
 | --- | --- |
-| Winter Readiness | Current conditions, projected departure SOC and pack temperature, score availability, and the limiting factors |
-| Thermal and charging forecasts | Battery-pack temperature, charging progress, and Level 1 power limits, with evidence and uncertainty where supported |
-| Neural forecasting and continuous learning | Forecasts learned from local observations and historical reconciliation, plus outcome tracking and model comparisons |
-| Research Lab | Shadow particle experiments, computation receipts, ensemble inversion, and optional Linux GPU worker enrollment |
-| Android companion | The dashboard, connection status, and optional background notifications from your own core installation |
+| **Winter Readiness** | See pack and cabin conditions, charge progress, departure estimates, limits, and evidence availability. |
+| **Prediction audits** | Compare issued forecasts to later observations by model, horizon, and operating regime. |
+| **Research Lab** | Inspect historical replays, thermal experiments, candidate evaluations, and desktop compute receipts. |
+| **EDGE Research Lab** | Follow worker leases, mobile compute, accelerator qualification, research opportunities, and independent result verification. |
+| **Android companion** | Connect to your Core, publish snapshots to the watch, track local forecast accuracy, and opt into mobile research. |
+| **Wear OS** | Read recent readiness, charging, and forecast information on the watch, with tile and compatible voice features. |
 
-The Pi handles telemetry, history, inference, and dashboard serving on its own. The desktop worker is optional and submits research results through a restricted SSH exchange. Research candidates stay in shadow evaluation until they meet separate approval requirements. The project uses read-only telemetry.
+The Core continues collecting telemetry, forecasting, and serving dashboards when the desktop, phone, or watch is offline. Missing measurements and insufficient history can leave a forecast or readiness score unavailable.
 
-## Install
+## Screens from the running system
 
-Use a **64-bit systemd host** running Debian or Raspberry Pi OS. Raspberry Pi 5 is the reference deployment. Linux x86-64 hosts can run the core and an ordinary CPU is enough for core operation. A TeslaMate MQTT broker provides live telemetry. Tessie provides live telemetry and historical reconciliation with account and endpoint access.
+These web and phone captures show the deployed reference system. Identifying details have been masked. Watch captures are labeled separately in the [gallery](docs/SCREENSHOTS.md).
 
-To install the [preview release](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.5), run this from a sudo-enabled account in an interactive terminal.
+| TITAN Research Lab | EDGE Research Lab |
+| --- | --- |
+| ![TITAN research dashboard showing desktop research activity](docs/images/v10/titan-research.webp) | ![EDGE research coordinator showing the distributed worker network](docs/images/v10/edge-network.webp) |
+| Native thermal jobs, compute receipts, and verification on the Pi | Research queues, workers, telemetry, and scientific governance |
 
-```bash
-installer=$(curl -fsSL https://github.com/prokyle123/tesla-intelligence-core/releases/download/v2.0.0-preview.5/install-ghost.sh) && bash -c "$installer" install-ghost.sh
+| Accelerator evidence | Cross-domain planning |
+| --- | --- |
+| ![EDGE accelerator case and throughput table](docs/images/v10/edge-accelerators.webp) | ![V10 research opportunity registry and compute-time backlog](docs/images/v10/intelligence-opportunities.webp) |
+| Physical Adreno and Hexagon execution, accuracy, and cache measurements | Forecast-model cohorts, supported domains, and the reason a study is waiting |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    T["Tessie API and history"] --> P
+    M["TeslaMate MQTT"] --> P
+    W["Optional weather"] --> P
+    P["Pi / Core
+Ingest, reconcile, store"] --> S[("SQLite observation and model history")]
+    S --> F["Forecasts, readiness, audit"]
+    F --> UI["Winter Readiness and Research Lab"]
+    F --> C["Android companion"]
+    C --> O["Wear OS via Data Layer"]
+    S --> R["Pi research planner and verifier"]
+    R <-->|"Research work and receipts"| D["Optional Linux desktop
+CPU / CUDA"]
+    R <-->|"Research work and receipts"| E["Optional Android EDGE worker
+ARM / Adreno / Hexagon"]
 ```
 
-The installer verifies the release archive against its SHA-256 manifest and guides you through telemetry and vehicle setup. It starts the dashboard at `http://127.0.0.1:8766`. See the [installation and operations guide](docs/INSTALL.md) for manual setup, unattended installation, networking, optional GPU pairing, upgrades, backup, recovery, and uninstall.
+### Read-only data and local history
+
+- **Tessie** supports live observations and eligible historical backfill. Provenance, observation time, and provider overlap matter when evidence is reconciled.
+- **TeslaMate MQTT** supplies live telemetry from an existing broker. Availability varies with the broker's topics and the vehicle's state.
+- **SQLite** stores history, model generations, audit outcomes, and research state locally. The release contains source, not anyone's live database or model artifacts.
+- **Optional weather and narration** have separate configuration. Weather requests may send coordinates to the configured provider. A remote language-model provider receives the supplied briefing evidence when enabled.
+- **Vehicle access is read-only.** The research workers receive scoped inputs under the Pi's governance. They do not issue vehicle commands or promote models.
+
+More in [architecture](docs/ARCHITECTURE.md), [configuration](docs/CONFIGURATION.md), and [privacy](PRIVACY.md).
+
+## Winter Intelligence and learned forecasts
+
+Winter Readiness combines projected pack temperature, SOC, charging constraints, readiness limits, and available departure evidence. The dashboard shows why a forecast may be unavailable and preserves the distinction between measured and projected conditions. Learned forecasts and local baseline models are compared on time-ordered data. Prediction audits capture issue time, target time, generation, and the actual value when a qualified outcome is available.
+
+| Domain | Research focus |
+| --- | --- |
+| Battery thermal | Level 1 heat, parked cooling, pack-to-ambient gradients, charge-complete retention, and thermal transitions supported by measured data |
+| Battery SOC | One- and three-hour SOC residuals, charging and parked regimes |
+| Cabin thermal | Ambient coupling and correction of historical forecast errors |
+| Driving | Trip SOC consumption from scored trips. Trip kWh requires independently qualified energy-counter endpoints. |
+
+<details>
+<summary><strong>What happens when there is little evidence?</strong></summary>
+
+Overlapping windows do not become independent days. The planner protects reserved test dates, refuses unmatched outcomes, and can report exhausted opportunities. Model errors and intervals are reported by cohort and horizon. A Tesla that is asleep or has gaps in telemetry can leave portions of the interface intentionally unavailable.
+
+</details>
+
+## Research and model governance
+
+```mermaid
+flowchart LR
+    I["Issue a forecast and record the served model"] --> A["Join eligible measured outcome"]
+    A --> Q["Find errors and evidence gaps"]
+    Q --> R["Run reproducible Tier A studies"]
+    R --> V["Pi verifies numerical results"]
+    V --> H["Historical confirmation on held data"]
+    H --> S["Eligible shadow candidate frozen before outcome"]
+    S --> P["Prospective paired scoring"]
+    P --> G["Separate production eligibility decision"]
+    V --> Q
+```
+
+V10 schedules distinct residual and physical-model comparisons against measured history, routes work to capable workers, and can generate a follow-up from the first result. The Pi controls evidence partitions, lease expiration, deduplication, and acceptance. Research results do not change the served forecast automatically. The release differentiates ordinary live assignments, exploratory accelerator comparisons, and prospective evidence.
+
+The reference V10 run produced **13 verified cross-domain assignments**, **14 native thermal jobs**, and a physical CPU/GPU/HTP comparison covering **244 matched model-window pairs per backend**. Serialized HTP context reuse lowered median interpreter setup from **716 ms to 563 ms** in that test. Large-batch crossover and continuous high utilization remain open. See the [release evidence and limitations](docs/V2_PREVIEW_6_RELEASE.md).
 
 ## Phone and watch
 
-The [Android companion guide](companion/android/README.md) covers configuration and building. Use a route to your own installation over a trusted private network or an authenticated HTTPS reverse proxy. The preview workflow builds the [Android 0.9.6 development APK](https://github.com/prokyle123/tesla-intelligence-core/releases/download/v2.0.0-preview.5/Tesla-Intelligence-Core-Companion-v0.9.6-debug.apk). Updating an installed APK requires a matching signing certificate.
+<p align="center">
+  <img src="docs/images/v10/phone-companion.webp" width="250" alt="GHOST V10 Android companion connected to the reference Core">
+  <img src="docs/images/v10/phone-compute.webp" width="250" alt="GHOST V10 Android Compute Intelligence dashboard">
+  <img src="docs/images/v10/wear-readiness.webp" width="230" alt="GHOST readiness app running on a Wear OS emulator">
+</p>
 
-<img src="docs/images/companion/companion-v0.9.6-home.webp" width="280" alt="Android companion 0.9.6 displaying Winter Readiness with synthetic telemetry">
+| App | Installation and day-to-day use |
+| --- | --- |
+| **GHOST Companion 0.9.7** | Install the phone APK, open Connection settings, and enter your Core's base URL. Sync publishes readiness data to Wear OS and can run periodically or in continuous bridge mode. |
+| **GHOST Wear 0.8.0** | Install the Wear APK on the watch, open it once, and optionally add the readiness tile. The phone publishes snapshots through Google's Wearable Data Layer. The watch can request a refresh through the phone. |
+| **Compute Intelligence** | On the phone, inspect connectivity, battery and thermal policy, active work, hardware evidence, and results. Research enrollment is opt-in and uses the private Tailnet route. |
+| **Core web apps** | Open the Core's dashboard and research panels directly on a trusted route. A separate browser app install is unnecessary. |
 
-Wear OS source, pairing, and a Galaxy Watch7 APK are pending verification. See [wireless ADB setup](docs/WEAR_OS.md) for a development watch.
+The new V10 pair uses package identifier `com.ghost.winter`. The earlier public Java companion used a different identifier and can coexist. For the V10 pair, Android upgrades and phone-to-watch Data Layer compatibility depend on matching signing identities. See [mobile installation](docs/GHOST_V10.md#android-and-wear-os) and [Wear OS instructions](docs/WEAR_OS.md).
 
-## Dashboard gallery
+### CPU, CUDA, Adreno, and Hexagon
 
-These are browser captures of the running preview with synthetic telemetry. The research capture includes an actual CPU experiment on synthetic trajectories.
+| Backend | Use and limits |
+| --- | --- |
+| **Pi / CPU** | Core runtime, data qualification, research coordination, and numerical verification |
+| **Desktop CPU / Maxwell CUDA** | Fit studies, physics replay, ensembles and native thermal search. Reference GPU is a GTX TITAN X with sm_52. |
+| **Phone ARM CPU** | Routine fitting and replay, especially for small tasks or when power policy limits accelerators |
+| **Adreno GPU** | OpenGL ES compute for qualified replay. Actual dispatch depends on numerical parity, power policy, and measured efficiency. |
+| **Qualcomm Hexagon HTP** | QNN/LiteRT delegated neural inference with fixed-shape batches and compiled-context caching. The verified path does not train on the NPU. |
 
-[Dashboard](docs/images/v2-candidate/dashboard.webp) · [Departure forecast](docs/images/v2-candidate/departure-readiness.webp) · [Unavailable departure](docs/images/v2-candidate/departure-unavailable.webp) · [Neural forecasting](docs/images/v2-candidate/neural-forecasting.webp) · [Prediction Truth Lab](docs/images/v2-candidate/validation.webp) · [Research Lab](docs/images/v2-candidate/research-lab.webp) · [Full gallery](docs/SCREENSHOTS.md)
+### Voice and alerts
 
-## Maturity and privacy
+Winter Readiness exposes advisory events and forecast context. Supported browsers can read configured alerts aloud. Optional local briefing components can use a configured model such as Qwen3.5 4B to explain evidence and uncertainty. The watch and phone have separate notification, background execution, and voice settings. Availability depends on the device, installed voice engine, permissions, and connectivity.
 
-A sleeping vehicle, stale telemetry, recent driving, or incomplete departure evidence can leave the score unavailable. Forecasts are advisory. Model performance depends on observation quality and local history. The V7.1 worker and research screens are preview features. The newer custom V8 production research stack remains outside this distribution.
+## Stack and deployment
 
-Keep your data directory and credentials private. The dashboard binds to loopback by default. Optional weather requests share coordinates with Open-Meteo. Optional remote language-model inference receives the supplied briefing evidence.
+| Layer | Stack |
+| --- | --- |
+| Core runtime | Python, Flask, SQLite, NumPy, scikit-learn, and PyTorch |
+| Web and operations | JavaScript, HTML, CSS, Bash, systemd, and optional Tailscale |
+| Desktop research | Python and native CUDA C / PTX through the NVIDIA driver; optional restricted worker enrollment |
+| Mobile | Kotlin, AndroidX WorkManager, Google Play Services Wearable, OpenGL ES, LiteRT, and Qualcomm QNN |
+| Hardware | Reference Pi 5 and Galaxy S25 Ultra; 64-bit Debian-compatible Core host; Android API 26+ for the phone UI, Android 10+ ARM64 for EDGE execution |
 
-[Architecture](docs/ARCHITECTURE.md) · [Release notes](docs/V2_RELEASE_NOTES.md) · [Changelog](CHANGELOG.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [MIT license](LICENSE) · [Third-party notices](docs/THIRD_PARTY_NOTICES.md)
+The preview ships the portable Core installer, desktop worker package, and the V10 research and mobile sources. The portable install starts the Core by itself. V10 EDGE setup is opt-in. The native TITAN sources are included as advanced research components, separate from the standard worker's setup.
+
+## Documentation and releases
+
+| Topic | Start here |
+| --- | --- |
+| V10 setup and evidence | [V10 operator guide](docs/GHOST_V10.md) · [Preview 6 release notes](docs/V2_PREVIEW_6_RELEASE.md) |
+| Core installation and private access | [Install](docs/INSTALL.md) · [Configuration](docs/CONFIGURATION.md) · [Remote access](docs/REMOTE_ACCESS.md) |
+| Design and capabilities | [Architecture](docs/ARCHITECTURE.md) · [Feature matrix](docs/FEATURE_MATRIX.md) · [Screenshot gallery](docs/SCREENSHOTS.md) |
+| Mobile | [V10 source](companion/ghost-v10/) · [Wear OS](docs/WEAR_OS.md) · [Earlier Java companion](companion/android/) |
+| Support and security | [Troubleshooting](docs/TROUBLESHOOTING.md) · [FAQ](docs/FAQ.md) · [Security](SECURITY.md) · [Third-party notices](docs/THIRD_PARTY_NOTICES.md) |
+| Development | [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [All releases](https://github.com/prokyle123/tesla-intelligence-core/releases) |
+
+The **v1.0.0** line remains the stable release. **V2 Preview 6** is the newest public development release. Vehicle telemetry coverage and eligible research opportunities vary by installation. Tesla Intelligence Core is an independent project, distributed under the [MIT license](LICENSE).

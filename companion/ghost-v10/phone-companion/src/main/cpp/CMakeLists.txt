@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(ghost_edge LANGUAGES CXX)
+add_library(ghost_edge_nnapi SHARED edge_nnapi.cpp)
+target_compile_features(ghost_edge_nnapi PRIVATE cxx_std_17)
+target_link_libraries(ghost_edge_nnapi PRIVATE dl)

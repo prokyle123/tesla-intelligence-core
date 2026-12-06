@@ -1,6 +1,6 @@
 # Installation and operations
 
-This guide describes the **2.0.0-preview.5** candidate. Use a disposable host for acceptance. The maintained deployment on the source host has custom configuration and a separate research stack.
+This guide describes the **2.0.0-preview.6** candidate. Use a disposable host for acceptance. The maintained deployment on the source host has custom configuration and a separate research stack.
 
 ## Guided setup
 
@@ -20,7 +20,7 @@ Run from a dedicated account with noninteractive sudo. To read the credential fr
 
 ```bash
 export TIC_SOURCE=tessie TIC_CREDENTIAL_FILE="$HOME/.config/tesla-core/tessie.token"
-installer=$(curl -fsSL https://github.com/prokyle123/tesla-intelligence-core/releases/download/v2.0.0-preview.5/install-ghost.sh) && bash -c "$installer" install-ghost.sh --noninteractive
+installer=$(curl -fsSL https://github.com/prokyle123/tesla-intelligence-core/releases/download/v2.0.0-preview.6/install-ghost.sh) && bash -c "$installer" install-ghost.sh --noninteractive
 ```
 
 ## Manual setup

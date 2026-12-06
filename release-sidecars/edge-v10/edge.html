@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#07101a">
+<title>GHOST EDGE Research Lab</title>
+<link rel="icon" type="image/svg+xml" href="/research-lab/edge-icon.svg">
+<link rel="stylesheet" href="/research-lab/edge.css?v=2.3">
+<script src="/research-lab/edge.js?v=2.12" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to monitoring</a>
+<header class="mast">
+  <a class="brand" href="#overview"><span class="emblem" aria-hidden="true"></span><strong>GHOST<span> EDGE</span></strong></a>
+  <span class="mast-context">RESEARCH LAB <small>V2.0</small></span>
+  <nav class="links" aria-label="GHOST dashboards">
+    <a data-core-link href="/">Winter Readiness <span aria-hidden="true">↗</span></a>
+    <a data-core-link href="/research-lab">TITAN X Lab <span aria-hidden="true">↗</span></a>
+  </nav>
+  <span class="connection" id="connection" role="status"><i></i><span>Connecting</span></span>
+  <button id="fullscreen" class="icon-button" aria-label="Enter fullscreen" title="Fullscreen">⛶</button>
+</header>
+<div class="shell">
+<aside class="rail">
+  <div class="rail-label">WORKSPACE</div>
+  <nav id="nav" aria-label="Research workspace">
+    <a href="#overview" data-view="overview"><span aria-hidden="true">◫</span> Overview</a>
+    <a href="#theater" data-view="theater"><span aria-hidden="true">◈</span> Intelligence Theater</a>
+    <a href="#desktop" data-view="desktop"><span aria-hidden="true">&#9672;</span> TITAN X Discovery</a>
+    <a href="#workers" data-view="workers"><span aria-hidden="true">▤</span> Workers &amp; Backends</a>
+    <a href="#campaigns" data-view="campaigns"><span aria-hidden="true">▥</span> Campaigns &amp; Jobs</a>
+    <a href="#telemetry" data-view="telemetry"><span aria-hidden="true">≋</span> Telemetry Registry</a>
+    <a href="#models" data-view="models"><span aria-hidden="true">⌁</span> Model Discovery</a>
+    <a href="#shadow" data-view="shadow"><span aria-hidden="true">◇</span> Prospective Validation</a>
+    <a href="#health" data-view="health"><span aria-hidden="true">⊕</span> System Health</a>
+  </nav>
+  <div class="rail-bottom">
+    <label class="motion"><input type="checkbox" id="motion"> Reduce motion</label>
+    <span id="rail-time">Waiting for Pi</span>
+  </div>
+</aside>
+<main id="main" tabindex="-1">
+  <section id="overview" data-panel>
+    <header class="title"><div><div class="eyebrow">RESEARCH OPERATIONS</div><h1>EDGE Research Lab</h1><p>Distributed compute, telemetry and model validation.</p></div><div class="title-stat"><span>PI INTELLIGENCE CORE</span><strong id="overview-pipeline">Checking service</strong></div></header>
+    <div id="overview-kpis" class="kpis"></div>
+    <div class="split primary-split">
+      <section class="panel network" aria-labelledby="network-title">
+        <header><div><div class="eyebrow">COMPUTE TOPOLOGY</div><h2 id="network-title">Distributed intelligence</h2></div><span class="tag" id="network-state">Awaiting data</span></header>
+        <div class="network-map" id="network" aria-label="Interactive computational network"></div>
+        <div class="panel-foot" id="network-detail" role="status">Select a node to inspect its status.</div>
+      </section>
+      <section class="panel" aria-labelledby="activity-title">
+        <header><div><div class="eyebrow">VERIFIED EVENTS</div><h2 id="activity-title">Activity feed</h2></div><span class="tag">PI LEDGER</span></header>
+        <div id="activity" class="activity"></div>
+        <a class="panel-foot inline-link" href="#campaigns">Inspect campaign queue <span aria-hidden="true">→</span></a>
+      </section>
+    </div>
+    <section class="panel history">
+      <header><div><div class="eyebrow">RETAINED HISTORY</div><h2>Research throughput</h2></div><label>Time range<select id="range-overview" data-range></select></label></header>
+      <div id="overview-history"></div>
+    </section>
+  </section>
+  <section id="theater" data-panel hidden>
+    <header class="title"><div><div class="eyebrow">LIVE EXECUTION</div><h1>Intelligence Theater</h1><p>Model execution and verification trace from the active worker lease.</p></div></header>
+    <div id="theater-content"></div>
+  </section>
+  <section id="desktop" data-panel hidden>
+    <header class="title"><div><div class="eyebrow">COMPUTATIONAL DISCOVERY</div><h1>TITAN X Discovery</h1><p>Pi-directed CUDA development and independent scientific checks.</p></div><a class="back tag" data-core-link href="/research-lab">TITAN X Lab &#8599;</a></header>
+    <div id="discovery-kpis" class="kpis"></div>
+    <section class="panel"><header><h2>Development campaigns</h2><span class="tag">INTERNAL VALIDATION</span></header><div id="discovery-campaigns"></div></section>
+    <section class="panel"><header><h2>Measured GPU activity</h2><span class="tag">DESKTOP SAMPLES</span></header><div id="discovery-gpu"></div></section>
+    <section class="panel"><header><h2>Model comparison and verification</h2></header><div id="discovery-models"></div></section>
+    <section class="panel"><header><h2>Cross-device ensemble</h2></header><div id="discovery-ensemble"></div></section>
+    <section class="panel"><header><h2>TITAN X native research</h2><span class="tag">DESKTOP RECEIPTS</span></header><div id="discovery-native-live"></div></section>
+    <section class="panel"><header><h2>Native engine validation</h2><span class="tag">DEVICE-SPECIFIC RECEIPTS</span></header><div id="discovery-native"></div></section>
+    <section class="panel"><header><h2>Parked cooldown rate profile</h2><span class="tag">TITAN X BRIDGE</span></header><div id="discovery-retention"></div></section>
+
+    <section class="panel"><header><h2>Telemetry and evidence readiness</h2></header><div id="discovery-evidence"></div></section>
+  </section>
+  <section id="workers" data-panel hidden>
+    <header class="title"><div><div class="eyebrow">DISTRIBUTED HARDWARE</div><h1>Workers &amp; backends</h1><p>Device health, qualified acceleration and verified compute receipts.</p></div></header>
+    <div id="workers-live" class="split"></div>
+    <section class="panel"><header><div><div class="eyebrow">DEVICE TELEMETRY</div><h2>Worker history</h2></div><label>Time range<select id="range-workers" data-range></select></label></header><div id="workers-history"></div></section>
+    <section class="panel"><header><div><div class="eyebrow">BENCHMARK LAB</div><h2>CPU, GPU and HTP</h2></div><span class="tag">RETAINED DEVICE TESTS</span></header><div id="benchmarks"></div></section>
+  </section>
+  <section id="campaigns" data-panel hidden>
+    <header class="title"><div><div class="eyebrow">SCIENTIFIC SCHEDULING</div><h1>Campaigns &amp; jobs</h1><p>Trace workload from eligibility and lease to accepted result.</p></div></header>
+    <section class="panel"><header><h2>Job queue</h2><label>Job status<select id="job-filter"></select></label></header><div id="queue"></div></section>
+    <section class="panel"><header><h2>Research campaigns</h2><span class="tag">EVIDENCE-DRIVEN</span></header><div id="campaign-list"></div></section>
+    <section class="panel"><header><h2>Lease recovery</h2></header><div id="recovery"></div></section>
+  </section>
+  <section id="telemetry" data-panel hidden>
+    <header class="title"><div><div class="eyebrow">INPUT PROVENANCE</div><h1>Telemetry registry</h1><p>Canonical signals, source freshness and coverage used in research.</p></div></header>
+    <div id="telemetry-kpis" class="kpis"></div>
+    <section class="panel"><header><h2>Telemetry to model</h2></header><div id="telemetry-flow"></div></section>
+    <section class="panel"><header><h2>Signal coverage</h2><label>Find signal<input id="signal-filter" type="search" placeholder="e.g. pack voltage"></label></header><div id="signal-table"></div></section>
+    <section class="panel"><header><h2>Registry history</h2><label>Time range<select id="range-telemetry" data-range></select></label></header><div id="telemetry-history"></div></section>
+  </section>
+  <section id="models" data-panel hidden>
+    <header class="title"><div><div class="eyebrow">EXPERIMENTAL ANALYSIS</div><h1>Model discovery</h1><p>Compare matched cohorts, inspect candidate metrics and trace feature ablation.</p></div></header>
+    <section class="panel"><header><h2>Model accuracy lab</h2><span class="tag">HISTORICAL EVIDENCE</span></header><div id="model-filters" class="filters"></div><div id="model-comparison"></div></section>
+    <section class="panel"><header><h2>Feature discovery</h2></header><div id="feature-discovery"></div></section>
+  </section>
+  <section id="shadow" data-panel hidden>
+    <header class="title"><div><div class="eyebrow">PROSPECTIVE EVIDENCE</div><h1>Validation center</h1><p>Frozen candidate forecasts and exact served production comparisons.</p></div></header>
+    <div id="shadow-kpis" class="kpis"></div>
+    <section class="panel"><header><h2>Prospective models</h2><span class="tag">SHADOW ONLY</span></header><div id="shadow-models"></div></section>
+    <section class="panel"><header><h2>Prediction versus actual</h2><label>Issue status<select id="shadow-filter"></select></label></header><div id="shadow-filters" class="filters"></div><div id="shadow-issues"></div></section>
+  </section>
+  <section id="health" data-panel hidden>
+    <header class="title"><div><div class="eyebrow">SYSTEM DIAGNOSTICS</div><h1>System health</h1><p>Operational freshness, storage and science loop status.</p></div></header>
+    <div id="health-cards" class="split"></div>
+  </section>
+  <footer><span>GHOST EDGE V2.0</span><span id="footer-status">Connecting to Pi</span></footer>
+</main>
+</div>
+</body>
+</html>

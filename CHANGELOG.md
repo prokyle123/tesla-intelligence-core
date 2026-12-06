@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.0.0-preview.6 ? GHOST V10
+
+Cross-domain research, physically verified mobile inference, reusable HTP contexts, and a public release of the GHOST phone and Wear OS apps. [Release notes](docs/V2_PREVIEW_6_RELEASE.md).
+
+
 ## 2.0.0-preview.5
 
 - Added guided and unattended release-asset installs, dashboard and service health checks, and isolated Tessie and TeslaMate acceptance.

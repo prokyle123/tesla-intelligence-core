@@ -2,7 +2,7 @@
 set +x
 set -Eeuo pipefail
 
-VERSION="2.0.0-preview.5"
+VERSION="2.0.0-preview.6"
 umask 077
 REPO_URL="${GHOST_REPO_URL:-https://github.com/prokyle123/tesla-intelligence-core.git}"
 INSTALL_DIR="/opt/ghost-tesla-ai"
@@ -186,7 +186,7 @@ if [[ -n "$EXPECTED_DEPARTURE" && ! "$EXPECTED_DEPARTURE" =~ ^([01][0-9]|2[0-3])
 BACKFILL_DAYS=0
 if ! $NONINTERACTIVE && [[ "$SOURCE_MODE" == tessie ]]; then
   prompt_default BACKFILL_DAYS "Historical days to learn on first install (0 = none)" "30"
-  [[ "$BACKFILL_DAYS" =~ ^[0-9]{1,3}$ ]] || fail "History days must be 0–999."
+  [[ "$BACKFILL_DAYS" =~ ^[0-9]{1,3}$ ]] || fail "History days must be 0Ã¢â‚¬â€œ999."
   BACKFILL_DAYS=$((10#$BACKFILL_DAYS))
 fi
 WEATHER_ENABLED=false
@@ -321,7 +321,7 @@ if [[ ! -x "$INSTALL_DIR/venv/bin/python" ]]; then
   $SUDO python3 -m venv --system-site-packages "$INSTALL_DIR/venv"
 fi
 if ! $SUDO "$INSTALL_DIR/venv/bin/python" - <<'PY'
-import flask, numpy, sklearn, joblib, torch
+import flask, numpy, sklearn, joblib, torch, waitress
 import paho.mqtt.client
 PY
 then

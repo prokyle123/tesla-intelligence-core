@@ -29,3 +29,11 @@ Thumbs.db
 # Local release output
 dist/
 release/
+
+companion/ghost-v10/.gradle/
+companion/ghost-v10/.kotlin/
+companion/ghost-v10/**/build/
+companion/ghost-v10/**/.cxx/
+companion/ghost-v10/local.properties
+*.jks
+*.keystore
