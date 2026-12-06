@@ -23,6 +23,8 @@ internal object CoreEndpoint {
     }
 
     fun dashboard(context: Context): String? = validate(settings(context).getString("coreUrl", "").orEmpty())
-    fun edgeHost(context: Context): String? = dashboard(context)?.let { URI(it).host.takeIf(::tailnet) }
-    fun save(context: Context, url: String) = settings(context).edit().putString("coreUrl", url).apply()
+    fun edgeHost(context: Context): String? = settings(context).getString("edgeHost",null)?.takeIf(::tailnet)
+        ?: dashboard(context)?.let { URI(it).host.takeIf(::tailnet) }
+    fun save(context: Context, url: String, edge: String) =
+        settings(context).edit().putString("coreUrl", url).putString("edgeHost",edge).apply()
 }

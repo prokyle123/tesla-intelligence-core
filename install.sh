@@ -186,7 +186,7 @@ if [[ -n "$EXPECTED_DEPARTURE" && ! "$EXPECTED_DEPARTURE" =~ ^([01][0-9]|2[0-3])
 BACKFILL_DAYS=0
 if ! $NONINTERACTIVE && [[ "$SOURCE_MODE" == tessie ]]; then
   prompt_default BACKFILL_DAYS "Historical days to learn on first install (0 = none)" "30"
-  [[ "$BACKFILL_DAYS" =~ ^[0-9]{1,3}$ ]] || fail "History days must be 0Ã¢â‚¬â€œ999."
+  [[ "$BACKFILL_DAYS" =~ ^[0-9]{1,3}$ ]] || fail "History days must be 0ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“999."
   BACKFILL_DAYS=$((10#$BACKFILL_DAYS))
 fi
 WEATHER_ENABLED=false
@@ -263,7 +263,7 @@ echo "Installing operating-system dependencies..."
 $SUDO apt-get update -y
 $SUDO apt-get install -y git curl ca-certificates python3 python3-venv python3-pip python3-dev build-essential iproute2 openssh-client
 # Prefer distro Python packages on Raspberry Pi/Debian; pip is the fallback below.
-$SUDO apt-get install -y python3-numpy python3-sklearn python3-flask python3-paho-mqtt python3-joblib 2>/dev/null || true
+$SUDO apt-get install -y python3-numpy python3-sklearn python3-flask python3-paho-mqtt python3-joblib python3-waitress 2>/dev/null || true
 # Prefer Debian's ARM-friendly PyTorch package when available.
 $SUDO apt-get install -y python3-torch 2>/dev/null || true
 

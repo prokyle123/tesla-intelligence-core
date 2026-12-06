@@ -15,3 +15,7 @@ Tesla Intelligence Core is released under the [MIT License](../LICENSE). The rel
 The Android build redistributes the Gradle 8.9 wrapper under the [Apache License 2.0](https://github.com/gradle/gradle/blob/v8.9.0/LICENSE).
 
 NVIDIA drivers and CUDA are separately installed under NVIDIA terms. For GGUF, Qwen, or other optional model files, review the license and provenance of the specific artifact you install. This release does not redistribute weights, GPU drivers, or an inference binary. The generated PTX source used by the research worker is part of the project source.
+
+## GHOST V10 phone APK
+
+The phone app incorporates Qualcomm QNN Runtime and QNN Delegate for LiteRT 2.34.0 as object code inside the APK. They remain subject to the vendor?s [AI Model Hub License](https://softwarecenter.qualcomm.com/api/download/software/licenses/ai_model_hub/v1/LICENSE.pdf) and retain their vendor notices. The project MIT license applies to project source rather than the incorporated vendor binaries. AndroidX, Kotlin, LiteRT, and Google Play Services Wearable are declared in the mobile Gradle source.

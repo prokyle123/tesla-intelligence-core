@@ -1,5 +1,21 @@
 # Public screenshots and privacy
 
+## GHOST V10 Â· V2 preview.6
+
+The browser views are from the running reference Pi and its optional workers. The physical phone captures show the enrolled S25 Ultra. Private connection details have been masked and phone system bars cropped. Wear OS captures use the actual watch application running in a round Wear OS emulator with labeled example data.
+
+| View | Capture |
+| --- | --- |
+| Winter Readiness and measured forecast context | [Dashboard](images/v10/winter-readiness.webp) |
+| Native thermal research and execution graph | [TITAN Research Lab](images/v10/titan-research.webp) |
+| Pi, desktop and EDGE worker activity | [EDGE network](images/v10/edge-network.webp) |
+| CPU, Adreno, and HTP execution evidence | [Accelerator qualification](images/v10/edge-accelerators.webp) |
+| Cross-domain planning based on observed outcomes | [Research opportunities](images/v10/intelligence-opportunities.webp) |
+| S25 companion bridge and forecast audit | [Android companion](images/v10/phone-companion.webp) |
+| Physical phone CPU and GPU telemetry | [Compute Intelligence](images/v10/phone-compute.webp) |
+| Wear app with example readings | [Watch readiness](images/v10/wear-readiness.webp) and [forecast view](images/v10/wear-detail.webp) |
+
+
 ## V2 preview.5
 
 Browser captures of the running application use synthetic Tesla observations, with optional host feeds excluded. The ensemble screenshot includes a CPU experiment on synthetic trajectories. The neural screen shows its waiting state while the fresh fixture accumulates qualifying evidence.
@@ -35,4 +51,4 @@ After reviewing, add appropriately named images under `docs/images/`, update REA
 
 ## Earlier releases
 
-The [v2.0.0-preview.2 release notes](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.2) describe that version’s dashboard and research gallery.
+The [v2.0.0-preview.2 release notes](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.2) describe that versionâ€™s dashboard and research gallery.

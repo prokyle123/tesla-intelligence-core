@@ -26,8 +26,8 @@ internal enum class ComputeProfile(val title: String) {
 internal data class EdgeNetwork(val route: Network, val metered: Boolean, val cellular: Boolean, val base: String)
 
 
-internal fun edgeNetwork(context: Context): EdgeNetwork? {
-    val host = CoreEndpoint.edgeHost(context) ?: return null
+internal fun edgeNetwork(context: Context, configuredHost: String? = CoreEndpoint.edgeHost(context)): EdgeNetwork? {
+    val host = configuredHost?.takeIf(CoreEndpoint::tailnet) ?: return null
     val coreAddress = InetAddress.getByName(host)
     val manager = context.getSystemService(ConnectivityManager::class.java)
     val active = manager.activeNetwork ?: return null

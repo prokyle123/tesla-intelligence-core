@@ -1,4 +1,4 @@
-﻿# GHOST V10 · Operations and deployment
+# GHOST V10 · Operations and deployment
 
 This guide supplements the [guided Core install](INSTALL.md). Install the Core before adding optional workers. The Core serves Winter Readiness and the Research Lab without a phone, watch, desktop, or language model.
 
@@ -45,7 +45,7 @@ Install the phone APK on the phone and the Wear OS APK on the watch. The GHOST p
 1. Open GHOST on the phone and choose **Connection settings**. For dashboards, supply an HTTPS base URL or a numeric Tailnet IPv4 HTTP URL through the Android VPN. The guided Core install initially binds to loopback. Follow [private access setup](REMOTE_ACCESS.md) before trying the phone.
 2. Press **Sync now** and inspect the connection status. For continuous background delivery, enable the bridge and review Android battery and notification settings.
 3. Open GHOST on Wear OS. Add the tile from the system tile picker if desired. The watch uses snapshots from the phone and can request another sync. Its absence does not interrupt phone or Core operation.
-4. For opt-in research, use the numeric Tailnet address for the Core URL. EDGE uses the same host on port 8767. Open **Compute Intelligence** and enroll the worker through the phone's research controls. Keep the VPN connected. Changing Core addresses clears old EDGE credentials; enroll against the new Core.
+4. For opt-in research, enter the optional numeric EDGE Tailnet IPv4 address. EDGE uses port 8767 there while the dashboard can keep its private HTTPS URL. Open **Compute Intelligence** and enroll the worker through the phone's research controls. Keep the VPN connected. Changing Core addresses clears old EDGE credentials; enroll against the new Core.
 
 V10 reference hardware is a Galaxy S25 Ultra. The ARM backend performs ordinary fits. Adreno uses OpenGL ES compute. Hexagon inference uses LiteRT with the Qualcomm delegate, reusable fixed-shape graphs, and serialized context files tied to the model and device runtime. An accelerator can be numerically qualified while CPU remains faster end to end. Research does not override heat, battery, or background safety policies.
 

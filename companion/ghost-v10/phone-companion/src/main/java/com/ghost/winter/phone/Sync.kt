@@ -14,7 +14,7 @@ object SyncEngine {
     private fun get(context: Context, base: String, path: String): JSONObject {
         val url = URL(base + path)
         val conn = (if (url.protocol == "http") {
-            val network = edgeNetwork(context) ?: error("Connect the private Tailnet before using HTTP")
+            val network = edgeNetwork(context,url.host) ?: error("Connect the private Tailnet before using HTTP")
             network.route.openConnection(url, java.net.Proxy.NO_PROXY)
         } else url.openConnection()) as HttpURLConnection
         try {

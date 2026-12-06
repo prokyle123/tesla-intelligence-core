@@ -63,17 +63,34 @@ class MainActivity: Activity() {
                     hint = "HTTPS URL or private Tailnet IPv4 URL"
                     setText(CoreEndpoint.dashboard(this@MainActivity).orEmpty())
                 }
-                val dialog = android.app.AlertDialog.Builder(this@MainActivity).setTitle("Your Core dashboard URL")
-                    .setMessage("Enter the base URL. EDGE uses port 8767 on the same private Tailnet IPv4 address.")
-                    .setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save",null).show()
+                val edgeHost = EditText(this@MainActivity).apply {
+                    inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+                    hint = "Optional EDGE Tailnet IPv4"
+                    setText(CoreEndpoint.edgeHost(this@MainActivity).orEmpty())
+                }
+                val connectionFields = LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(input)
+                    addView(edgeHost)
+                }
+                val dialog = android.app.AlertDialog.Builder(this@MainActivity).setTitle("Core connection")
+                    .setMessage("Use the dashboard base URL. Optional EDGE research connects directly on port 8767.")
+                    .setView(connectionFields).setNegativeButton("Cancel",null).setPositiveButton("Save",null).show()
                 dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener save@{
                     val valid = CoreEndpoint.validate(input.text.toString())
                     if (valid == null) { input.error = "Use HTTPS, or HTTP to a numeric Tailnet IPv4 host"; return@save }
-                    if (CoreEndpoint.dashboard(this@MainActivity) != valid) {
+                    val explicitEdge = edgeHost.text.toString().trim()
+                    if (explicitEdge.isNotEmpty() && !CoreEndpoint.tailnet(explicitEdge)) {
+                        edgeHost.error = "Enter a numeric Tailnet IPv4 address"
+                        return@save
+                    }
+                    val effectiveEdge = explicitEdge.ifBlank { java.net.URI(valid).host.takeIf(CoreEndpoint::tailnet).orEmpty() }
+                    val previous = CoreEndpoint.edgeHost(this@MainActivity)
+                    if (previous != effectiveEdge.ifEmpty { null }) {
                         EdgePreferences.get(this@MainActivity).edit().remove("token").apply()
                         java.io.File(noBackupFilesDir,"edge/enrollment").delete()
                     }
-                    CoreEndpoint.save(this@MainActivity, valid)
+                    CoreEndpoint.save(this@MainActivity, valid, explicitEdge)
                     address.text = valid
                     SyncWorker.request(this@MainActivity)
                     EdgeService.configure(this@MainActivity)
