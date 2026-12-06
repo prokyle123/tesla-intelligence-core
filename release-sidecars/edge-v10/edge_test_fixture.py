@@ -10,7 +10,7 @@ def manifest(label):
     hours=archive.HORIZONS[label]
     rows=[]
     for day in range(32):
-        issue=(20830+day)*86400+600
+        issue=(20750+day)*86400+600
         pack=49+day%7
         ambient=24+(3*day)%13
         power=0.75+(day%5)*.2
