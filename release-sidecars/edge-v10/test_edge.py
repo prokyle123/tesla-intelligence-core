@@ -1,4 +1,4 @@
-"""Protocol integration tests use archival data on the Pi and isolated writable state."""
+"""Protocol integration tests use isolated synthetic archive fixtures."""
 import gzip
 from contextlib import closing
 import json
@@ -7,7 +7,8 @@ import sqlite3
 import tempfile
 import unittest
 
-from edge import LEASE, ROOT, VERSION, calculate, create_app, digest, reference_fit
+from edge_test_fixture import write_archive
+from edge import LEASE, VERSION, calculate, create_app, digest, reference_fit
 import edge_exploration
 import edge_science
 from ghost_tesla_ai.research_lab import archive, thermal_fit
@@ -18,7 +19,7 @@ class Protocol(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        (self.root/'archive.sqlite3').symlink_to(ROOT/'archive.sqlite3')
+        write_archive(self.root)
         token = '1'*64
         (self.root/'edge-workers.json').write_text(json.dumps({
             'mobile': {'peer': '192.0.2.15', 'sha256': digest(token.encode())}}))
@@ -102,7 +103,7 @@ class Protocol(unittest.TestCase):
 
     def test_exploratory_neural_receipt_keeps_prior_reserve_closed(self):
         from edge import SCHEMA
-        with closing(sqlite3.connect(ROOT/'archive.sqlite3')) as db:
+        with closing(sqlite3.connect(self.root/'archive.sqlite3')) as db:
             dataset, raw = db.execute("""SELECT id,manifest FROM archive_replays
                 WHERE scope='level1' AND label='h6' ORDER BY last_end DESC LIMIT 1""").fetchone()
         item = json.loads(raw)
