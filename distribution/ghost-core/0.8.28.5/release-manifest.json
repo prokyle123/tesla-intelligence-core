@@ -1,0 +1,55 @@
+{
+  "schema": "ghost-core-release-v1",
+  "version": "0.8.28.5",
+  "tag": "ghost-core-v0.8.28.5",
+  "repository": "prokyle123/tesla-intelligence-core",
+  "distribution": "github-releases",
+  "channel": "stable",
+  "platform": {
+    "architecture": "arm64",
+    "os": "Debian 13 / Raspberry Pi OS Trixie",
+    "python": "3.13"
+  },
+  "minimum": {
+    "ram_gb": 4,
+    "available_ram_mib": 512,
+    "free_storage_gib": 4
+  },
+  "verification": {
+    "algorithm": "Ed25519",
+    "signed_file": "SHA256SUMS",
+    "signature": "SHA256SUMS.sig",
+    "key": "ghost-core-release-key.pem"
+  },
+  "hive": {
+    "consent_required": true,
+    "default_coordinator": null
+  },
+  "artifacts": [
+    {
+      "file": "GHOST-Core-0.8.28.5-raspberry-pi-arm64.tar.gz",
+      "bytes": 573261,
+      "sha256": "5533c6ccff17b43cb080d532ac8b93e6fc932d32138b656ac3fa683168a45393"
+    },
+    {
+      "file": "install-ghost-core.sh",
+      "bytes": 3756,
+      "sha256": "a5054c5916d7200ec12f1a5da9e40310e3c8d10e299726dbee0c932a3c11f9f4"
+    },
+    {
+      "file": "INSTALL.md",
+      "bytes": 4877,
+      "sha256": "fe13456cc26f2495912f20b72ea85c17c7b57af3aea81e581fb7f636eba112b8"
+    },
+    {
+      "file": "CHANGELOG.md",
+      "bytes": 741,
+      "sha256": "0e530c229c6a344ac30054bb500f42e603cce106130085362c7b0d619a11ec10"
+    },
+    {
+      "file": "ghost-core-release-key.pem",
+      "bytes": 113,
+      "sha256": "07b8fe29af54d1a68ccc3555233ac7f1075349c61369b2ef34e14c7e72a85eb5"
+    }
+  ]
+}
