@@ -8,7 +8,7 @@
 
 A Raspberry Pi owns your vehicle history, forecasts, and evidence. An optional desktop GPU and Android phone investigate where those forecasts can improve. The phone and Wear OS watch bring the same Core data with you.
 
-[Install](#one-command-install) · [See it running](#screens-from-the-running-system) · [Phone and watch](#phone-and-watch) · [How it works](#architecture) · [Download the preview](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.6)
+[Install GHOST](#install-ghost-core-08285) · [Preview install](#one-command-install) · [See it running](#screens-from-the-running-system) · [Phone and watch](#phone-and-watch) · [How it works](#architecture) · [Download the preview](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.6)
 
 [![GHOST V10 preview](https://img.shields.io/badge/preview-v2.0.0--preview.6-845ef7)](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.6)
 [![Stable release](https://img.shields.io/github/v/release/prokyle123/tesla-intelligence-core)](https://github.com/prokyle123/tesla-intelligence-core/releases)
@@ -27,6 +27,31 @@ A Raspberry Pi owns your vehicle history, forecasts, and evidence. An optional d
 ![systemd](https://img.shields.io/badge/systemd-services_and_timers-5865f2)
 
 </div>
+
+## Install GHOST Core 0.8.28.5
+
+[![Install GHOST Core 0.8.28.5](https://img.shields.io/badge/Install-GHOST_Core_0.8.28.5-1f883d?style=for-the-badge)](https://github.com/prokyle123/tesla-intelligence-core/releases/download/ghost-core-v0.8.28.5/install-ghost-core.sh)
+
+Use a Raspberry Pi 5 with 64-bit Raspberry Pi OS Trixie or Debian 13 arm64. The installer needs systemd, Python 3.13 from APT, sudo, curl, 4 GB of installed RAM, 512 MiB of available RAM and 4 GiB of free storage.
+
+```bash
+d=$(mktemp -d) && curl -q -fsSL --proto '=https' --proto-redir '=https' https://github.com/prokyle123/tesla-intelligence-core/releases/download/ghost-core-v0.8.28.5/install-ghost-core.sh -o "$d/install-ghost-core.sh" && bash "$d/install-ghost-core.sh"
+```
+
+Open **http://127.0.0.1:8766/** on the installation or forward the port through SSH. Connect your own Tessie account during setup or continue in local mode. HIVE is optional and requires explicit consent and a compatible HTTPS coordinator.
+
+[Release and archive](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/ghost-core-v0.8.28.5) · [Installation, rollback and uninstall](https://github.com/prokyle123/tesla-intelligence-core/releases/download/ghost-core-v0.8.28.5/INSTALL.md) · [SHA-256 checksums](https://github.com/prokyle123/tesla-intelligence-core/releases/download/ghost-core-v0.8.28.5/SHA256SUMS) · [Ed25519 signature](https://github.com/prokyle123/tesla-intelligence-core/releases/download/ghost-core-v0.8.28.5/SHA256SUMS.sig) · [Public key](https://github.com/prokyle123/tesla-intelligence-core/releases/download/ghost-core-v0.8.28.5/ghost-core-release-key.pem) · [Version manifest](https://github.com/prokyle123/tesla-intelligence-core/releases/download/ghost-core-v0.8.28.5/release-manifest.json)
+
+Ed25519 key fingerprint (SHA-256 of DER), `0258b257c495cbcd30abb0212af9de343f87922114741ae665141300012b722b`.
+
+<details>
+<summary>Dashboard and Research Lab screenshots from a clean installation</summary>
+
+![Private GHOST Core dashboard in local mode](docs/images/ghost-core-0.8.28.5/ghost-core-dashboard.png)
+![GHOST Core Research Lab in local mode](docs/images/ghost-core-0.8.28.5/ghost-core-research.png)
+
+</details>
+
 
 ![Live Winter Readiness dashboard running on the reference Pi](docs/images/v10/winter-readiness.webp)
 
