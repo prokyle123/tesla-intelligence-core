@@ -1,0 +1,42 @@
+name: Publish corrected signed GHOST Core 0.8.28.5
+
+on:
+  push:
+    branches: [release/ghost-core-v0.8.28.5]
+    paths:
+      - .github/workflows/publish-corrected-ghost-core-0.8.28.5.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-ghost-core-v0.8.28.5
+
+jobs:
+  publish:
+    if: github.repository == 'prokyle123/tesla-intelligence-core' && github.ref == 'refs/heads/release/ghost-core-v0.8.28.5'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Confirm frozen release bytes and publish
+        working-directory: distribution/ghost-core/0.8.28.5
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          tag=ghost-core-v0.8.28.5
+          archive=GHOST-Core-0.8.28.5-raspberry-pi-arm64.tar.gz
+          fingerprint=0258b257c495cbcd30abb0212af9de343f87922114741ae665141300012b722b
+          test "$(openssl pkey -pubin -in ghost-core-release-key.pem -outform DER | sha256sum | cut -d ' ' -f 1)" = "$fingerprint"
+          openssl pkeyutl -verify -pubin -inkey ghost-core-release-key.pem -rawin -in SHA256SUMS -sigfile SHA256SUMS.sig
+          sha256sum --strict --check SHA256SUMS
+          assets=("$archive" install-ghost-core.sh SHA256SUMS SHA256SUMS.sig ghost-core-release-key.pem release-manifest.json INSTALL.md CHANGELOG.md)
+          test "$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+          gh release upload "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest=false --notes-file INSTALL.md
