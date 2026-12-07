@@ -28,13 +28,13 @@
   "artifacts": [
     {
       "file": "GHOST-Core-0.8.28.5-raspberry-pi-arm64.tar.gz",
-      "bytes": 573261,
-      "sha256": "5533c6ccff17b43cb080d532ac8b93e6fc932d32138b656ac3fa683168a45393"
+      "bytes": 573268,
+      "sha256": "86a56720cf37dce6519f4250b91d70dc49a7006371bd40ccd5ee323983f8c88a"
     },
     {
       "file": "install-ghost-core.sh",
-      "bytes": 3756,
-      "sha256": "a5054c5916d7200ec12f1a5da9e40310e3c8d10e299726dbee0c932a3c11f9f4"
+      "bytes": 3766,
+      "sha256": "58279c67d3b4c2aa337bd50fcfef83dd21821f32d9cb4b85f8db53354873a145"
     },
     {
       "file": "INSTALL.md",

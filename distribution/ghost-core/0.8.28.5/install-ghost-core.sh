@@ -65,12 +65,12 @@ for asset in SHA256SUMS SHA256SUMS.sig "$archive"; do
     fetch "$asset" || fail "Could not retrieve $asset from the versioned release."
 done
 (
-    cd "$scratch"
-    openssl pkeyutl -verify -pubin -inkey key.pem -rawin -in SHA256SUMS -sigfile SHA256SUMS.sig
-    awk -v archive="$archive" '$2==archive && length($1)==64 && $1 !~ /[^0-9a-f]/{print; count++} END{exit count!=1}' SHA256SUMS >archive.sha256
+    cd "$scratch" &&
+    openssl pkeyutl -verify -pubin -inkey key.pem -rawin -in SHA256SUMS -sigfile SHA256SUMS.sig &&
+    awk -v archive="$archive" '$2==archive && length($1)==64 && $1 !~ /[^0-9a-f]/{print; count++} END{exit count!=1}' SHA256SUMS >archive.sha256 &&
     sha256sum --strict --check archive.sha256
 ) || fail "Release signature or archive checksum failed. No package files were installed."
-tar -xzf "$scratch/$archive" --no-same-owner --no-same-permissions -C "$scratch"
+tar -xmzf "$scratch/$archive" --no-same-owner --no-same-permissions -C "$scratch"
 cd "$scratch/GHOST-Core-$version"
 [[ $(cat core/VERSION) == "$version" ]] || fail "The signed archive has an unexpected version."
 if [[ $noninteractive == yes ]]; then bash install.sh --noninteractive; else bash install.sh; fi
