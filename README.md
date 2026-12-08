@@ -28,6 +28,52 @@ A Raspberry Pi owns your vehicle history, forecasts, and evidence. An optional d
 
 </div>
 
+## GHOST Intelligence — December reference-system update
+
+> The newest reference deployment includes continuous thermal recovery and expanded distributed research. These additions are under consolidated release review; the published installers above and below retain their existing versions.
+
+| **Predict** | **Investigate** | **Verify** |
+| :--- | :--- | :--- |
+| Local Winter Readiness, temperature trajectories and departure context | Pi-coordinated GPU and phone neural experiments | Independent numerical receipts, chronological evidence and shadow comparisons |
+
+### From telemetry to scientific discovery
+
+```mermaid
+flowchart LR
+    A["Measured vehicle history"] --> B["Pi production forecast"]
+    A --> C["GENESIS research planner"]
+    C --> D["Desktop CUDA"]
+    C --> E["Phone CPU / GPU / HTP"]
+    D --> F["Pi numerical verification"]
+    E --> F
+    F --> G["Scientific memory"]
+    G --> C
+    G --> H["Independent shadow evaluation"]
+    H --> I["Separate authorized promotion"]
+```
+
+**New reference-deployment work:** qualified immediate parked forecasting after driving, measured thermal recovery, bounded neural candidate expansion, matched desktop cohort exploration, capability-aware dispatch and continued scientific memory. Independent evidence requirements remain in place; no automatic promotion of new research candidates is enabled. The Pi remains the authoritative standalone Core.
+
+### Engineering scale
+
+| Measured review snapshot | Count |
+| --- | ---: |
+| Collected live Pi, GENESIS and mobile source-extension files | 342 |
+| Physical source lines (including blanks/comments) | 137,076 |
+| Nonblank source lines | 123,119 |
+| Python files passing syntax parsing | 235 |
+| Reviewed file checksums matching | 967 / 967 |
+
+These counts are from the December 7 private reference-source review, excluding previous release staging and tooling. They are not unique authored logical lines; staged variants and embedded markup may inflate the count. Syntax and checksum checks are not a clean-install certification.
+
+### Updated manuals
+
+| [User and operator manual](docs/GHOST_V2_USER_MANUAL.md) | [Developer and scientific reference](docs/GHOST_V2_DEVELOPER_MANUAL.md) |
+| --- | --- |
+| Installation walkthrough, daily use, research, phone/watch, privacy and troubleshooting | Source statistics, algorithms, scheduler architecture, accelerator evidence, validation and release gates |
+
+The consolidated V2 stable installer is pending independent clean-install, upgrade, rollback and hardware acceptance. Continue using the existing published Core or explicitly labeled preview until those checks pass.
+
 ## Install GHOST Core 0.8.28.5
 
 [![Install GHOST Core 0.8.28.5](https://img.shields.io/badge/Install-GHOST_Core_0.8.28.5-1f883d?style=for-the-badge)](https://github.com/prokyle123/tesla-intelligence-core/releases/download/ghost-core-v0.8.28.5/install-ghost-core.sh)
