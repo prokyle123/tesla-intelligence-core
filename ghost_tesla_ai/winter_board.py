@@ -333,7 +333,7 @@ def build_winter_board(now=None, *, record=False):
                              range_evidence=ready['departure_pack_range_evidence'])
             audits['departure'] = departure
         learning['recorder'] = thermal_outcomes.record(latest, trajectory, audits, weather)
- 
+
     # GHOST SHARED SCALE v1: current vehicle and next-departure score use the
     # exact same numeric kernel. Only the input time differs. The minimum pack
     # over the 12h outlook is still shown below as a separate advisory.
