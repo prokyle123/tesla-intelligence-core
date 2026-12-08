@@ -118,6 +118,14 @@ Ed25519 key fingerprint (SHA-256 of DER), `0258b257c495cbcd30abb0212af9de343f879
 
 ## One-command install
 
+**December Preview 7 (prerelease):** use this command on a separate supported clean host once [Preview 7 downloads](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.7) are public. Do not use this candidate to upgrade a running production installation.
+
+```bash
+d=$(mktemp -d) && curl -q -fsSL --proto '=https' --proto-redir '=https' https://github.com/prokyle123/tesla-intelligence-core/releases/download/v2.0.0-preview.7/install-ghost.sh -o "$d/install-ghost.sh" && bash "$d/install-ghost.sh"
+```
+
+**Previously published Preview 6:**
+
 On a **64-bit Debian or Raspberry Pi OS systemd host**, open an interactive terminal from a sudo-enabled account. Have a read-only Tessie token or access to a TeslaMate MQTT broker ready.
 
 ```bash
