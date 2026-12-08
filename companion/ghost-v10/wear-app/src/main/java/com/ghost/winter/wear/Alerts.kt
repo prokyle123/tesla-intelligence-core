@@ -55,7 +55,7 @@ internal object Voice {
             if(volume==0) { status(app,"Media volume is zero. Raise watch media volume."); release(); return@post }
             fun finish(message:String,success:Boolean=false) { if(current==generation) { status(app,message); generation++; val done=completion; completion=null; release(); done?.invoke(success) } }
             val timer=Runnable { finish("Voice timed out. Check speech engine / language.") }
-            timeout=timer; handler.postDelayed(timer,30000)
+            timeout=timer; handler.postDelayed(timer,(15000L + text.length*95L).coerceIn(30000L,90000L))
             try {
                 engine=TextToSpeech(app) { result -> handler.post init@{
                     if(current!=generation) return@init
@@ -87,8 +87,18 @@ internal fun briefing(c:Context):String {
     fun n(key:String,unit:String)=d.number(key)?.let { "${it.toInt()} $unit" } ?: "unavailable"
     val base="GHOST winter briefing. Current readiness ${n("now","out of 100")}. Battery temperature ${n("pack","degrees Fahrenheit")}. Charge ${n("soc","percent")}."
     if(AlertSettings.flag(c,"shortBriefing")) return base
-    val rate=d.number("rate")?.let { if(it<0) "Battery cooling ${String.format(Locale.US,"%.1f",-it)} degrees per hour." else if(it>0) "Battery warming ${String.format(Locale.US,"%.1f",it)} degrees per hour." else "Battery temperature steady." }.orEmpty()
-    return "$base Departure readiness ${n("departure","out of 100")}. Outside temperature ${n("outside","degrees Fahrenheit")}. $rate"
+    val rate=d.number("rate")
+    val window=d.number("rateWindow")
+    val observation=thermalRateSpeech(rate,window)
+    val cause=if(observation!=null) thermalCauseSpeech(rate,d.number("pack"),d.number("outside"),d.text("observedThermalState"),d.text("charging"),d.opt("heater") as? Boolean,d.opt("preconditioning") as? Boolean) else ""
+    val forecast=d.optJSONArray("forecast")
+    val points=(0 until (forecast?.length() ?: 0)).mapNotNull { i ->
+        val row=forecast?.optJSONArray(i) ?: return@mapNotNull null
+        val t=row.optDouble(0).takeIf { it.isFinite() } ?: return@mapNotNull null
+        ThermalForecastPoint(t,row.optDouble(2).takeIf { it.isFinite() },row.optDouble(1).takeIf { it.isFinite() })
+    }
+    val outlook=thermalOutlookSpeech(System.currentTimeMillis()/1000.0,d.number("generatedAt"),d.number("pack"),d.text("confidence"),points)
+    return listOfNotNull(base,"Departure readiness ${n("departure","out of 100")}. Outside temperature ${n("outside","degrees Fahrenheit")}.",observation,cause,outlook).filter { it.isNotBlank() }.joinToString(" ")
 }
 internal object Alerts {
     fun schedule(c: Context) {

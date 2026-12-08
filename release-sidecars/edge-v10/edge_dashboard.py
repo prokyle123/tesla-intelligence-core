@@ -12,12 +12,14 @@ import time
 
 from ghost_tesla_ai import telemetry_registry as registry
 import intelligence_research as intelligence
+import edge_scheduling as scheduling
 
 RANGES = {'1h': 3600, '6h': 21600, '24h': 86400, '7d': 604800, '30d': 2592000, 'all': None}
 MOBILE_FIELDS = {
     'battery_pct': (0, 100), 'battery_f': (-22, 176), 'current_ma': (-30000, 30000),
     'power_w': (-180, 180), 'cpu_pct': (0, 6400), 'ram_available_mib': (0, 262144),
     'pss_mib': (0, 262144), 'thermal': (0, 6), 'latency_ms': (0, 30000),
+    'gpu_utilization_pct': (0,100), 'npu_utilization_pct': (0,100),
 }
 TEXT_FIELDS = ('profile', 'reason', 'charging', 'soc', 'phase', 'active_backend')
 SCHEMA = """
@@ -37,7 +39,7 @@ CREATE TABLE IF NOT EXISTS edge_dashboard_recovery(
     PRIMARY KEY(job, attempt)
 );
 CREATE INDEX IF NOT EXISTS edge_dashboard_recovery_time ON edge_dashboard_recovery(at);
-"""
+""" + scheduling.SCHEMA
 CAMPAIGNS = {
     'state-ablation': ('Feature ablation', 'Compare matched fits with individual telemetry features removed.'),
     'thermal-history': ('Thermal history', 'Test gradients, earlier thermal slope and time-of-day inputs.'),
@@ -144,20 +146,91 @@ def desktop_status(path, now, *, snapshot=None):
         seen = snapshot.get('connected_at') or 0
         transport_error = snapshot.get('transport_error')
         fresh = 0 <= now-seen <= 120 and not transport_error
-        if fresh:
-            state = worker.get('state', 'unknown')
-        elif seen and transport_error and 0 <= now-seen <= 120:
-            state = 'reconnecting'
+        raw_state=worker.get('state','unknown')
+        jobs=(desktop.get('discovery') or {}).get('jobs',[])
+        current=next((j for j in [*jobs,*desktop.get('jobs',[])] if j.get('state')=='running'),None)
+        pending=next((j for j in [*jobs,*desktop.get('jobs',[])] if j.get('state')=='queued'),None)
+        if not fresh:
+            state='disconnected'
+        elif raw_state in ('failed','error'):
+            state='failed'
+        elif raw_state in ('throttled','paused','standby','blocked'):
+            state='throttled'
+        elif current or raw_state in ('working','running','computing','simulating'):
+            state='computing'
         else:
-            state = 'stale' if seen else 'unavailable'
+            state='idle' if raw_state in ('idle','waiting') else 'connected'
         batch = desktop.get('last_batch') or {}
+        reason=worker.get('reason') if fresh else 'Waiting for a verified Pi bridge heartbeat'
+        if state=='computing' and current:
+            reason=current.get('objective') or 'An enrolled historical development campaign is running'
         return {'device': 'TITAN X', 'seen': seen or None, 'stale': not fresh, 'state': state,
-                'reason': worker.get('reason') if fresh else 'Waiting for a verified Pi bridge heartbeat',
-                'backend': 'CUDA', 'worker_seen': worker.get('at'),
+                'reason':reason,
+                'backend': 'CUDA', 'worker_seen': worker.get('at'), 'current_job':public_compute(current),
+                'next_eligible':public_compute(pending) if fresh and state!='throttled' else None,
+                'next_when_available':public_compute(pending) if not fresh or state=='throttled' else None,
+                'last_successful_result':desktop.get('latest_success'),
                 'hardware_at': latest.get('at'), 'gpu': gpu.get('model'), 'driver': gpu.get('driver'),
-                'gpu_utilization_pct': gpu.get('utilization_pct'), 'last_cuda_at': batch.get('at')}
+                'cpu_pct':latest.get('cpu_pct'),'gpu_utilization_pct':gpu.get('utilization_pct'),
+                'npu_utilization_pct':None,'last_cuda_at': batch.get('at')}
     except (OSError, ValueError, TypeError, AttributeError):
         return {'device': 'TITAN X', 'stale': True, 'state': 'unavailable', 'backend': 'CUDA'}
+
+
+def public_compute(job):
+    if job is None:
+        return None
+    return {k:job.get(k) for k in ('id','kind','objective','state','done','total','backend')}
+
+
+def worker_status(db,worker,now):
+    capabilities=worker.get('monitoring',{})
+    latest=db.execute("""SELECT id,submitted,receipt FROM jobs WHERE worker=? AND state='finished'
+                         ORDER BY submitted DESC LIMIT 1""",(worker['id'],)).fetchone()
+    active=db.execute("""SELECT j.*,s.spec,a.accepted_at FROM jobs j LEFT JOIN edge_studies s ON s.id=j.id
+         LEFT JOIN edge_job_attempts a ON a.job=j.id AND a.attempt=j.attempts
+         WHERE j.worker=? AND j.state='leased' AND j.expires>? LIMIT 1""",(worker['id'],now)).fetchone()
+    candidate=None if worker.get('stale') else scheduling.next_job(db,worker['id'],worker)
+    if worker.get('stale'):
+        state, reason = 'disconnected','No authenticated heartbeat in the last two minutes'
+    elif worker['tier']==0 or (active and not scheduling.tier_allows(active,worker['tier'])):
+        state, reason = 'throttled',capabilities.get('reason') or 'Device policy restricts this workload'
+    elif active and active['accepted_at'] is not None:
+        state, reason = 'computing',None
+    elif active or candidate:
+        state, reason = 'connected','Awaiting assignment acceptance' if active else 'Compatible work is ready to claim'
+    else:
+        failed=db.execute("""SELECT at FROM edge_dashboard_recovery r JOIN edge_job_attempts a
+                             USING(job,attempt) WHERE outcome='Retry budget exhausted' AND a.worker=?
+                             ORDER BY at DESC LIMIT 1""",(worker['id'],)).fetchone()
+        if failed and (not latest or failed[0]>latest['submitted']) and now-failed[0]<=3600:
+            state,reason='failed','The last assignment exhausted its lease retry budget'
+        else:
+            state='idle'
+            reason=('Queued work requires a different protocol or power tier' if db.execute(
+                    "SELECT 1 FROM jobs WHERE state='queued' LIMIT 1").fetchone()
+                    else 'No new compatible study meets the historical evidence and novelty gates')
+    def assignment(row):
+        if row is None:
+            return None
+        model=parse(row['spec'],{}).get('model',{})
+        return {'id':row['id'],'kind':row['kind'],'purpose':model.get('question'),
+                'campaign':model.get('campaign'),'checkpoint':row['checkpoint'],
+                'progress_total':len(model.get('families',{})) or None}
+    last=None
+    if latest:
+        receipt=parse(latest['receipt'],{})
+        candidates=receipt.get('development_candidates') or {}
+        baseline=(receipt.get('development_baselines') or {}).get('production',{}).get('day_balanced_mae')
+        values=[m.get('day_balanced_mae') for m in candidates.values() if m.get('day_balanced_mae') is not None]
+        last={'id':latest['id'],'at':latest['submitted'],'backend':receipt.get('backend'),
+              'validation':receipt.get('validation'),'decision':receipt.get('decision'),
+              'paired_mae_gain':baseline-min(values) if baseline is not None and values else None,
+              'comparison_units':receipt.get('units'),'reference_baseline':receipt.get('reference_baseline'),
+              'campaign':receipt.get('campaign')}
+    deferred=(scheduling.next_job(db,worker['id'],worker,include_throttled=True) if candidate is None else None)
+    return {'state':state,'idle_reason':reason,'current_job':assignment(active),'next_eligible':assignment(candidate),
+            'next_when_available':assignment(deferred),'last_successful_result':last}
 
 
 JOB_COLUMNS = """j.id,j.dataset,j.kind,j.state,j.profile,j.priority,j.worker,j.expires,j.attempts,
@@ -194,7 +267,9 @@ def live(db, root, feature_path, now, started):
     workers = []
     for r in db.execute('SELECT * FROM workers ORDER BY seen DESC LIMIT 32'):
         info = parse(r['capabilities'], {})
-        workers.append({'id': r['id'], 'seen': r['seen'], 'stale': not 0 <= now-r['seen'] <= 120, **info})
+        worker={'id':r['id'],'seen':r['seen'],'stale':not 0 <= now-r['seen'] <= 120,**info}
+        worker.update(worker_status(db,worker,now))
+        workers.append(worker)
     jobs = []
     for row in db.execute(f"""SELECT {JOB_COLUMNS} FROM jobs j LEFT JOIN edge_studies s ON s.id=j.id
         WHERE j.state IN ('queued','leased','failed','cancelled') ORDER BY j.priority DESC LIMIT 48"""):
@@ -442,7 +517,7 @@ def desktop_research_view(root, now):
     except FileNotFoundError:
         return {'at':now, 'available':False, **live}
     result={k:agenda.get(k) for k in ('policy','created','updated_at','parent','coverage',
-        'promotion','ensemble','generation_reason','last_gpu_work','desktop_seen','exploration','compute_backlog')}
+        'promotion','ensemble','generation_reason','last_gpu_work','desktop_seen','exploration','compute_backlog','paired_comparisons')}
     result.update(live)
     result['available']=True
     result['at']=now

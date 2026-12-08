@@ -74,6 +74,10 @@ These counts are from the December 7 private reference-source review, excluding 
 
 The consolidated V2 stable installer is pending independent clean-install, upgrade, rollback and hardware acceptance. Continue using the existing published Core or explicitly labeled preview until those checks pass.
 
+## December 2026 research candidate (Preview 7)
+
+This branch is a development candidate combining selected December live-core updates, expanded EDGE/TITAN research, GENESIS source and mobile source with the existing portable installer. It does **not** replace the signed stable Core. The new release is not qualified for production upgrades. See [release notes](docs/V2_PREVIEW_7_RELEASE.md). Existing signed mobile APKs remain on Preview 6.
+
 ## Install GHOST Core 0.8.28.5
 
 [![Install GHOST Core 0.8.28.5](https://img.shields.io/badge/Install-GHOST_Core_0.8.28.5-1f883d?style=for-the-badge)](https://github.com/prokyle123/tesla-intelligence-core/releases/download/ghost-core-v0.8.28.5/install-ghost-core.sh)

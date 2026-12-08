@@ -26,6 +26,7 @@ CAL_DAYS = 9
 TEST_DAYS = 5
 FIT_DAYS = 6
 TERMINAL = {'completed','failed','cancelled'}
+EXPLORATION_REVISION = 5
 
 
 def compute_backlog(arms):
@@ -131,6 +132,34 @@ def exploratory_pairs(seed, split, failures=()):
         return {}, {'independent development days':len(ordered)}
     development = [visit for day in ordered[-reserve:] for visit in days[day]]
     earlier = [days[day][0] for day in ordered[:-reserve]]
+    pairs, diagnostics = {}, {}
+    median = statistics.median(anchor(visit)[1]-anchor(visit)[2] for visit in earlier)
+    representative=sorted(earlier,key=lambda v:(abs(anchor(v)[1]-anchor(v)[2]-median),v['issue']))
+    # Compare adding two measured training days with identical calibration
+    # and replay days. Keep the enrolled policy and numerical kernels intact.
+    size_arms=[]
+    for count in (FIT_DAYS,FIT_DAYS+2):
+        intended=representative[:count]
+        manifest={**seed,'visits':sorted(intended+development,key=lambda v:v['issue'])}
+        try:
+            fit,cal,test=split(manifest,{'calibration':True})
+        except ValueError:
+            size_arms=[]
+            break
+        if ({v['issue'] for v in fit}!={v['issue'] for v in intended}
+                or {int(v['rows'][0][0]//86400) for v in cal}!={*ordered[-reserve:-TEST_DAYS]}
+                or {int(v['rows'][0][0]//86400) for v in test}!={*ordered[-TEST_DAYS:]}):
+            size_arms=[]
+            break
+        size_arms.append({'key':f'training-size-{count}','purpose':'Does adding two measured Level 1 training days improve matched forecast transfer?',
+                          'manifest':manifest,'dataset':archive.digest(manifest),'tier':'A',
+                          'fit_visits':len(fit),'calibration_days':CAL_DAYS,'evaluation_days':TEST_DAYS,
+                          'status':'queued','attempts':0,'jobs':{}})
+    if size_arms:
+        for arm in size_arms:
+            arm['comparison_datasets']=[a['dataset'] for a in size_arms]
+        pairs['training-size']=size_arms
+        diagnostics['training-size']={'training_sizes':[FIT_DAYS,FIT_DAYS+2],'shared_evaluation_days':TEST_DAYS}
     def observed_slope(visit):
         first, issue = visit['rows'][0], anchor(visit)
         return 3600*(issue[1]-first[1])/(issue[0]-first[0])
@@ -142,7 +171,22 @@ def exploratory_pairs(seed, split, failures=()):
     def power_variation(visit):
         return statistics.pstdev(row[3] for row in visit['rows'] if row[0]<=visit['issue'])
 
+    def issue_history_curvature(visit):
+        prefix = [row for row in visit['rows'] if row[0] <= visit['issue']]
+        first, last = prefix[0], prefix[-1]
+        if len(prefix) < 4 or last[0] <= first[0]:
+            return 0.
+        last_delta = (last[1]-last[2])-(first[1]-first[2])
+        deviations = [(row[1]-row[2])-(first[1]-first[2])
+                      - last_delta*(row[0]-first[0])/(last[0]-first[0])
+                      for row in prefix[1:-1]]
+        return statistics.fmean(abs(delta) for delta in deviations)
+
     designs = (
+        ('pre-issue-thermal-curvature', issue_history_curvature, .12,
+         'Does nonlinear pre-issue Level 1 thermal history favor a two-rate CUDA model on matched later visits?'),
+        ('starting-pack-temperature', lambda v:anchor(v)[1], 5.,
+         'Does training on a warmer or cooler starting pack improve transfer at the same verified Level 1 checkpoints?'),
         ('ambient', lambda v:anchor(v)[2], 5., 'Does cooler or warmer ambient training transfer better to the same later Level 1 dates?'),
         ('thermal-history', observed_slope, .6, 'Does the pre-issue measured pack trend change transfer to later Level 1 dates?'),
         ('power', lambda v:anchor(v)[3], .15, 'Does lower or higher measured Level 1 input power improve transfer to the same later dates?'),
@@ -158,8 +202,17 @@ def exploratory_pairs(seed, split, failures=()):
             return abs(issue[1]-target[1])
         failure_designs[f'persistence-drift-{hours}h']=(observed_drift,1.5,
            f'Does training on larger observed {hours}h persistence errors transfer to matched later Level 1 visits?',failure)
+    # GHOST_CONTINUOUS_RESEARCH_V1: extra pre-issue contrasts only.
+    designs += (
+        ('training-recency', lambda v: v['issue']/86400, 2.,
+         'Does using more recent measured fit days improve matched development replay?'),
+        ('gradient-magnitude', lambda v: abs(anchor(v)[1]-anchor(v)[2]), 3.,
+         'Does the magnitude of the issue-time thermal gradient affect transfer?'),
+        ('pre-issue-mean-power',
+         lambda v: statistics.mean(r[3] for r in v['rows'] if r[0]<=v['issue']), .12,
+         'Does the mean measured pre-issue charging power change thermal transfer?'),
+    )
     designs=tuple((key,*entry[:3]) for key,entry in failure_designs.items())+designs
-    pairs, diagnostics = {}, {}
     for key, feature, threshold, question in designs:
         ranked = sorted(earlier, key=lambda visit: (feature(visit),visit['issue']))
         exclusive = min(FIT_DAYS,len(ranked)-FIT_DAYS)
@@ -192,28 +245,75 @@ def exploratory_pairs(seed, split, failures=()):
         for arm in arms:
             arm['comparison_datasets'] = [entry['dataset'] for entry in arms]
         pairs[key] = arms
+    # GHOST_CONTINUOUS_RESEARCH_V1: bounded matched fit-cohort sensitivity.
+    # The original calibration/replay days and enrolled manifest remain intact.
+    # New cohorts are defined by chronological fit-day position, never labels.
+    available = len(earlier)-FIT_DAYS
+    offsets = sorted({0, available//3, (2*available)//3, available})
+    for left, right in zip(offsets, offsets[1:]):
+        if left == right:
+            continue
+        key = f'fit-cohort-sensitivity-{left}-{right}'
+        arms, signature = [], None
+        for side, offset in (('early',left),('late',right)):
+            group = earlier[offset:offset+FIT_DAYS]
+            manifest = {**seed, 'visits': sorted(group+development,key=lambda v:v['issue'])}
+            try:
+                fit, cal, test = split(manifest, {'calibration': True})
+            except ValueError:
+                arms = []
+                break
+            common = ([v['issue'] for v in cal],[v['issue'] for v in test])
+            if ({v['issue'] for v in fit}!={v['issue'] for v in group}
+                    or {int(v['rows'][0][0]//86400) for v in cal}!=set(ordered[-reserve:-TEST_DAYS])
+                    or {int(v['rows'][0][0]//86400) for v in test}!=set(ordered[-TEST_DAYS:])
+                    or signature is not None and signature!=common):
+                arms = []
+                break
+            signature = common
+            arms.append({'key':f'{side}-{key}',
+                         'purpose':'Does fit-cohort composition change matched thermal replay error?',
+                         'tier':'A', 'dataset':archive.digest(manifest), 'manifest':manifest,
+                         'status':'queued', 'fit_visits':len(fit),
+                         'calibration_days':CAL_DAYS, 'evaluation_days':TEST_DAYS,
+                         'attempts':0, 'jobs':{},
+                         'verification_method':'Pi fixed-issue numerical replay and CUDA trajectory parity',
+                         'stopping_rule':'Complete each predeclared registered design once',
+                         'comparison_metric':'Matched forward MAE, RMSE and bias at 1, 3 and 6 hours'})
+        if len(arms)==2 and arms[0]['dataset']!=arms[1]['dataset']:
+            for arm in arms:
+                arm['comparison_datasets']=[entry['dataset'] for entry in arms]
+            pairs[key]=arms
+            diagnostics[key]={'fit_day_offsets':[left,right],
+                              'shared_evaluation_days':TEST_DAYS,
+                              'interpretation':'Development cohort sensitivity, not new independent evidence'}
     return pairs, diagnostics
 
 
 def extend_exploration(root, agenda, desktop, discovery, particle):
     enrolled = set(desktop.get('discovery',{}).get('datasets',[]))
     previous = {arm['dataset'] for arm in agenda['arms']}
+    failures=[]
+    try:
+        with sync.ro(root/'edge.sqlite3') as edge_db:
+            row=edge_db.execute("SELECT value FROM edge_science_state WHERE key='failure_questions'").fetchone()
+        if row:
+            evidence=json.loads(row[0])['long_charging']
+            failures=[evidence[label]['question'] for label in ('h6','h3') if evidence.get(label,{}).get('question')]
+    except (OSError,sqlite3.Error,ValueError,TypeError,KeyError):
+        pass
+    # Use only fields that affect the design, excluding refreshed errors and timestamps.
+    signature=archive.digest([EXPLORATION_REVISION,agenda['parent'],sorted(previous),
+                              sorted(item['horizon'] for item in failures)])
+    if agenda.get('exhausted_exploration') == signature:
+        return False, agenda.get('exploration',{})
     with sync.ro(root/'particle.sqlite3') as db:
-        parent = db.execute('SELECT id,data FROM particle_datasets WHERE id=?',(agenda['parent'],)).fetchone()
         seed = load(root/SEED)
         if seed is None or seed['parent'] != agenda['parent']:
+            parent = db.execute('SELECT id,data FROM particle_datasets WHERE id=?',(agenda['parent'],)).fetchone()
             if parent is None:
                 return False, {'reason':'Development parent unavailable'}
             seed = frozen_seed(parent,particle)
-        failures=[]
-        try:
-            with sync.ro(root/'edge.sqlite3') as edge_db:
-                row=edge_db.execute("SELECT value FROM edge_science_state WHERE key='failure_questions'").fetchone()
-            if row:
-                evidence=json.loads(row[0])['long_charging']
-                failures=[evidence[label]['question'] for label in ('h6','h3') if evidence.get(label,{}).get('question')]
-        except (OSError,sqlite3.Error,ValueError,TypeError,KeyError):
-            pass
         pairs, diagnostics = exploratory_pairs(seed,discovery.study_partitions,failures)
         for key, arms in pairs.items():
             distinct = [arm for arm in arms if arm['dataset'] not in previous|enrolled]
@@ -225,6 +325,7 @@ def extend_exploration(root, agenda, desktop, discovery, particle):
             agenda['arms'].extend(distinct)
             diagnostics[key]['status'] = 'queued'
             return True, diagnostics
+    agenda['exhausted_exploration']=signature
     return False, diagnostics
 
 
@@ -237,6 +338,12 @@ def summarize_errors(values):
 
 def fixed_point(anchor_row, params, family, hours):
     _, pack, ambient, power = anchor_row
+    if family in ('rc2','rc3'):
+        import numpy as np
+        from ghost_tesla_ai.thermal_twin import Network
+        network = Network((1.,*params[2::2]),tuple(params[3::2]),params[0],params[1],0.)
+        initial = np.full(int(family[-1]),pack)
+        return float(network.propagate(initial,hours,ambient,power)[0])
     def propagate(rate):
         z = math.exp(-rate*hours)
         return pack*z+(ambient+params[1]*power/rate)*(1-z)
@@ -263,6 +370,9 @@ def screened(job, manifest, split, bounds, reference, tolerance):
     benchmark = result.get('paired_benchmark')
     if not benchmark or benchmark.get('backend')!='CUDA' or not 0 <= benchmark.get('full_trajectory_max_delta_f', math.inf) <= tolerance:
         return None
+    if family in ('rc2','rc3') and (cfg.get('execution')!='coupled-rc-v1'
+            or benchmark.get('calls',0)<1 or benchmark.get('kernel_seconds',0)<=0):
+        return None
     fit, cal, test = split(manifest,cfg)
     if len(fit)!=result.get('fit_visits') or len(test)!=result.get('evaluation_visits'):
         return None
@@ -270,7 +380,7 @@ def screened(job, manifest, split, bounds, reference, tolerance):
         return None
     comparison = {}
     for hours in (1,3,6):
-        if family not in ('single','dual'):
+        if family not in ('single','dual','rc2','rc3'):
             continue
         errs, persistence, deltas = [], [], []
         for visit in test:
@@ -380,8 +490,11 @@ def registry_coverage(seed):
 def collect(agenda, desktop, now, discovery, tolerance, receipt_path=None):
     research = desktop.get('discovery') or {}
     enrolled = set(research.get('datasets', []))
+    reports_by_dataset={}
+    for row in research.get('jobs', []):
+        reports_by_dataset.setdefault(row.get('dataset'),[]).append(row)
     for arm in agenda['arms']:
-        reports = [row for row in research.get('jobs', []) if row.get('dataset')==arm['dataset']]
+        reports = list(reports_by_dataset.get(arm['dataset'],()))
         online = {row['id'] for row in reports}
         missing = [row['id'] for row in arm['jobs'].values() if row['id'] not in online and
                    (row['state'] not in TERMINAL or not row.get('verification')) and row.get('backend')!='CPU']
@@ -433,6 +546,28 @@ def collect(agenda, desktop, now, discovery, tolerance, receipt_path=None):
             'free_mib','clock_mhz','memory_clock_mhz') if k in gpu}
     agenda['samples'] = dict(sorted(agenda['samples'].items(), key=lambda x:float(x[0]))[-720:])
     agenda['last_gpu_work']=desktop.get('gpu_work',{})
+    by_id={arm['dataset']:arm for arm in agenda['arms']}
+    comparisons=agenda.setdefault('paired_comparisons',{})
+    for arm in agenda['arms']:
+        pair=arm.get('comparison_datasets',[])
+        if arm['key']!='training-size-8' or len(pair)!=2 or pair[-1] in comparisons:
+            continue
+        first,second=(by_id.get(key) for key in pair)
+        if not first or not second or any(a['status']!='completed' for a in (first,second)):
+            continue
+        def verified_jobs(candidate):
+            return {archive.encode(job['config']):job['verification']['scores'] for job in candidate['jobs'].values()
+                    if job.get('verification') and job['verification'].get('scores')}
+        left,right=map(verified_jobs,(first,second))
+        differences={h:[right[key][h]['eki']['mae_f']-left[key][h]['eki']['mae_f']
+                        for key in sorted(left.keys()&right.keys()) if h in left[key] and h in right[key]]
+                     for h in ('1','3','6')}
+        if any(differences.values()):
+            comparisons[pair[-1]]={'matched_configurations':max(map(len,differences.values())),
+                                    'evaluation_days':second['evaluation_days'],
+                                    'decision':'DEVELOPMENT_ONLY',
+                                    'median_mae_change_f':{h:statistics.median(values)
+                                                           for h,values in differences.items() if values}}
     if not agenda.get('ensemble') and all(arm['status']=='completed' for arm in agenda['arms']):
         result=research_blend(agenda, discovery.study_partitions)
         if result:
@@ -478,19 +613,22 @@ def reprovision(root, agenda, desktop, discovery, particle, now):
     known=set(desktop.get('particle',{}).get('datasets',[]))
     if not known:
         return None, 'Waiting for a new enrolled particle archive'
+    if known == {agenda['parent']}:
+        return None, 'Waiting for a new independent archive generation'
     with sync.ro(root/'particle.sqlite3') as db:
-        rows=db.execute("""SELECT id,data FROM particle_datasets WHERE scope='level1' AND hours=6
+        rows=db.execute("""SELECT id FROM particle_datasets WHERE scope='level1' AND hours=6
             ORDER BY received DESC LIMIT 8""").fetchall()
         received=next((row for row in rows if row['id'] in known),None)
         if received is None or received['id']==agenda['parent']:
             return None, 'Waiting for a new independent archive generation'
         if agenda.get('last_checked_parent')==received['id']:
             return None, agenda.get('generation_reason','Awaiting a new independent archive')
-        agenda['last_checked_parent']=received['id']
+        received=db.execute("SELECT id,data FROM particle_datasets WHERE id=?",(received['id'],)).fetchone()
         source=frozen_seed(received,particle)
         past={int(v['rows'][0][0]//86400) for a in agenda['arms'] for v in a['manifest']['visits']}
         current={int(v['rows'][0][0]//86400) for v in source['visits']}
         if len(current-past)<4:
+            agenda['last_checked_parent']=received['id']
             raise ValueError('New archive has fewer than four additional complete development days')
         arms=plan(source,discovery.study_partitions)
         for arm in arms:
@@ -500,6 +638,46 @@ def reprovision(root, agenda, desktop, discovery, particle, now):
         save(previous,agenda)
     return {'policy':POLICY,'created':now,'parent':source['parent'],'arms':arms,
             'coverage':registry_coverage(source),'samples':{},'promotion':'development research only'}, 'New eligible development agenda'
+
+
+def admit_coupled(root, agenda, desktop, now):
+    research = desktop.get('discovery') or {}
+    if research.get('coupled_rc_protocol')!='coupled-rc-v1':
+        return None
+    candidates = [arm for arm in agenda['arms'] if arm['status']=='completed'
+                  and 'pre-issue-thermal-curvature' in arm['key']]
+    if len(candidates)!=2:
+        return None
+    enrolled = set(research.get('coupled_rc_datasets',()))
+    for arm in candidates:
+        if any((job.get('config') or {}).get('execution')=='coupled-rc-v1' for job in arm['jobs'].values()):
+            enrolled.add(arm['dataset'])
+    pending = next((arm for arm in candidates if arm['dataset'] not in enrolled),None)
+    if pending is None:
+        return None
+    attempts=agenda.setdefault('coupled_admission_attempts',{})
+    if now-attempts.get(pending['dataset'],0)<120:
+        return 'Waiting for coupled RC enrollment'
+    with (root/'sync.lock').open('a') as lock:
+        try:
+            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:
+            return 'Waiting for the enrolled exchange lock'
+        command=archive.digest(['coupled-rc-admission',pending['dataset']])[:32]
+        request={'operation':sync.OP,'rows':[],'pending':[],
+                 'commands':[{'id':command,'action':'cycle','value':None}],
+                 'discovery_rc':pending['dataset']}
+        attempts[pending['dataset']]=now
+        save(root/STATE,agenda)
+        try:
+            receipt=sync.remote(BRIDGE,request)
+        except (OSError,ValueError) as error:
+            return 'Coupled RC admission deferred: '+type(error).__name__
+        snapshot=receipt.get('snapshot',{}).get('discovery',{})
+        if pending['dataset'] in snapshot.get('coupled_rc_datasets',()):
+            agenda['coupled_admitted_at']=now
+            return 'Admitted coupled RC replay for '+pending['key']
+        return 'Coupled RC enrollment acknowledgement pending'
 
 
 def cycle(root=HOME):
@@ -522,24 +700,31 @@ def cycle(root=HOME):
     agenda['compute_backlog']=compute_backlog(agenda['arms'])
     agenda['updated_at']=now
     agenda['desktop_seen']=snapshot.get('connected_at')
-    save(state_file,agenda)
+    def finish(reason):
+        if agenda.get('scheduler_reason')!=reason or now-(agenda.get('persisted_at') or 0)>=120:
+            agenda.update(scheduler_reason=reason,persisted_at=now)
+            save(state_file,agenda)
+        return reason
     if snapshot.get('transport_error') or not 0<=now-(snapshot.get('connected_at') or 0)<=120:
-        return 'Awaiting enrolled desktop'
+        return finish('Awaiting enrolled desktop')
     if desktop.get('settings',{}).get('paused') or desktop.get('settings',{}).get('mode')=='STANDBY':
-        return 'Desktop operator has suspended research'
+        return finish('Desktop operator has suspended research')
     if desktop.get('discovery',{}).get('protocol')!=1:
-        return 'Waiting for compatible development protocol'
+        return finish('Waiting for compatible development protocol')
     if any(arm['status']=='running' for arm in agenda['arms']):
-        return 'Existing development campaign running'
+        return finish('Existing development campaign running')
     candidate=next((a for a in agenda['arms'] if a['status'] in ('queued','submitted')),None)
     if candidate is None:
+        coupled=admit_coupled(root,agenda,desktop,now)
+        if coupled:
+            return finish(coupled)
         try:
             expanded, detail = extend_exploration(root,agenda,desktop,discovery,particle)
         except (ValueError, sqlite3.Error, KeyError, TypeError) as error:
             expanded, detail = False, {'reason':str(error)[:150]}
         agenda['exploration'] = detail
-        save(state_file,agenda)
         if expanded:
+            save(state_file,agenda)
             return 'Queued new development-only matched cohort research'
         try:
             next_agenda, detail = reprovision(root,agenda,desktop,discovery,particle,now)
@@ -551,11 +736,10 @@ def cycle(root=HOME):
             return detail
         if next_agenda:
             save(state_file,next_agenda)
-        elif agenda.get('generation_reason')!=detail:
-            agenda['generation_reason']=detail
-            save(state_file,agenda)
-        return detail
-    if candidate['attempts']>=4:
+            return detail
+        agenda['generation_reason']=detail
+        return finish(detail)
+    if candidate['attempts']>=4 and not candidate.get('transient_failure'):
         candidate['status']='failed'
         candidate['failure']='Protocol admission retry budget exhausted'
         save(state_file,agenda)
@@ -566,27 +750,41 @@ def cycle(root=HOME):
         try:
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:
-            return 'Pi synchronization is in progress'
+            return finish('Pi synchronization is in progress')
         # No shell command or config change. The installed bridge validates the development manifest.
         command=archive.digest(['titan-discovery-cycle',candidate['dataset']])[:32]
         request={'operation':sync.OP,'rows':[],'pending':[],'commands':[
                  {'id':command,'action':'cycle','value':None}], 'discovery':candidate['manifest']}
-        candidate['attempts']+=1
         candidate['last_attempt']=now
         save(state_file,agenda)
         try:
             receipt=sync.remote(BRIDGE,request)
-        except (OSError,ValueError) as error:
+        except OSError as error:
+            candidate['transient_failure']=True
+            candidate['failure']=type(error).__name__
+            save(state_file,agenda)
+            return 'Desktop admission deferred: '+type(error).__name__
+        except ValueError as error:
+            candidate.pop('transient_failure',None)
+            candidate['attempts']+=1
             candidate['failure']=type(error).__name__
             save(state_file,agenda)
             return 'Desktop admission deferred: '+type(error).__name__
         if receipt.get('accepted')==[command]:
+            candidate.pop('transient_failure',None)
+            candidate.pop('failure',None)
             candidate['status']='submitted'
             candidate['submitted_at']=now
             collect(agenda,receipt.get('snapshot',{}),now,discovery,particle.CUDA_TOLERANCE,root/'discovery-platform.sqlite3')
             save(state_file,agenda)
-        return 'Submitted '+candidate['key']
+            return 'Submitted '+candidate['key']
+        candidate.pop('transient_failure',None)
+        candidate['attempts']+=1
+        candidate['failure']='Missing admission acknowledgement'
+        save(state_file,agenda)
+        return candidate['failure']
 
 
 if __name__=='__main__':
     print(cycle(), flush=True)
+

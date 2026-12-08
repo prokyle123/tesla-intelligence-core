@@ -1,0 +1,23 @@
+#thermal-twin-research .table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+#thermal-twin-research table {
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+#thermal-twin-research :is(th, td) {
+  padding: .4rem .6rem;
+  text-align: right;
+}
+
+#thermal-twin-research caption {
+  padding: .5rem 0;
+  text-align: left;
+}
+
+#thermal-twin-research details + details {
+  margin-top: .75rem;
+}

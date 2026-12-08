@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 umask 077
 
-tag=v2.0.0-preview.6
+tag=v2.0.0-preview.7
 base="https://github.com/prokyle123/tesla-intelligence-core/releases/download/$tag"
 if (( $# > 1 )); then
   echo 'Usage: install-ghost.sh [--desktop | --noninteractive]' >&2

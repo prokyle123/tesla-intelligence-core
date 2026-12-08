@@ -23,7 +23,7 @@ internal object ThermalAlerts {
             predictedCold=AlertSettings.threshold(c,"predictedColdLimit",35).toDouble(),forecastHours=AlertSettings.threshold(c,"coldForecastHours",2),
             spread=AlertSettings.threshold(c,"moduleSpreadLimit",5).toDouble(),recoveryCold=AlertSettings.threshold(c,"coldLimit",40).toDouble(),stableMinutes=AlertSettings.threshold(c,"stableMinutes",10))
         val spread=d.number("moduleSpread") ?: d.number("moduleMax")?.let { hi -> d.number("moduleMin")?.let { lo -> (hi-lo).takeIf { it>=0 } } }
-        val input=ThermalVoiceInput(d.number("observedAt") ?: return emptyList(),now/1000.0,d.number("pack"),d.number("rate"),d.number("rateWindow"),spread,bool(d,"heater"),d.number("generatedAt"),d.text("confidence"),forecast)
+        val input=ThermalVoiceInput(d.number("observedAt") ?: return emptyList(),now/1000.0,d.number("pack"),d.number("rate"),d.number("rateWindow"),spread,bool(d,"heater"),d.number("generatedAt"),d.text("confidence"),forecast,d.number("outside"),d.text("observedThermalState"),d.text("charging"),bool(d,"preconditioning"))
         val result=thermalVoiceStep(previous,input,config)
         if(result.state==previous) return emptyList()
         val s=result.state

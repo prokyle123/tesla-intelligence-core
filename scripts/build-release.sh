@@ -18,7 +18,7 @@ git archive --format=tar --prefix="$worker/" HEAD \
   gzip -n -9 > "$out/$worker.tar.gz"
 
 git show HEAD:scripts/fetch-release.sh > "$out/install-ghost.sh"
-git show HEAD:docs/V2_PREVIEW_6_RELEASE.md > "$out/RELEASE-NOTES.md"
+git show HEAD:docs/V2_PREVIEW_7_RELEASE.md > "$out/RELEASE-NOTES.md"
 cd "$out"
 sha256sum "$core.tar.gz" "$worker.tar.gz" install-ghost.sh RELEASE-NOTES.md > SHA256SUMS
 sha256sum --strict --check SHA256SUMS

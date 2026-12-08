@@ -1,3 +1,9 @@
+## 2.0.0-preview.7 — December reference integration (candidate)
+
+- Conditional parked thermal recovery, corrected departure timing and expanded research source.
+- Current GENESIS, EDGE, TITAN and mobile source; new mobile builds and independent hardware acceptance pending.
+- Existing stable release and production model promotion policy unchanged.
+
 # Changelog
 
 ## v2.0.0-preview.6 ? GHOST V10

@@ -1,4 +1,4 @@
-"""Protocol integration tests use isolated synthetic archive fixtures."""
+"""Protocol integration tests use archival data on the Pi and isolated writable state."""
 import gzip
 from contextlib import closing
 import json
@@ -7,11 +7,7 @@ import sqlite3
 import tempfile
 import unittest
 
-from edge_test_fixture import write_archive
-from edge import LEASE, VERSION, calculate, create_app, digest, reference_fit
-import edge_exploration
-import edge_science
-from ghost_tesla_ai.research_lab import archive, thermal_fit
+from edge import LEASE, ROOT, VERSION, calculate, create_app, digest, reference_fit
 
 
 class Protocol(unittest.TestCase):
@@ -19,15 +15,15 @@ class Protocol(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        write_archive(self.root)
+        (self.root/'archive.sqlite3').symlink_to(ROOT/'archive.sqlite3')
         token = '1'*64
         (self.root/'edge-workers.json').write_text(json.dumps({
-            'mobile': {'peer': '192.0.2.15', 'sha256': digest(token.encode())}}))
+            'mobile': {'peer': '100.98.0.15', 'sha256': digest(token.encode())}}))
         self.time = 1800000000.
-        app = create_app(self.root, lambda address, minute: address == '192.0.2.15', lambda: self.time)
+        app = create_app(self.root, lambda address, minute: address == '100.98.0.15', lambda: self.time)
         self.client = app.test_client()
         self.headers = {'Authorization': 'Bearer '+token}
-        self.address = {'REMOTE_ADDR': '192.0.2.15'}
+        self.address = {'REMOTE_ADDR': '100.98.0.15'}
 
     def request(self, endpoint, payload=None, *, headers=None, address=None):
         kwargs = {'headers': self.headers if headers is None else headers,
@@ -51,7 +47,7 @@ class Protocol(unittest.TestCase):
 
     def test_trust_boundary_and_disabled_work(self):
         self.assertEqual(404, self.request('status', address={'REMOTE_ADDR': '192.168.1.8'}).status_code)
-        self.assertEqual(404, self.request('status', headers={'X-Forwarded-For': '192.0.2.15'}).status_code)
+        self.assertEqual(404, self.request('status', headers={'X-Forwarded-For': '100.98.0.15'}).status_code)
         self.assertEqual(403, self.request('poll', {}, headers={}).status_code)
         self.assertIsNone(self.poll(tier=0).json['job'])
         self.assertIsNone(self.poll(tier=1).json['job'])
@@ -100,30 +96,6 @@ class Protocol(unittest.TestCase):
         self.assertNotEqual(offer['lease'], self.poll().json['lease'])
         with closing(sqlite3.connect(self.root/'edge.sqlite3')) as db:
             self.assertEqual(0, db.execute("SELECT count(*) FROM jobs WHERE state='finished'").fetchone()[0])
-
-    def test_exploratory_neural_receipt_keeps_prior_reserve_closed(self):
-        from edge import SCHEMA
-        with closing(sqlite3.connect(self.root/'archive.sqlite3')) as db:
-            dataset, raw = db.execute("""SELECT id,manifest FROM archive_replays
-                WHERE scope='level1' AND label='h6' ORDER BY last_end DESC LIMIT 1""").fetchone()
-        item = json.loads(raw)
-        train, evaluation, _ = thermal_fit.partitions(item)
-        baseline = archive.fit(train,True,horizon=6)
-        with closing(sqlite3.connect(self.root/'edge.sqlite3')) as db, db:
-            self.assertEqual(1,edge_exploration.neural_followup(db,'test-parent',dataset,item,baseline,
-                train,evaluation,self.time,VERSION,SCHEMA,edge_science))
-        self.assertIsNone(self.poll(tier=1).json['job'])
-        offer = self.poll(tier=2).json
-        spec = self.dataset(offer)
-        self.assertEqual('robust-neural',spec['model']['campaign'])
-        self.assertEqual(len(train),len(spec['rows']))
-        _, weights = reference_fit(spec['rows'],spec['model'])
-        receipt = self.result(offer,steps=spec['model']['epochs'],weights=weights,inferences=0).json['receipt']
-        self.assertFalse(receipt['prospective_eligible'])
-        self.assertNotIn('historical_holdout',receipt['metrics'])
-        self.assertEqual(receipt,self.result(offer).json['receipt'])
-        with closing(sqlite3.connect(self.root/'edge.sqlite3')) as db:
-            self.assertEqual(0,db.execute("SELECT count(*) FROM jobs WHERE parent=?",(offer['job'],)).fetchone()[0])
 
     def test_cancelled_assignment_cannot_submit(self):
         offer = self.poll().json

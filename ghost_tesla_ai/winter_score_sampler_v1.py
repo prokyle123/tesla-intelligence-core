@@ -14,7 +14,8 @@ def sample():
     board=attach_score_history(build_winter_board())
     status=board.get('score_history_status')
     if status=='HISTORY UNAVAILABLE': raise RuntimeError(status)
-    return f"OK: winter score {board.get('score')} status={status} sample_count={len(board.get('score_history_24h') or [])}"
+    score=board['score'] if board['score_available'] else 'unavailable'
+    return f"OK: winter score {score} status={status} sample_count={len(board.get('score_history_24h') or [])}"
 
 if __name__=='__main__':
     print(sample())

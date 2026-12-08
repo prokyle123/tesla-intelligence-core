@@ -288,6 +288,8 @@ def current_readiness(now:float|None=None, weather_hours=None, *, latest=None, t
         confidence=int(round((confidence*0.65)+((departure_learning.get('confidence') or 0)*0.35)))
     if out_c is not None and out_c<=config.COLD_SOAK_THRESHOLD_C and int(dyn.get('cold_samples') or 0)<3:
         confidence=min(confidence,35)
+    if trajectory.recovery_context is not None:
+        confidence=min(confidence,50 if departure_range.get('recovery',{}).get('within_historical_horizon') else 35)
     status='LEARNING'
     reasons=[]
     if dep is None:reasons.append('No stable departure routine learned yet.')
@@ -330,6 +332,7 @@ def current_readiness(now:float|None=None, weather_hours=None, *, latest=None, t
       'suggested_precondition_start_ts':pre_start,'suggested_precondition_minutes':None if pre_min is None else round(pre_min),
       'charge_target_soc':target_soc,'charge_target_ts':charge_target_time,'charging_now':charging,
       'thermal_basis':thermal_basis,'thermal_model':thermal_model,'thermal_generation':thermal_generation,
+      'thermal_recovery':departure_range.get('recovery'),
       'observed_thermal_state':trajectory.observed_state,'thermal_scenario':trajectory.scenario,
       'thermal_confidence_label':'LOW' if pred_pack_f is not None else 'UNAVAILABLE','pack_weather_used':pack_forecast,'soc_basis':soc_basis,'reasons':reasons,
       'routine':profile,'dynamics':dyn,'events':summary,'trip_prediction':trip_prediction,

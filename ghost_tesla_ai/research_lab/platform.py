@@ -10,7 +10,7 @@ import time
 from . import sync
 
 LOG = sync.ROOT/'discovery-platform.sqlite3'
-EVIDENCE = sync.ROOT/'reference-evidence'
+EVIDENCE = Path('/opt/ghost-tesla-ai/research-lab/repair-evidence/v7')
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS discovery_events(
  id INTEGER PRIMARY KEY, at REAL NOT NULL, job TEXT NOT NULL, data TEXT NOT NULL

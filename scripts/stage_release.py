@@ -8,7 +8,7 @@ import shutil
 import tempfile
 
 PRODUCT = Path(__file__).resolve().parent.parent
-PARTS = ('ghost_tesla_ai', 'optional-intelligence', 'research-worker', 'release-sidecars',
+PARTS = ('genesis', 'ghost_tesla_ai', 'optional-intelligence', 'research-worker', 'release-sidecars',
          'web', 'systemd', 'scripts', 'requirements.txt', 'VERSION', 'LICENSE', 'README.md')
 
 

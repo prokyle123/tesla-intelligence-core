@@ -41,7 +41,7 @@ class GhostTile : TileService() {
         val suffix=when(primary) { "soc" -> "%"; "pack" -> "°F"; else -> "" }
         val secondary=when(primary) {
             "pack" -> "Charge ${value(d,"soc","%")}  /  Ready ${value(d,"now","")}"
-            "now" -> "Pack ${value(d,"pack","°F")}  /  ${value(d,"soc","%")}"
+            "now" -> "Pack ${value(d,"pack","°F")}  /  ${value(d,"soc","%")}" 
             else -> "Pack ${value(d,"pack","°F")}  /  Ready ${value(d,"now","")}"
         }
         val col=Column.Builder().setHorizontalAlignment(HORIZONTAL_ALIGN_CENTER)

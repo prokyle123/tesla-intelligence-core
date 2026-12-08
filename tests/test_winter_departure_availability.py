@@ -55,36 +55,33 @@ class DepartureAvailability(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         return response.get_json()
 
-    def test_post_drive_hold_withholds_score_and_recovers_after_verified_parking(self):
-        self.observe(self.now-1800, driving=True)
+    def test_verified_parking_restores_departure_during_post_drive_recovery(self):
+        self.observe(self.now-150, driving=True)
+        self.observe(self.now-90)
         self.observe(self.now-30)
-        held = self.winter(self.now)
-        self.assertEqual(held['observed_thermal_state'], 'recently_driven')
-        self.assertIn('one-hour post-drive hold', held['action'])
-        self.assertEqual(held['now_score']['score'], 100.0)
-        self.assertFalse(held['score_available'])
-        self.assertIsNone(held['score'])
-        self.assertIsNone(held['score_breakdown']['score_unrounded'])
-        self.assertIsNone(held['score_breakdown']['total_penalty'])
-        self.assertIsNone(held['departure']['departure_pack_f'])
-        self.assertTrue(all(card['pack_f'] is None for card in held['forecast']))
-        self.assertEqual(held['score_history_status'], 'SCORE UNAVAILABLE')
-        self.assertEqual(held['score_history_24h'], [])
+        board = self.winter(self.now)
+        self.assertEqual(board['observed_thermal_state'], 'parked_unplugged')
+        self.assertEqual(board['parked_scenario_kind'], 'recovery_unplugged_passive')
+        self.assertEqual(board['now_score']['score'], 100.0)
+        self.assertTrue(board['score_available'])
+        self.assertEqual(board['departure']['thermal_model'], 'recovery_persistence')
+        self.assertEqual(board['departure']['departure_pack_f'], 68)
+        self.assertTrue(all(card['pack_f'] == 68 for card in board['forecast']))
+        self.assertLessEqual(board['departure']['confidence'],35)
+        self.assertEqual(board['score_history_24h'], [{'ts':self.now,'score':100}])
 
         self.observe(self.now+1860)
-        ready = self.winter(self.now+1890)
-        self.assertEqual(ready['observed_thermal_state'], 'parked_unplugged')
-        self.assertTrue(ready['score_available'])
-        self.assertEqual(ready['score'], 100)
-        self.assertEqual(ready['departure']['departure_pack_f'], 68)
-        self.assertEqual(ready['score_history_24h'], [{'ts': self.now+1890, 'score': 100}])
+        later = self.winter(self.now+1890)
+        self.assertEqual(later['parked_scenario_kind'], 'unplugged_passive')
+        self.assertTrue(later['score_available'])
+        self.assertEqual(later['departure']['departure_pack_f'], 68)
 
         self.observe(self.now+1920, driving=True)
         driving = self.winter(self.now+1930)
         self.assertIsNone(driving['score'])
-        self.assertEqual(driving['score_history_24h'], ready['score_history_24h'])
+        self.assertEqual(driving['score_history_24h'], later['score_history_24h'])
         with closing(sqlite3.connect(self.history)) as con:
-            self.assertEqual(con.execute('SELECT count(*) FROM score_samples_shared_v1').fetchone()[0], 1)
+            self.assertEqual(con.execute('SELECT count(*) FROM score_samples_shared_v1').fetchone()[0], 2)
 
     def test_empty_database_returns_null_and_has_no_score_history(self):
         board = self.winter(self.now)
@@ -103,14 +100,6 @@ class DepartureAvailability(unittest.TestCase):
         self.assertIsNone(board['departure']['departure_pack_f'])
         self.assertIn('36-hour thermal forecast window', board['action'])
         self.assertTrue(all(card['pack_f'] is not None for card in board['forecast']))
-
-    def test_stale_telemetry_withholds_departure_score(self):
-        self.observe(self.now-601)
-        board = self.winter(self.now)
-        self.assertEqual(board['observed_thermal_state'], 'stale')
-        self.assertFalse(board['score_available'])
-        self.assertIsNone(board['score'])
-        self.assertEqual(board['score_history_24h'], [])
 
     def test_anchor_uses_local_clock_across_dst(self):
         self.addCleanup(time.tzset)

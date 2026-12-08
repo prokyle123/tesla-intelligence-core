@@ -21,12 +21,10 @@ else:
     import particle_evidence, particle_jobs, pi_archive
     from engine import LABELS, SCENARIOS, STEPS, encode, metrics
 
-from .. import config
-
-ROOT=Path(config.get('GHOST_RESEARCH_LAB_STATE','/var/lib/ghost-research-lab-pi'))
-LEDGER=config.DATA_DIR/'thermal-v5.1-outcomes.sqlite3'
+ROOT=Path('/var/lib/ghost-research-lab-pi')
+LEDGER=Path('/var/lib/ghost-tesla-ai/thermal-v5.1-outcomes.sqlite3')
 RESEARCH_DB=Path('/var/lib/ghost-tesla-research-v5/research.sqlite3')
-PRIMARY=config.DB_PATH
+PRIMARY=LEDGER.with_name('ghost_ai.sqlite3')
 OP='research-lab-v1'
 LIMIT=1_000_000
 SCHEMA="""
@@ -223,11 +221,7 @@ def remote(target,payload):
     if not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.@-]{0,127}',target):
         raise ValueError('invalid enrolled desktop target')
     args=['ssh','-oBatchMode=yes','-oStrictHostKeyChecking=yes','-oConnectTimeout=3',
-          '-oClearAllForwardings=yes','-oRequestTTY=no','-oUpdateHostKeys=no']
-    ssh_config = config.get('GHOST_RESEARCH_SSH_CONFIG')
-    if ssh_config:
-        args.extend(('-F', ssh_config))
-    args.extend((target, config.get('GHOST_WORKER_SSH_COMMAND', 'ghost-research-lab')))
+          '-oClearAllForwardings=yes','-oRequestTTY=no','-oUpdateHostKeys=no',target,'/opt/ghost-research-v5/worker.py']
     with subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL) as process:
         import threading
         timer=threading.Timer(16,process.kill)

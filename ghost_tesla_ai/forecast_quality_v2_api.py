@@ -4,7 +4,7 @@ import json,time
 from flask import Blueprint,jsonify,render_template
 from contextlib import closing
 import sqlite3
-from . import db, thermal_outcomes, thermal_trajectory
+from . import db, thermal_outcomes, thermal_recovery, thermal_trajectory
 
 bp=Blueprint('ghost_forecast_quality_v2',__name__)
 REPORT=Path('/var/lib/ghost-tesla-ai/quality/v2-latest.json')
@@ -33,11 +33,20 @@ def thermal_scorecard(now):
         if not vehicle:
             return {'status':'NO_TELEMETRY','scopes':{}}
         scopes = {}
-        for scenario, _ in thermal_trajectory.PASSIVE.values():
+        recovery = {}
+        for state, (scenario, _) in thermal_trajectory.PASSIVE.items():
             rows = thermal_outcomes.read_cohort(vehicle['car_id'], scenario, now)
             generation = rows[-1]['served_model'] if rows else None
             scopes[scenario] = thermal_outcomes.summary(rows, generation, now)
+            label='recovery_'+scenario
+            rows = thermal_outcomes.read_cohort(vehicle['car_id'], label, now)
+            generation = rows[-1]['served_model'] if rows else None
+            report=thermal_recovery.load(str(vehicle['car_id']),state,int(now//60))
+            if rows or report:
+                recovery[label]={'prospective':thermal_outcomes.summary(rows,generation,now),
+                                 'historical_holdout':report['evaluation'] if report else {},
+                                 'model':report['selected'] if report else None}
         return {'status':'EVALUATING' if any(scope['verified_windows'] for scope in scopes.values()) else 'COLLECTING',
-                'error_unit':'F', 'scopes':scopes}
+                'error_unit':'F', 'scopes':scopes,'recovery_scopes':recovery}
     except (OSError, sqlite3.Error):
         return {'status':'UNAVAILABLE','scopes':{}}

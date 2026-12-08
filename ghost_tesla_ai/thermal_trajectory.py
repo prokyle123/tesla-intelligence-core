@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import json
 import math
 
-from . import db, level1_thermal as level1
+from . import db, level1_thermal as level1, thermal_recovery as recovery
 from .tessie_source import source_timestamp
 
 MAX_AGE = 600
@@ -19,7 +19,6 @@ PASSIVE = {
 COOLING = frozenset(PASSIVE) - {'passive_level1'}
 HEAT_FLAGS = ('battery_heater_on', 'preconditioning', 'climate_on')
 UNAVAILABLE_REASONS = {
-    'recently_driven': 'Passive pack forecasts resume with fresh parked telemetry after the one-hour post-drive hold.',
     'stale': 'A fresh vehicle sample is required for a pack forecast.',
     'sleeping': 'The vehicle is asleep. A pack forecast requires fresh, verified parked telemetry.',
     'driving': 'The vehicle is driving. The passive pack model requires a verified parked state.',
@@ -101,12 +100,11 @@ def classify(row, now=None, *, research_history=False):
 
 
 def recent_drive(row, con):
-    """Exclude the first hour after an observed drive from passive forecasts."""
-    return con.execute("""
-        SELECT 1 FROM telemetry WHERE car_id=? AND source='tessie_api'
-        AND ts BETWEEN ? AND ? AND (upper(shift_state) IN ('D','R')
-          OR abs(speed_kmh)>2 OR lower(state) IN ('drive','driving')) LIMIT 1
-    """, (row['car_id'], row['ts']-3600, row['ts'])).fetchone() is not None
+    """Keep legacy desktop passive exchange out of the local recovery regime."""
+    state = classify(row)
+    age = recovery.drive_age(row,con) if state in PASSIVE else None
+    report = recovery.load(str(row['car_id']),state,int(row['ts']//60)) if age is not None else None
+    return age is not None and age < recovery.tracking_hours(report)
 
 
 def historical_rate(events, now):
@@ -163,12 +161,15 @@ class Trajectory:
     level1_fit: level1.Fit | None = None
     level1_power_kw: float | None = None
     level1_selection: dict | None = None
+    recovery_context: dict | None = None
 
     @property
     def retention_generation(self):
         return None if self.retention_rate is None else f'5.1-retention-{self.retention_rate:.4f}'
 
     def serving_at(self, stamp):
+        if self.model == 'recovery' and self.recovery_context['supported_hours'] < (stamp-self.issued_at)/3600:
+            return self.model, self.generation, self.source+' · pack persistence after the measured recovery horizon'
         if self.model == 'charging_retention' and stamp > self.issued_at+level1.HORIZON_HOURS*3600:
             return 'persistence', '5.1-persistence', 'Pack persistence beyond the validated Level 1 horizon'
         return self.model, self.generation, self.source
@@ -189,9 +190,31 @@ class Trajectory:
         model = model or self.serving_at(stamp)[0]
         if model == 'unavailable' or not self.issued_at <= stamp <= self.issued_at + HORIZON:
             return None, False
-        if model == 'persistence':
+        if model in ('persistence','recovery_persistence'):
             return self.pack_f, False
         hours = (stamp-self.issued_at)/3600
+        if model == 'recovery':
+            context = self.recovery_context
+            rate, heat, transient, decay = context['parameters']
+            value, used = self.pack_f, False
+            cursor = self.issued_at
+            recovery_end = min(stamp,self.issued_at+context['supported_hours']*3600)
+            while cursor < recovery_end:
+                end = min(recovery_end, cursor+900)
+                duration = (end-cursor)/3600
+                ambient, covered = self.ambient((end+cursor)/2)
+                value = ambient+(value-ambient)*math.exp(-rate*duration)
+                charge_end = min(end,context['charge_until']) if context['charge_until'] is not None else end
+                if charge_end > cursor:
+                    value += (heat*context['power_kw']*level1.response(rate,(charge_end-cursor)/3600)
+                              * math.exp(-rate*(end-charge_end)/3600))
+                age = context['elapsed_hours']+(cursor-self.issued_at)/3600
+                source = transient*math.exp(-age/decay)
+                # Integrate the decaying heat term against the same thermal loss.
+                value += source*recovery.transient_response(rate,decay,duration)
+                used |= covered
+                cursor = end
+            return value, used
         if model == 'charging_retention' and (
                 self.level1_fit is None or self.level1_power_kw is None or hours > level1.HORIZON_HOURS):
             return None, False
@@ -241,6 +264,11 @@ class Trajectory:
                     physics_pack_f=None if physics is None else round(physics, 1),
                     range_f=None, range_evidence=None, range_calibrated=False, weather_used=used,
                     weather_coverage=round(self.weather_coverage(stamp),3))
+        if self.recovery_context is not None:
+            card['recovery'] = {'minutes_since_park':round(self.recovery_context['elapsed_hours']*60,1),
+                                'cohort':self.recovery_context['cohort'],
+                                'support_hours':self.recovery_context['supported_hours'],
+                                'within_historical_horizon':0 < hours <= self.recovery_context['supported_hours']}
         if self.observed_state == 'passive_level1':
             charging, charging_weather = self.project(stamp, 'charging_retention')
             card['charging_model'] = {
@@ -254,15 +282,10 @@ class Trajectory:
         return card
 
 
-def build(row, now, hourly, *, prefer_persistence=False):
+def build(row, now, hourly, *, prefer_persistence=False, recovery_only=False):
     state = classify(row, now)
     if state != 'stale' and not timestamp_verified(row):
         state = 'unknown'
-    if state in PASSIVE:
-        with db.connect() as con:
-            residual_heat = recent_drive(row, con)
-        if residual_heat:
-            state = 'recently_driven'
     scenario, mode = PASSIVE.get(state, ('none', 'unavailable'))
     pack = fahrenheit(number(row['battery_temp_c']))
     ambient = fahrenheit(number(row['outside_temp_c']))
@@ -271,6 +294,36 @@ def build(row, now, hourly, *, prefer_persistence=False):
         stamp, temp = number(item.get('ts')), number(item.get('temp_f'))
         if stamp is not None and temp is not None and now < stamp <= now+HORIZON+3600 and -100 <= temp <= 140:
             points[stamp] = temp
+    if state in PASSIVE and pack is not None:
+        with db.connect() as con:
+            age = recovery.drive_age(row,con)
+            continuous = recovery.continuous_issue(con,row,state) if age is not None else False
+        if age is not None:
+            report = recovery.load(str(row['car_id']),state,int(now//60))
+            power_kw = number(row['charge_input_kw']) if state == 'passive_level1' else 0.
+            params = report['parameters'] if report else None
+            # The regime window follows the measured decay or the short measured
+            # stabilization window when evidence supports only a point fallback.
+            tracking = recovery.tracking_hours(report)
+            if age < tracking:
+                eligible = continuous and recovery.qualified(report,pack,ambient,power_kw)
+                model = ('recovery' if eligible and report['selected']=='recovery'
+                         and not prefer_persistence else 'recovery_persistence')
+                cohort = report['dataset'] if eligible else None
+                supported = max(map(float,report['evaluation'])) if eligible else 0.
+                remaining = number(dict(row).get('minutes_to_full_charge')) if power_kw else None
+                charge_until = row['ts']+60*remaining if remaining is not None and remaining>=0 else None
+                context = {'elapsed_hours':age+max(0,now-row['ts'])/3600,'parameters':params,
+                           'power_kw':power_kw,'charge_until':charge_until,'cohort':cohort,
+                           'supported_hours':supported}
+                source = ('Post-drive thermal recovery from verified historical visits'
+                          if model=='recovery' else 'Post-drive pack persistence while thermal recovery is uncertain')
+                generation = model+'-v1'+('/'+cohort[:12] if cohort else '')
+                return Trajectory(now,row['ts'],state,'recovery_'+scenario,'post_drive_recovery',pack,ambient,
+                                  tuple(sorted(points.items())),None,0,model,generation,source,
+                                  recovery_context=context)
+    if recovery_only:
+        return None
     fit, power = None, None
     if state == 'passive_level1' and pack is not None and ambient is not None:
         fit = level1.load(row['car_id'], now)

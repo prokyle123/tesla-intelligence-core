@@ -30,8 +30,10 @@ import edge_sparse as sparse
 import edge_dense
 import edge_failures
 import v9_replay
+import genesis_neural
 import intelligence_research as intelligence
 import edge_exploration
+import edge_scheduling as scheduling
 from ghost_tesla_ai import telemetry_registry as registry
 
 VERSION = 'edge-thermal-relu-v1'
@@ -41,7 +43,7 @@ WEIGHTS = 5 * WIDTH + 1
 LEASE = 1800
 MAX_ATTEMPTS = 5
 ROOT = Path('/var/lib/ghost-research-lab-pi')
-TAILNET = ipaddress.IPv4Network((0x64400000,10))
+TAILNET = ipaddress.ip_network('100.64.0.0/10')
 HEX = re.compile('[0-9a-f]{64}')
 DEVICE = re.compile('[a-zA-Z0-9 ._/-]{1,80}')
 
@@ -258,6 +260,8 @@ def create_app(root=ROOT, peer_check=enrolled, clock=time.time, *, continuous=Fa
     def private(response):
         response.headers['Cache-Control'] = 'private, no-store'
         response.headers['X-Content-Type-Options'] = 'nosniff'
+        if request.endpoint == 'result' and response.status_code >= 400:
+            app.logger.warning('EDGE result submission rejected (HTTP %s)',response.status_code)
         return response
 
     def auth():
@@ -290,6 +294,13 @@ def create_app(root=ROOT, peer_check=enrolled, clock=time.time, *, continuous=Fa
         if job['state'] != 'finished' and (job['state'] != 'leased' or job['expires'] <= now):
             abort(409)
         return job
+
+    def renewal_deadline(db,job,now):
+        timing=scheduling.attempt(db,job)
+        if timing and timing['accepted_at'] is not None and job['kind']=='study' and (
+                spec(db,job)['model'].get('protocol')==intelligence.POLICY):
+            return min(now+LEASE,timing['accepted_at']+300)
+        return now+LEASE
 
     @app.post('/api/edge/v1/poll')
     def poll():
@@ -337,11 +348,14 @@ def create_app(root=ROOT, peer_check=enrolled, clock=time.time, *, continuous=Fa
                     return jsonify(receipt=json.loads(job['receipt']))
                 if not compatible(job):
                     abort(409)
-                eligible = tier >= 2 if job['kind']=='train' else tier >= 1
+                eligible = scheduling.tier_allows(job,tier)
+                expires=job['expires']
                 if eligible:
+                    scheduling.accept(db,job,now)
+                    expires=renewal_deadline(db,job,now)
                     db.execute('UPDATE jobs SET expires=?,checkpoint=max(checkpoint,?) WHERE id=?',
-                               (now+LEASE, progress, job['id']))
-                return jsonify(job=job['id'], lease=job['lease'], expires=now+LEASE if eligible else job['expires'])
+                               (expires, progress, job['id']))
+                return jsonify(job=job['id'], lease=job['lease'], expires=expires)
             if not tier:
                 return jsonify(job=None)
             if not continuous:
@@ -349,24 +363,13 @@ def create_app(root=ROOT, peer_check=enrolled, clock=time.time, *, continuous=Fa
             active = db.execute("SELECT * FROM jobs WHERE state='leased' AND worker=?", (worker,)).fetchone()
             if active:
                 # Recovery after the reply to a claim was lost.
-                if not compatible(active) or (active['kind']=='train' and tier<2):
+                if not compatible(active) or not scheduling.tier_allows(active,tier):
                     return jsonify(job=None)
-                db.execute('UPDATE jobs SET expires=? WHERE id=?', (now+LEASE, active['id']))
+                expires=renewal_deadline(db,active,now)
+                db.execute('UPDATE jobs SET expires=? WHERE id=?', (expires, active['id']))
                 job = active
             else:
-                job = db.execute("""SELECT jobs.* FROM jobs LEFT JOIN edge_studies ON edge_studies.id=jobs.id
-                    WHERE jobs.state='queued' AND
-                    (CASE WHEN json_extract(edge_studies.spec,'$.model.protocol')=? THEN
-                         ?=json_extract(edge_studies.spec,'$.model.worker_class') AND ? >= 1
-                     ELSE ? AND ((kind='replay' AND (? OR NOT EXISTS (SELECT 1 FROM edge_studies s
-                           WHERE s.id=jobs.id AND json_extract(s.spec,'$.model.protocol')=?)))
-                         OR (kind='train' AND ? >= 2 AND profile <= ?)
-                         OR (kind='study' AND ? >= 1 AND ? AND (? OR jobs.id IN
-                             (SELECT id FROM edge_studies WHERE json_extract(spec,'$.model.protocol')<>?)))) END)
-                    ORDER BY jobs.priority DESC, jobs.attempts, jobs.id LIMIT 1""",
-                    (intelligence.POLICY,intelligence_class,tier,worker!='titan-v10',
-                     trajectory_replay,v9_replay.PROTOCOL,tier,2 if tier>=3 else 0,
-                     tier,supports_studies,expanded,campaign.PROTOCOL)).fetchone()
+                job = scheduling.next_job(db,worker,capabilities)
                 if not job:
                     return jsonify(job=None)
                 proof = secrets.token_hex(32)
@@ -374,16 +377,22 @@ def create_app(root=ROOT, peer_check=enrolled, clock=time.time, *, continuous=Fa
                             WHERE id=?""", (worker, proof, now+LEASE, job['id']))
                 db.execute('INSERT OR IGNORE INTO edge_job_timing VALUES(?,?)',(job['id'],now))
                 job = db.execute('SELECT * FROM jobs WHERE id=?', (job['id'],)).fetchone()
+                expires=job['expires']
+                db.execute('INSERT INTO edge_job_attempts(job,attempt,worker,offered_at) VALUES(?,?,?,?)',
+                           (job['id'],job['attempts'],worker,now))
             payload = encode(spec(db, job))
-            return jsonify(job=job['id'], lease=job['lease'], expires=now+LEASE, dataset=job['dataset'],
+            return jsonify(job=job['id'], lease=job['lease'], expires=expires, dataset=job['dataset'],
                            kind=job['kind'], scope=json.loads(payload)['scope'], sha256=digest(payload))
 
     @app.get('/api/edge/v1/dataset/<identifier>')
     def dataset(identifier):
         worker = auth()
-        with connect() as db:
-            job = leased(db, worker, identifier, request.headers.get('X-Edge-Lease'), clock())
+        timely = clock()
+        with connect(True) as db:
+            job = leased(db, worker, identifier, request.headers.get('X-Edge-Lease'), timely)
             payload = encode(spec(db, job))
+            if job['state'] == 'leased':
+                scheduling.accept(db,job,timely)
         return Response(gzip.compress(payload, mtime=0), mimetype='application/gzip')
 
     @app.post('/api/edge/v1/result')
@@ -468,6 +477,10 @@ def create_app(root=ROOT, peer_check=enrolled, clock=time.time, *, continuous=Fa
                 receipt['design']=study['model'].get('design')
             timing_record=db.execute("""SELECT s.created,t.first_claim_at FROM edge_studies s
                 LEFT JOIN edge_job_timing t ON t.job=s.id WHERE s.id=?""",(job['id'],)).fetchone()
+            timing = scheduling.attempt(db,job)
+            if timing:
+                receipt.update(dispatch_at=timing['offered_at'], accepted_at=timing['accepted_at'],
+                               lease_attempt=job['attempts'], certified_at=clock())
             if timing_record:
                 created,first_claim=timing_record
                 receipt['creation_to_submission_s']=max(0,now-created)
@@ -499,6 +512,8 @@ def create_app(root=ROOT, peer_check=enrolled, clock=time.time, *, continuous=Fa
             counts = dict(db.execute("""SELECT CASE WHEN state='leased' AND expires<=? THEN 'expired'
                                           ELSE state END AS phase,count(*) FROM jobs GROUP BY phase""", (now,)))
             research = science.summarize(db)
+            for worker in workers:
+                worker.update(dashboard.worker_status(db,worker,now))
         results = []
         latest = {}
         with archives() as archive_db:
@@ -564,16 +579,29 @@ def create_app(root=ROOT, peer_check=enrolled, clock=time.time, *, continuous=Fa
                             replay_cases=list(v9_replay.inputs(root,db))
                         except (OSError,ValueError,KeyError,sqlite3.Error):
                             logging.exception('Unable to plan sealed trajectory replays')
+            recovery_cases=intelligence.prepare_recovery(archive_db,now)
+            twin_cases=intelligence.prepare_twin(archive_db,now)
             with connect(True) as db:
                 recycle_leases(db,now)
+                intelligence.plan_recovery(db,recovery_cases,now,VERSION,SCHEMA)
+                intelligence.plan_recovery(db,twin_cases,now,VERSION,SCHEMA,twin=True)
                 science.cycle(db,archive_db,ledger,now,VERSION,SCHEMA,features=features,vehicle=vehicle,
                               sparse_path=root/sparse.FILENAME,failure_evidence=evidence)
                 if replay_cases is not None:
                     v9_replay.add(db,replay_cases,VERSION,SCHEMA,now)
                     db.execute("INSERT OR REPLACE INTO edge_science_state VALUES('v9_replay_planned_at',?)",(str(now),))
+                v9_replay.add(db,v9_replay.twin_inputs(archive_db),VERSION,SCHEMA,now)
                 if intelligence_cases is not None:
                     intelligence.plan(db,intelligence_cases,now,VERSION,SCHEMA)
                     db.execute("INSERT OR REPLACE INTO edge_science_state VALUES('intelligence_planned_at',?)",(str(now),))
+                db.execute('SAVEPOINT genesis_neural_extension')
+                try:
+                    genesis_neural.plan(db, now, VERSION, SCHEMA, v9_replay.add)
+                except (ValueError, TypeError, KeyError, sqlite3.Error, OverflowError):
+                    db.execute('ROLLBACK TO genesis_neural_extension')
+                    logging.exception('GENESIS neural planning deferred')
+                finally:
+                    db.execute('RELEASE genesis_neural_extension')
                 dashboard.record_sample(db, feature_path, clock())
 
     app.extensions['edge_science_cycle'] = science_cycle
@@ -587,10 +615,14 @@ def create_app(root=ROOT, peer_check=enrolled, clock=time.time, *, continuous=Fa
             return dashboard.telemetry_view(feature_path, int(now//180))
         with connect() as db:
             if view == 'live':
-                return dashboard.live(db, root, feature_path, now, started_at)
+                payload = dashboard.live(db, root, feature_path, now, started_at)
+                payload['genesis_neural'] = genesis_neural.safe_snapshot(db, now)
+                return payload
             if view == 'history':
                 return dashboard.history(db, now, period)
-            return dashboard.science_view(db, feature_path, now)
+            payload = dashboard.science_view(db, feature_path, now)
+            payload['genesis_neural'] = genesis_neural.safe_snapshot(db, now)
+            return payload
 
     @app.get('/api/edge/v2/<view>')
     def lab_data(view):

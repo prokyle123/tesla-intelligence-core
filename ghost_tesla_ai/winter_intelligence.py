@@ -49,7 +49,7 @@ def cold_soak_message(measured,learned,minutes):
     if number(measured) is None:
         return 'Rapid pack cooling was flagged, but the observed rate is unavailable. Its cause is unconfirmed.'
     interval=(' over approximately %.0f minutes'%minutes) if number(minutes) is not None else ''
-    lead='Measured pack cooling: %.1f°F per hour%s. '%(measured,interval)
+    lead='The battery is cooling at an estimated %.1f degrees Fahrenheit per hour. '%abs(float(measured))
     if not learned:
         return lead+'A comparable historical cooling baseline is unavailable; the cause is unconfirmed.'
     median,dispersion,count=learned
@@ -267,6 +267,8 @@ def summary(board,quality,events):
         if number(c.get(key)) is not None:parts.append('%s %.1f%s'%(label,c[key],unit))
     parts.append('Departure forecast confidence: '+str(dep.get('confidence','unavailable'))+'.')
     if dep.get('departure_pack_f') is not None:parts.append('Projected departure pack %.1f°F; existing local forecast, not a measurement.'%dep['departure_pack_f'])
+    if board.get('thermal_recovery') and board.get('forecast'):
+        parts.append('The pack outlook is conditional on the current parking and charging state during post-drive recovery.')
     if events:parts.append(events[0]['message'])
     else:parts.append('No newly confirmed anomaly. Unsupported checks do not establish normal operation.')
     return ' '.join(parts)

@@ -25,139 +25,180 @@ internal object ComputeColors {
 internal fun computeNumber(value: Double?, digits: Int = 1): String =
     value?.takeIf(Double::isFinite)?.let { String.format(Locale.US, "%.${digits}f", it) } ?: "Unavailable"
 
+internal enum class ChartStyle { SIGNAL, BARS, STEP }
+
+internal fun ComputeMetric.chartStyle(): ChartStyle = when(this) {
+    ComputeMetric.CONTRIBUTIONS, ComputeMetric.CUMULATIVE_TIME, ComputeMetric.ENERGY -> ChartStyle.STEP
+    ComputeMetric.JOBS, ComputeMetric.CPU_JOBS, ComputeMetric.GPU_JOBS, ComputeMetric.NPU_JOBS,
+    ComputeMetric.CPU_TIME, ComputeMetric.GPU_TIME, ComputeMetric.NPU_TIME, ComputeMetric.CHECKPOINT_TIME,
+    ComputeMetric.SIMULATIONS, ComputeMetric.INFERENCES, ComputeMetric.TRAINING, ComputeMetric.JOB_TIME,
+    ComputeMetric.GPU_LATENCY, ComputeMetric.SUCCESS, ComputeMetric.EFFICIENCY -> ChartStyle.BARS
+    else -> ChartStyle.SIGNAL
+}
+
+internal fun metricColor(metric: ComputeMetric): Int = when(metric) {
+    ComputeMetric.GPU_TIME, ComputeMetric.GPU_JOBS, ComputeMetric.GPU_LATENCY -> ComputeColors.blue
+    ComputeMetric.NPU_TIME, ComputeMetric.NPU_JOBS -> 0xffb99bff.toInt()
+    ComputeMetric.TEMPERATURE, ComputeMetric.POWER, ComputeMetric.CURRENT -> ComputeColors.amber
+    else -> ComputeColors.accent
+}
+
+internal fun preciseNumber(v: Double?): String {
+    if (v == null || !v.isFinite()) return "Unavailable"
+    if (v != 0.0 && abs(v) < .001) return String.format(Locale.US, "%.2e", v)
+    return computeNumber(v, if (abs(v) < 1) 4 else if (abs(v) < 10) 2 else 1)
+}
+
 internal class ComputeChart(context: Context) : View(context) {
     private val brush = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val density = resources.displayMetrics.density
+    private val d = resources.displayMetrics.density
     private var points = emptyList<ComputePoint>()
-    private var unit = ""
+    private var metric = ComputeMetric.TEMPERATURE
     private var start = 0L
     private var end = 1L
     private var selected: ComputePoint? = null
     var onInspect: (ComputePoint?) -> Unit = {}
+    init { isFocusable = true; contentDescription = "Historical chart. Drag to inspect recorded values." }
 
-    init {
-        isFocusable = true
-        contentDescription = "Historical chart. Drag to sample a timestamp."
-    }
-
-    fun bind(rows: List<ComputePoint>, unit: String, start: Long, end: Long) {
-        points = rows
-        this.unit = unit
-        this.start = start
-        this.end = end.coerceAtLeast(start + 1)
+    fun bind(rows: List<ComputePoint>, metric: ComputeMetric, start: Long, end: Long) {
+        if (this.metric != metric || this.end - this.start != end - start) selected = null
+        this.metric = metric; this.start = start; this.end = end.coerceAtLeast(start + 1)
+        points = rows.filter { it.time in start..end }.sortedBy { it.time }
+        selected = selected?.let { old -> points.firstOrNull { it.time == old.time } }
         invalidate()
     }
 
     override fun onDraw(canvas: Canvas) {
-        val left = 47 * density
-        val right = width - 13 * density
-        val top = 14 * density
-        val bottom = height - 31 * density
+        val left = 58*d; val right = width-12*d; val top = 24*d; val bottom = height-32*d
         if (right <= left || bottom <= top) return
-        val available = points.filter { it.value != null }
-        val lo = available.mapNotNull { it.low }.minOrNull() ?: 0.0
-        val hi = available.mapNotNull { it.high }.maxOrNull() ?: 1.0
-        val spread = (hi - lo).takeIf { it > 1e-9 } ?: max(.1, abs(hi) * .03)
-        val min = lo - spread * .13
-        val max = hi + spread * .13
-        fun x(t: Long) = left + (t - start).toDouble().div(end - start).coerceIn(0.0, 1.0).toFloat() * (right - left)
-        fun y(v: Double) = bottom - ((v - min) / (max - min)).toFloat() * (bottom - top)
-        brush.strokeWidth = density
-        brush.typeface = Typeface.MONOSPACE
-        brush.textSize = 9 * density
-        for (i in 0..4) {
-            val p = i / 4f
-            val line = top + (bottom - top) * p
-            brush.color = ComputeColors.border
-            canvas.drawLine(left, line, right, line, brush)
-            if (available.isNotEmpty()) {
-                brush.color = ComputeColors.muted
-                val value = max - (max - min) * p
-                val label = if (abs(value) >= 1000) "${computeNumber(value / 1000)}k" else computeNumber(value)
-                canvas.drawText(label, 2 * density, line + 3 * density, brush)
+        val style = metric.chartStyle()
+        val available = points.filter { it.value?.isFinite() == true }
+        val lo = available.minOfOrNull { it.low?.takeIf(Double::isFinite) ?: it.value!! } ?: 0.0
+        val hi = available.maxOfOrNull { it.high?.takeIf(Double::isFinite) ?: it.value!! } ?: 1.0
+        val spread = (hi-lo).takeIf { it>1e-12 } ?: max(.0001,abs(hi)*.06)
+        val zero = style != ChartStyle.SIGNAL || metric in setOf(ComputeMetric.POWER, ComputeMetric.CURRENT, ComputeMetric.CPU)
+        val minY = if(zero) min(0.0,lo-spread*.08) else lo-spread*.12
+        val maxY = max(minY + 1e-12, if(zero) max(0.0,hi+spread*.10) else hi+spread*.12)
+        fun x(t: Long) = left + ((t-start).toDouble()/(end-start)).coerceIn(0.0,1.0).toFloat()*(right-left)
+        fun y(v: Double) = bottom-((v-minY)/(maxY-minY)).toFloat()*(bottom-top)
+        val color = metricColor(metric)
+        brush.style=Paint.Style.FILL; brush.typeface=Typeface.MONOSPACE; brush.textSize=9*d; brush.strokeWidth=.7f*d
+        brush.color=ComputeColors.muted; canvas.drawText(metric.unit, 4*d, 13*d, brush)
+        for(i in 0..4) {
+            val f=i/4f; val yy=top+(bottom-top)*f
+            brush.color=ComputeColors.border; canvas.drawLine(left,yy,right,yy,brush)
+            if(available.isNotEmpty()) {
+                brush.color=ComputeColors.muted
+                val v=maxY-(maxY-minY)*f
+                val label=if(abs(v)>=1000) "${computeNumber(v/1000,1)}k" else preciseNumber(v)
+                canvas.drawText(label, max(2*d,left-6*d-brush.measureText(label)), yy+3*d,brush)
             }
         }
-        for (i in 0..4) {
-            val at = left + (right - left) * i / 4f
-            brush.color = ComputeColors.border
-            canvas.drawLine(at, top, at, bottom, brush)
+        val fmt=if(end-start>86_400_000) java.text.SimpleDateFormat("MMM d", Locale.US)
+                else if(end-start<=900_000) java.text.SimpleDateFormat("HH:mm:ss", Locale.US)
+                else java.text.SimpleDateFormat("HH:mm", Locale.US)
+        for(i in 0..4) {
+            val t=start+(end-start)*i/4; val xx=x(t)
+            brush.color=ComputeColors.border; canvas.drawLine(xx,top,xx,bottom,brush)
+            if(i%2==0) { brush.color=ComputeColors.muted; val label=fmt.format(Date(t));
+                canvas.drawText(label,(xx-brush.measureText(label)/2).coerceIn(0f,max(0f,width-brush.measureText(label))),bottom+18*d,brush) }
         }
-        brush.color = ComputeColors.muted
-        val tickFormat = if (end - start > 86_400_000) DateFormat.getDateInstance(DateFormat.SHORT)
-            else DateFormat.getTimeInstance(DateFormat.SHORT)
-        canvas.drawText(tickFormat.format(Date(start)), left, bottom + 19 * density, brush)
-        val endLabel = tickFormat.format(Date(end))
-        canvas.drawText(endLabel, right - brush.measureText(endLabel), bottom + 19 * density, brush)
-        if (available.isEmpty()) {
-            brush.color = ComputeColors.ink
-            brush.textSize = 13 * density
-            val title = "Awaiting observations"
-            canvas.drawText(title, (width - brush.measureText(title)) / 2, (top + bottom) / 2, brush)
-            return
+        if(available.isEmpty()) {
+            brush.color=ComputeColors.muted; brush.typeface=Typeface.DEFAULT; brush.textSize=12*d
+            val text=if(style==ChartStyle.BARS) "No recorded values" else "Awaiting observations"
+            canvas.drawText(text,(width-brush.measureText(text))/2,(top+bottom)/2,brush); return
         }
-
-        // Draw gaps honestly. A long missing interval is never interpolated.
-        val gap = max(125_000L, (end - start) / 45)
-        val segments = mutableListOf<MutableList<ComputePoint>>()
-        for (point in available) {
-            val segment = segments.lastOrNull()
-            if (segment == null || point.time - segment.last().time > gap) segments += mutableListOf(point)
-            else segment += point
-        }
-        for (segment in segments) {
-            val line = Path()
-            for ((index, point) in segment.withIndex()) {
-                val px = x(point.time)
-                val py = y(requireNotNull(point.value))
-                brush.color = ComputeColors.border
-                canvas.drawLine(px, y(point.low ?: point.value), px, y(point.high ?: point.value), brush)
-                if (index == 0) line.moveTo(px, py) else line.lineTo(px, py)
-                if (segment.size == 1) {
-                    brush.color = ComputeColors.accent
-                    canvas.drawCircle(px, py, 3 * density, brush)
+        if(style==ChartStyle.BARS) {
+            val bucket=researchBucketWidth(start,end)
+            val barWidth=max(2*d,(right-left)*bucket.toFloat()/(end-start)*.72f)
+            val base=y(0.0)
+            for(point in available) {
+                val v=point.value!!; val xx=x(point.time); val yy=y(v)
+                brush.color=color
+                if(v==0.0) canvas.drawCircle(xx,base,1.6f*d,brush)
+                else canvas.drawRoundRect(RectF(xx, min(yy,base), min(right,xx+barWidth), max(yy,base)), 1.5f*d,1.5f*d,brush)
+            }
+        } else {
+            // Null observations break a signal. A long gap never becomes a fake slope.
+            val gap=max(125_000L, ((end-start)/110)*3)
+            var prev: ComputePoint?=null
+            for(point in points) {
+                val v=point.value?.takeIf(Double::isFinite)
+                if(v==null) { prev=null; continue }
+                val xx=x(point.time); val yy=y(v)
+                val before=prev
+                if(before!=null && (style==ChartStyle.STEP || point.time-before.time<=gap)) {
+                    brush.color=color; brush.strokeWidth=2*d
+                    if(style==ChartStyle.STEP) { canvas.drawLine(x(before.time),y(before.value!!),xx,y(before.value!!),brush); canvas.drawLine(xx,y(before.value!!),xx,yy,brush) }
+                    else canvas.drawLine(x(before.time),y(before.value!!),xx,yy,brush)
                 }
-            }
-            if (segment.size > 1) {
-                val fill = Path(line)
-                fill.lineTo(x(segment.last().time), bottom)
-                fill.lineTo(x(segment.first().time), bottom)
-                fill.close()
-                brush.shader = LinearGradient(0f, top, 0f, bottom, 0x444be7dc, 0x004be7dc, Shader.TileMode.CLAMP)
-                canvas.drawPath(fill, brush)
-                brush.shader = null
-                brush.color = ComputeColors.accent
-                brush.style = Paint.Style.STROKE
-                brush.strokeWidth = 2 * density
-                canvas.drawPath(line, brush)
-                brush.style = Paint.Style.FILL
+                val low=point.low?.takeIf(Double::isFinite); val high=point.high?.takeIf(Double::isFinite)
+                if(low!=null && high!=null && low!=high) { brush.color=ComputeColors.quiet; brush.strokeWidth=d; canvas.drawLine(xx,y(low),xx,y(high),brush) }
+                brush.color=color; canvas.drawCircle(xx,yy,2*d,brush)
+                prev=point
             }
         }
-        selected?.takeIf { it.time in start..end }?.let { point ->
-            brush.color = ComputeColors.blue
-            val px = x(point.time)
-            canvas.drawLine(px, top, px, bottom, brush)
-            point.value?.let { canvas.drawCircle(px, y(it), 4 * density, brush) }
+        selected?.let { point ->
+            val xx=x(point.time); brush.color=ComputeColors.ink; brush.strokeWidth=d; canvas.drawLine(xx,top,xx,bottom,brush)
+            point.value?.takeIf(Double::isFinite)?.let { canvas.drawCircle(xx,y(it),4*d,brush) }
         }
     }
-
-    override fun performClick(): Boolean = super.performClick()
-
+    override fun performClick(): Boolean { super.performClick(); return true }
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_CANCEL) {
-            parent.requestDisallowInterceptTouchEvent(false)
-            return false
-        }
-        if (event.actionMasked !in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP))
-            return super.onTouchEvent(event)
-        if (points.isEmpty()) return false
-        parent.requestDisallowInterceptTouchEvent(event.actionMasked != MotionEvent.ACTION_UP)
-        val at = start + ((event.x - 47 * density) / (width - 60 * density)).coerceIn(0f, 1f) * (end - start)
-        selected = points.minByOrNull { abs(it.time - at.toDouble()) }
-        onInspect(selected)
-        selected?.let { contentDescription = "${DateFormat.getDateTimeInstance().format(Date(it.time))}: ${computeNumber(it.value)} $unit" }
-        if (event.actionMasked == MotionEvent.ACTION_UP) performClick()
+        if(event.actionMasked==MotionEvent.ACTION_CANCEL) { parent.requestDisallowInterceptTouchEvent(false); return true }
+        if(event.actionMasked !in listOf(MotionEvent.ACTION_DOWN,MotionEvent.ACTION_MOVE,MotionEvent.ACTION_UP)) return super.onTouchEvent(event)
+        if(points.isEmpty() || width<=70*d) return false
+        parent.requestDisallowInterceptTouchEvent(event.actionMasked!=MotionEvent.ACTION_UP)
+        val at=start+(((event.x-58*d)/(width-70*d)).coerceIn(0f,1f).toDouble()*(end-start)).toLong()
+        selected=if(metric.chartStyle()==ChartStyle.BARS) points.lastOrNull { it.time<=at && at-it.time<researchBucketWidth(start,end) }
+                 else points.minByOrNull { abs(it.time-at) }?.takeIf { metric.chartStyle()==ChartStyle.STEP || abs(it.time-at)<=max(125_000L,(end-start)/110*3) }
+        onInspect(selected); selected?.let { contentDescription="${Date(it.time)}: ${preciseNumber(it.value)} ${metric.unit}" }
+        if(event.actionMasked==MotionEvent.ACTION_UP) performClick()
+        invalidate(); return true
+    }
+}
+
+/** Receipt event lanes: time of acceptance, not hardware busy-percent. */
+internal class BackendHistoryView(context: Context) : View(context) {
+    private val p=Paint(Paint.ANTI_ALIAS_FLAG)
+    private val d=resources.displayMetrics.density
+    private var events=emptyList<ResearchEvent>()
+    private var start=0L; private var end=1L
+    private val backends=ResearchBackend.entries
+    private val colors=listOf(ComputeColors.accent,ComputeColors.blue,0xffb99bff.toInt(),ComputeColors.quiet)
+    fun bind(rows: List<ResearchEvent>, from: Long, to: Long) {
+        events=rows; start=from; end=to.coerceAtLeast(from+1)
+        contentDescription=backends.joinToString { b -> "${b.title}: ${rows.count { it.backend==b }} accepted receipts" }
         invalidate()
-        return true
+    }
+    override fun onDraw(canvas: Canvas) {
+        val left=10*d; val right=width-10*d; val lane=(height-20*d)/backends.size
+        if(right<=left || lane<28*d) return
+        val buckets=researchBuckets(events,start,end)
+        fun x(t: Long)=left+((t-start).toDouble()/(end-start)).coerceIn(0.0,1.0).toFloat()*(right-left)
+        val topValue=buckets.flatMap { bucket -> backends.mapNotNull { backend -> researchMillis(bucket.events.filter { it.backend==backend }) } }.maxOrNull()?.coerceAtLeast(.000001) ?: 1.0
+        for((i,backend) in backends.withIndex()) {
+            val y=i*lane; val rows=events.filter { it.backend==backend }; val total=researchMillis(rows); val c=colors[i]
+            p.typeface=Typeface.DEFAULT_BOLD; p.textSize=11*d; p.color=c
+            canvas.drawText(backend.title,left,y+13*d,p)
+            p.typeface=Typeface.MONOSPACE; p.textSize=10*d; p.color=ComputeColors.ink
+            val missing=rows.count { it.millis==null }
+            val label=if(rows.isEmpty()) "No recorded jobs" else "${rows.size} jobs · ${total?.let { preciseNumber(it)+" ms" } ?: "time unknown"}${if(missing>0 && total!=null) "*" else ""}"
+            canvas.drawText(label,max(left,right-p.measureText(label)),y+13*d,p)
+            val floor=y+lane-6*d; val ceiling=y+20*d
+            p.color=ComputeColors.border; canvas.drawLine(left,floor,right,floor,p)
+            for(bucket in buckets) {
+                val jobs=bucket.events.filter { it.backend==backend }; if(jobs.isEmpty()) continue
+                val ms=researchMillis(jobs); val xx=x(bucket.start); val bw=max(2*d,(x(bucket.end)-xx)*.8f)
+                p.color=c
+                if(ms==null) { p.style=Paint.Style.STROKE; canvas.drawCircle(xx+min(bw/2,3*d),floor-3*d,2*d,p); p.style=Paint.Style.FILL }
+                else { val h=max(1*d,(ms/topValue).toFloat()*(floor-ceiling)); canvas.drawRoundRect(RectF(xx,floor-h,min(right,xx+bw),floor),1.5f*d,1.5f*d,p) }
+            }
+        }
+        p.color=ComputeColors.muted;p.typeface=Typeface.MONOSPACE;p.textSize=9*d
+        val format=java.text.SimpleDateFormat(if(end-start>86_400_000) "MMM d" else "HH:mm",Locale.US)
+        canvas.drawText(format.format(Date(start)),left,height-2*d,p)
+        val last=format.format(Date(end));canvas.drawText(last,right-p.measureText(last),height-2*d,p)
     }
 }
 

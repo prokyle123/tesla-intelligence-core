@@ -73,6 +73,11 @@ FLEET_ONLY = {
     'dc_charging_power_kw': ('fleet','DCChargingPower','kW',(0,400)),
 }
 FIELDS.update(FLEET_ONLY)
+THERMAL_EXTENSIONS = {
+    'cabin_overheat_cooling': ('climate_state','cabin_overheat_protection_actively_cooling','bool',bool),
+    'preconditioning_enabled': ('charge_state','preconditioning_enabled','bool',bool),
+}
+FIELDS.update(THERMAL_EXTENSIONS)
 BATTERY_SHARED = frozenset(('module_min_c','module_max_c','pack_voltage_v','pack_current_a',
     'remaining_kwh','nominal_capacity_kwh','lifetime_charged_kwh','lifetime_used_counter'))
 HISTORICAL_ALIASES = {'battery_heater':'battery_heater_on'}
@@ -166,6 +171,43 @@ def save(con,car,source,measured,available,signals):
     return 0
 
 
+def recover_thermal_extensions(inp, out, newest):
+    """Merge verified new dimensions into already indexed recent REST observations."""
+    marker = 'thermal_extensions_v1_cursor'
+    checkpoint = out.execute('SELECT value FROM cursors WHERE id=?',(marker,)).fetchone()
+    upper = checkpoint[0] if checkpoint is not None else newest+1
+    lower = newest-24000
+    if upper <= max(0,lower):
+        return 0
+    rows = inp.execute("""SELECT id,car_id,ts,raw_json,source FROM telemetry
+        WHERE id<? AND id>? ORDER BY id DESC LIMIT 256""",(upper,max(0,lower))).fetchall()
+    updated = 0
+    for ident,car,stamp,raw,source in rows:
+        measured=timestamp(stamp)
+        if not raw or not car or not measured or source not in ('tessie_api','tessie_history'):
+            continue
+        try:
+            doc=json.loads(raw)
+            state=doc.get('state',doc)
+            signals=normalize(state,measured)
+        except (ValueError,TypeError,AttributeError):
+            continue
+        extra={name:signals[name] for name in THERMAL_EXTENSIONS if name in signals}
+        if not extra:
+            continue
+        key=(identity(car),source,measured)
+        entry=out.execute("SELECT signals FROM observations WHERE vehicle=? AND source=? AND measured=?",key).fetchone()
+        if entry:
+            stored=decode_signals(entry[0])
+            missing={name:value for name,value in extra.items() if name not in stored}
+            if missing:
+                stored.update(missing)
+                updated+=out.execute("UPDATE observations SET signals=? WHERE vehicle=? AND source=? AND measured=?",
+                                     (encode_signals(stored),*key)).rowcount
+    out.execute("INSERT OR REPLACE INTO cursors VALUES(?,?)",(marker,rows[-1][0] if rows else 0))
+    return updated
+
+
 def capture(db, registry, limit=512, clock=time.time):
     """Prioritize the latest rows, then backfill older stored rows by ID with resumable cursors."""
     now=clock()
@@ -209,6 +251,7 @@ def capture(db, registry, limit=512, clock=time.time):
         if 'back' not in cursor:
             cursor={'back':newest+1,'forward':newest}
         orders=(('forward','>','ASC',limit),('back','<','DESC',limit))
+        extensions=recover_thermal_extensions(inp,out,newest)
         for kind,op,order,count in orders:
             if kind=='back' and cursor[kind]<=0:
                 continue
@@ -256,7 +299,8 @@ def capture(db, registry, limit=512, clock=time.time):
         out.execute('INSERT OR REPLACE INTO metadata VALUES(?,?)', (key, json.dumps(checkpoint)))
         out.executemany('INSERT OR REPLACE INTO cursors VALUES(?,?)',cursor.items())
         status={'schema':VERSION,'updated_at':now,'added':added,'historical_cursor':cursor['back'],
-                'coverage':coverage, 'invalid_reconciled_this_batch':invalid}
+                'coverage':coverage, 'invalid_reconciled_this_batch':invalid,
+                'thermal_extensions_updated':extensions}
         out.execute("INSERT OR REPLACE INTO metadata VALUES('status',?)",(json.dumps(status),))
     return status
 
@@ -470,6 +514,38 @@ def scientific_snapshot(con, vehicle, issued):
     return {'schema':VERSION,'issued_at':issued,'observations':current,'derived':derived,
             'completed_sessions':completed_session_features(con,vehicle,issued)}
 
+ENDPOINTS = {'tessie_api':'GET /{vin}/state','tessie_battery':'GET /{vin}/battery',
+             'tessie_history':'GET /{vin}/states','tessie_reconciled':'GET /{vin}/states',
+             'tessie_fleet':'WebSocket /{vin}'}
+
+
+def signal_inventory(vehicle, path=STORE, limit=512):
+    """Summarize valid samples by measurement timestamp. Send no provider requests."""
+    import statistics
+    if not 1 <= limit <= 2048:
+        raise ValueError('inventory sample size outside supported bounds')
+    inventory={field:{'unit':rule[2],'wire_field':rule[1],'sources':{}}
+               for field,rule in FIELDS.items()}
+    with closing(readonly(path)) as con:
+        for source,endpoint in ENDPOINTS.items():
+            rows=con.execute("""SELECT signals FROM observations
+                WHERE vehicle=? AND source=? ORDER BY measured DESC LIMIT ?""",
+                (vehicle,source,limit)).fetchall()
+            measurements={}
+            for raw, in rows:
+                for field,(_value,_key,stamp) in decode_signals(raw).items():
+                    if field in inventory:
+                        measurements.setdefault(field,[]).append(stamp)
+            for field,stamps in measurements.items():
+                times=sorted(set(stamps))
+                intervals=[b-a for a,b in zip(times,times[1:])]
+                inventory[field]['sources'][source]={
+                    'endpoint':endpoint,'observations':len(stamps),'source_rows':len(rows),
+                    'distinct_times':len(times),
+                    'median_measurement_gap_seconds':statistics.median(intervals) if intervals else None}
+    return inventory
+
+
 def status(path=STORE):
     try:
         with closing(readonly(path)) as con:
@@ -489,7 +565,11 @@ def main():
     parser.add_argument('--max-batches',type=int,default=1)
     parser.add_argument('--seed-archive',type=Path)
     parser.add_argument('--sessions',action='store_true')
+    parser.add_argument('--inventory',action='store_true')
     args=parser.parse_args()
+    if args.inventory:
+        print(json.dumps(signal_inventory(latest_vehicle()),sort_keys=True))
+        return
     if not 1<=args.batch<=4096 or not 1<=args.max_batches<=48:
         parser.error('batch must be 1..4096 and max-batches must be 1..48')
     if args.sessions:
