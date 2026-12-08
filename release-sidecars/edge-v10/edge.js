@@ -242,7 +242,7 @@ function genesisNeuralPanel(g, models=false){
   const leaders=(g.leaders||[]).map(r=>[r.parent,r.horizon,r.backend,JSON.stringify(r.variant),num(r.mae_f,4),num(r.parent_mae_f,4),num(r.baseline_mae_f,4),count(r.observations),count(r.days)]);
   const backends=Object.entries(g.backends||{}).map(([k,r])=>[k,count(r.jobs),count(r.inferences),unit(r.compute_ns/1e9,'s',3),r.invoke_ns?unit(r.invoke_ns/1e9,'s',3):missing]);
   return '<section class="panel"><header><h2>GENESIS · Continuous neural model discovery</h2></header>'+facts([
-    ['Status',g.state],['Queued candidates',count(g.counts?.queued||0)],['Leased',count(g.counts?.leased||0)],['Accepted',count(g.counts?.finished||0)]])+ 
+    ['Status',g.state],['Queued candidates',count(g.counts?.queued||0)],['Leased',count(g.counts?.leased||0)],['Accepted',count(g.counts?.finished||0)]])+
     (models?table(['Matched parent','Horizon','Reported backend','Variant','Day-balanced MAE °F','Original neural MAE °F','Physical baseline °F','Windows','Days'],leaders):
     table(['Reported backend','Accepted jobs','Numerically checked rows','End-to-end time','HTP invoke time'],backends)+
     chart(g.history||[],[['cpu','CPU rows'],['gpu','GPU rows'],['npu','NPU rows']],{join:true,zero:true,label:'Accepted candidate inference rows · hourly · 24h'}))+
