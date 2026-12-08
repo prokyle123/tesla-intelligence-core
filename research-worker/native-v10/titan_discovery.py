@@ -787,4 +787,3 @@ def cycle(root=HOME):
 
 if __name__=='__main__':
     print(cycle(), flush=True)
-
