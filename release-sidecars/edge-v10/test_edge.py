@@ -7,7 +7,7 @@ import sqlite3
 import tempfile
 import unittest
 
-from edge import LEASE, ROOT, VERSION, calculate, create_app, digest, reference_fit
+from edge import LEASE, ROOT, TAILNET, VERSION, calculate, create_app, digest, reference_fit
 
 
 class Protocol(unittest.TestCase):
@@ -18,12 +18,12 @@ class Protocol(unittest.TestCase):
         (self.root/'archive.sqlite3').symlink_to(ROOT/'archive.sqlite3')
         token = '1'*64
         (self.root/'edge-workers.json').write_text(json.dumps({
-            'mobile': {'peer': '100.98.0.15', 'sha256': digest(token.encode())}}))
+            'mobile': {'peer': str(TAILNET.network_address + 15), 'sha256': digest(token.encode())}}))
         self.time = 1800000000.
-        app = create_app(self.root, lambda address, minute: address == '100.98.0.15', lambda: self.time)
+        app = create_app(self.root, lambda address, minute: address == str(TAILNET.network_address + 15), lambda: self.time)
         self.client = app.test_client()
         self.headers = {'Authorization': 'Bearer '+token}
-        self.address = {'REMOTE_ADDR': '100.98.0.15'}
+        self.address = {'REMOTE_ADDR': str(TAILNET.network_address + 15)}
 
     def request(self, endpoint, payload=None, *, headers=None, address=None):
         kwargs = {'headers': self.headers if headers is None else headers,
@@ -47,7 +47,7 @@ class Protocol(unittest.TestCase):
 
     def test_trust_boundary_and_disabled_work(self):
         self.assertEqual(404, self.request('status', address={'REMOTE_ADDR': '192.168.1.8'}).status_code)
-        self.assertEqual(404, self.request('status', headers={'X-Forwarded-For': '100.98.0.15'}).status_code)
+        self.assertEqual(404, self.request('status', headers={'X-Forwarded-For': str(TAILNET.network_address + 15)}).status_code)
         self.assertEqual(403, self.request('poll', {}, headers={}).status_code)
         self.assertIsNone(self.poll(tier=0).json['job'])
         self.assertIsNone(self.poll(tier=1).json['job'])
