@@ -740,7 +740,7 @@ class LabTests(unittest.TestCase):
         @app.get('/')
         def home():
             return '<div class="tabs"></div><section>Winter layout</section></body>'
-        tail={'REMOTE_ADDR':'100.79.82.5'}
+        tail={'REMOTE_ADDR':str(routes.NETWORKS[0].network_address + 5)}
         outside={'REMOTE_ADDR':'192.168.2.30'}
         lan={'REMOTE_ADDR':'192.168.1.30'}
         key=self.dir/'operator.key'
@@ -770,7 +770,7 @@ class LabTests(unittest.TestCase):
         app.register_blueprint(routes.bp)
         secret=self.dir/'operator'
         secret.write_text('fe'*32)
-        location={'REMOTE_ADDR':'100.100.100.99'}
+        location={'REMOTE_ADDR':str(routes.NETWORKS[0].network_address + 99)}
         connection=lambda _,payload:bridge.exchange(self.db,payload,self.now)
         with patch.object(routes,'enrolled_peer',return_value=True),patch.object(routes,'ADMIN_KEY',secret), \
              patch.object(routes.sync,'ROOT',self.dir),patch.object(sync,'ROOT',self.dir), \
