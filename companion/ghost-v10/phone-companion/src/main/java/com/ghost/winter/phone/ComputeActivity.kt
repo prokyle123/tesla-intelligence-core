@@ -35,11 +35,13 @@ class ComputeActivity : Activity() {
     private var generation = 0
     private var tab = Tab.OVERVIEW
     private var nextCore = 0L
-    private var range = 5 * 60_000L
-    private var metric = ComputeMetric.TEMPERATURE
+    private var range = 24 * 60 * 60_000L
+    private var metric = ComputeMetric.CUMULATIVE_TIME
     private var networkMap: ComputeDiagram? = null
     private var theater: ComputeDiagram? = null
     private var chart: ComputeChart? = null
+    private var backendChart: BackendHistoryView? = null
+    private var cachedResearch = emptyList<ResearchEvent>()
     private var chartSummary: TextView? = null
     private var chartInspection: TextView? = null
     private var activeMeter: ProgressBar? = null
@@ -70,7 +72,8 @@ class ComputeActivity : Activity() {
     private data class Dashboard(
         val sample: ComputeSample, val jobs: List<ComputeJob>, val history: List<ComputePoint>,
         val dayEnergy: Double?, val sessionEnergy: Double?, val dayPower: List<ComputePoint>,
-        val manual: JSONObject?, val specReady: Boolean, val chartStart: Long, val chartEnd: Long
+        val manual: JSONObject?, val specReady: Boolean, val chartStart: Long, val chartEnd: Long,
+        val research: List<ResearchEvent>
     )
 
     private val ticker = object : Runnable {
@@ -167,6 +170,7 @@ class ComputeActivity : Activity() {
         networkMap = null
         theater = null
         chart = null
+        backendChart = null
         chartSummary = null
         chartInspection = null
         activeMeter = null
@@ -197,7 +201,7 @@ class ComputeActivity : Activity() {
         val capacity = card("Research queue")
         metricPair(capacity, "ACTIVE ON PHONE", "active", "PENDING ON PI", "pending")
         metricPair(capacity, "ACCEPTED ON PHONE", "accepted", "VERIFIED INFERENCES", "inferences")
-        metricPair(capacity, "SIMULATIONS ON PHONE", "simulations", "PI-SCORED CANDIDATES", "candidates")
+        metricPair(capacity, "RECENT REPORTED SIMULATIONS", "simulations", "PI-SCORED CANDIDATES", "candidates")
         val system = card("Worker status")
         line(system, "Operating profile", "profile")
         line(system, "Current backend", "backend")
@@ -211,7 +215,9 @@ class ComputeActivity : Activity() {
         dials.addView(batteryDial, LinearLayout.LayoutParams(0, dp(130), 1f))
         dials.addView(cpuDial, LinearLayout.LayoutParams(0, dp(130), 1f))
         system.addView(dials)
-        chartCard(listOf(ComputeMetric.TEMPERATURE, ComputeMetric.BATTERY, ComputeMetric.CPU, ComputeMetric.JOBS))
+        backendCard()
+        chartCard(listOf(ComputeMetric.CUMULATIVE_TIME, ComputeMetric.CHECKPOINT_TIME, ComputeMetric.CPU_TIME, ComputeMetric.GPU_TIME, ComputeMetric.NPU_TIME,
+            ComputeMetric.CONTRIBUTIONS, ComputeMetric.JOBS, ComputeMetric.TEMPERATURE, ComputeMetric.BATTERY, ComputeMetric.CPU))
     }
 
     private fun energy() {
@@ -226,7 +232,7 @@ class ComputeActivity : Activity() {
         line(battery, "Today’s sampled average / peak magnitude", "averagePeak")
         val expenditure = card("Energy accounting", "Sampled unplugged discharge. Sampling gaps and plugged-in draw are excluded.")
         metricPair(expenditure, "THIS DASHBOARD SESSION", "session", "TODAY", "day")
-        line(expenditure, "Accepted inferences / sampled Wh", "efficiency")
+        line(expenditure, "Recent inferences / sampled whole-phone Wh", "efficiency")
         line(expenditure, "Simulations per Wh", "simEfficiency")
         line(expenditure, "AI energy per completed job", "workEnergy")
         chartCard(listOf(ComputeMetric.POWER, ComputeMetric.CURRENT, ComputeMetric.BATTERY, ComputeMetric.TEMPERATURE,
@@ -270,7 +276,7 @@ class ComputeActivity : Activity() {
         line(resources, "EDGE payload / cellular", "edgeBytes")
         line(resources, "Android / uptime", "android")
         chartCard(listOf(ComputeMetric.CPU, ComputeMetric.MEMORY, ComputeMetric.PSS, ComputeMetric.STORAGE,
-            ComputeMetric.LATENCY, ComputeMetric.GPU_LATENCY, ComputeMetric.INFERENCES, ComputeMetric.TRAINING))
+            ComputeMetric.LATENCY, ComputeMetric.GPU_LATENCY, ComputeMetric.CPU_TIME, ComputeMetric.GPU_TIME, ComputeMetric.NPU_TIME, ComputeMetric.INFERENCES, ComputeMetric.TRAINING))
     }
 
     private fun jobs() {
@@ -287,15 +293,16 @@ class ComputeActivity : Activity() {
         val counts = card("Job outcomes")
         line(counts, "Pending / accepted", "queue")
         line(counts, "Pi fleet failed / cancelled", "fleetFailures")
-        line(counts, "Local rejected / compute errors", "jobErrors")
+        line(counts, "Local rejected / compute errors (recent receipts)", "jobErrors")
         line(counts, "Cumulative research contributions", "contributions")
-        chartCard(listOf(ComputeMetric.JOBS, ComputeMetric.CPU_JOBS, ComputeMetric.GPU_JOBS, ComputeMetric.SIMULATIONS,
-            ComputeMetric.CONTRIBUTIONS, ComputeMetric.SUCCESS, ComputeMetric.JOB_TIME, ComputeMetric.TRAINING, ComputeMetric.INFERENCES))
+        backendCard()
+        chartCard(listOf(ComputeMetric.JOBS, ComputeMetric.CPU_JOBS, ComputeMetric.GPU_JOBS, ComputeMetric.NPU_JOBS, ComputeMetric.CHECKPOINT_TIME, ComputeMetric.CPU_TIME, ComputeMetric.GPU_TIME, ComputeMetric.NPU_TIME, ComputeMetric.SIMULATIONS,
+            ComputeMetric.CUMULATIVE_TIME, ComputeMetric.CONTRIBUTIONS, ComputeMetric.SUCCESS, ComputeMetric.JOB_TIME, ComputeMetric.TRAINING, ComputeMetric.INFERENCES))
         jobsPanel = card("Persistent research history", "Tap a receipt for its model, cohort and duration.")
     }
 
     private fun theater() {
-        val panel = card("Live Intelligence Theater", "Thermal residual network · actual worker activity")
+        val panel = card("Live Intelligence Theater", "Illustrative network topology · worker phase, not a processor utilization trace")
         theater = ComputeDiagram(this, true).also { it.running(active); panel.addView(it, LinearLayout.LayoutParams(-1, dp(240))) }
         metricPair(panel, "CPU", "theaterCpu", "GPU", "theaterGpu")
         line(panel, "Dedicated accelerator", "theaterAi")
@@ -368,8 +375,14 @@ class ComputeActivity : Activity() {
         line(actions, "Current policy", "health")
     }
 
+    private fun backendCard() {
+        val group=card("Accepted research by processor", "Receipt-time event bars · shared scale · selected backend, not hardware utilization")
+        backendChart=BackendHistoryView(this).also { group.addView(it,LinearLayout.LayoutParams(-1,dp(252))) }
+        group.addView(label("Time = recorded job compute elapsed, including supporting host work. * Partial timing; hollow markers = missing timing. Benchmarks are not counted as accepted research. Change range below.",11f,ComputeColors.muted))
+    }
+
     private fun chartCard(metrics: List<ComputeMetric>) {
-        val group = card("Historical telemetry")
+        val group = card("Research & telemetry history", "Measured observations only · select metric and time range")
         if (metric !in metrics) metric = metrics.first()
         choices(group, metrics.map { it.title }, metrics.indexOf(metric)) { option ->
             if (metric != metrics[option]) { metric = metrics[option]; generation++; requestSample() }
@@ -377,23 +390,28 @@ class ComputeActivity : Activity() {
         val ranges = listOf("5m", "15m", "1h", "6h", "24h", "7d", "30d")
         val periods = listOf(5L, 15, 60, 360, 1440, 10080, 43200).map { it * 60_000 }
         val strip = row()
-        for ((i, name) in ranges.withIndex()) strip.addView(action(name) {
-            range = periods[i]
-            generation++
-            chartInspection?.text = "Drag to inspect a sample"
-            requestSample()
-        }.apply { textSize = 11f; setPadding(0, 0, 0, 0) }, LinearLayout.LayoutParams(0, dp(35), 1f).apply { marginEnd = dp(3) })
+        val buttons=mutableListOf<TextView>()
+        fun markRange() { buttons.forEachIndexed { index, button ->
+            button.setTextColor(if(range==periods[index]) ComputeColors.accent else ComputeColors.muted)
+            button.background=surface(if(range==periods[index]) 0xff123f51.toInt() else ComputeColors.secondary)
+        } }
+        for ((i, name) in ranges.withIndex()) {
+            val button=action(name) { range=periods[i]; generation++; markRange(); chartInspection?.text="Drag to inspect a sample"; requestSample() }
+                .apply { textSize=11f; setPadding(0,0,0,0) }
+            buttons.add(button); strip.addView(button,LinearLayout.LayoutParams(0,dp(35),1f).apply { marginEnd=dp(3) })
+        }
+        markRange()
         group.addView(strip)
         chartSummary = label("Awaiting observations", 11f, ComputeColors.muted, mono = true)
         group.addView(chartSummary)
         chart = ComputeChart(this).apply {
             onInspect = {
                 chartInspection?.text = it?.let { point ->
-                    "${date(point.time)}  ·  ${computeNumber(point.value, 2)} ${metric.unit}"
+                    "${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(Date(point.time))} · ${preciseNumber(point.value)} ${metric.unit}"
                 } ?: "No observation"
             }
         }
-        group.addView(chart, LinearLayout.LayoutParams(-1, dp(170)))
+        group.addView(chart, LinearLayout.LayoutParams(-1, dp(230)))
         chartInspection = label("Drag to inspect a sample", 12f, ComputeColors.muted)
         group.addView(chartInspection)
     }
@@ -420,11 +438,15 @@ class ComputeActivity : Activity() {
                 importLegacyAndCore()
                 if (seriesKey != (selected to window) || s.time - seriesAt >= (if (window > 86_400_000) 30_000 else 10_000)) {
                     cachedSeries = store.points(selected, start, s.time)
+                    cachedResearch = store.researchEvents(start, s.time)
                     seriesKey = selected to window
                     seriesAt = s.time
                 }
-                var observations = cachedSeries.filter { it.time >= start }
-                if (window <= 900_000) {
+                val eventSeries = selected.chartStyle() != ChartStyle.SIGNAL
+                val chartEnd = if (eventSeries) seriesAt else s.time
+                val chartStart = chartEnd - window
+                var observations = cachedSeries.filter { it.time >= chartStart }
+                if (!eventSeries && window <= 900_000) {
                     val tail = livePoints.filter { it.time >= start && it.time > (observations.lastOrNull()?.time ?: 0) }
                     observations = observations + tail.mapNotNull { point ->
                         val number = when (selected) {
@@ -449,7 +471,8 @@ class ComputeActivity : Activity() {
                 }
                 Dashboard(s, cachedJobs, observations, store.energy(store.midnight()),
                     store.energy(sessionAt), cachedDayPower,
-                    store.getRecord("manual-benchmark"), store.getRecord("benchmark-spec") != null, start, s.time)
+                    store.getRecord("manual-benchmark"), store.getRecord("benchmark-spec") != null, chartStart, chartEnd,
+                    cachedResearch.filter { it.at in chartStart..chartEnd })
             }.getOrNull()
             handler.post {
                 scheduled = false
@@ -525,7 +548,7 @@ class ComputeActivity : Activity() {
         val reason = if (!prefs.getBoolean("enabled", false)) "Disabled" else if (prefs.getBoolean("paused", false)) "Paused"
             else prefs.getString("reason", "Awaiting worker telemetry").orEmpty()
         topState.text = "$model  /  ${if (coreFresh) "CORE ONLINE" else "CORE UNCONFIRMED"}  /  ${if (idle) "IDLE" else "ACTIVE"}"
-        val sending = work?.phase == "Submitting" || login > 0 && s.time - login in 0..2500
+        val sending = work?.phase == "Submitting"
         networkMap?.bind(coreFresh, titanFresh, mobileFresh, !idle, sending, model)
         theater?.bind(coreFresh, titanFresh, mobileFresh, !idle, sending, model)
         fun number(key: String, value: Double?, unit: String = "", digits: Int = 1) {
@@ -539,11 +562,11 @@ class ComputeActivity : Activity() {
         val inferenceCount = prefs.getInt("inferences", 0)
         val candidates = prefs.getInt("candidates", 0)
         val historicalSimulations = accepted.filter { it.data.has("simulations") }
-        val pending = if (coreFresh && counts != null) counts.optInt("queued").toString() else "Awaiting data"
+        val pending = if (coreFresh && counts != null && counts.has("queued")) counts.optInt("queued").toString() else "Unreported"
         set("pi", if (coreFresh) "Reachable" else "Unconfirmed")
         set("mobile", if (mobileFresh) "Connected" else reason)
         set("profile", profile)
-        set("backend", if (idle) "Idle · last ${prefs.getString("backend", "unavailable")}" else work?.backend.orEmpty())
+        set("backend", if (idle) "${work?.phase ?: "Idle"} · last ${prefs.getString("backend", "unavailable")}" else work?.backend.orEmpty())
         set("health", "$reason · ${thermal(s.power.systemThermal)}")
         set("uptime", store.workerStarted?.let { duration(SystemClock.elapsedRealtime() - it) } ?: "Worker inactive")
         set("sync", date(login))
@@ -600,7 +623,7 @@ class ComputeActivity : Activity() {
         set("contributions", "$candidates candidates · $inferenceCount verified inferences")
         set("theaterCpu", if (!idle && work?.backend == "ARM CPU") "Computing" else "Idle")
         set("theaterGpu", if (EdgeInference.gpuDispatching) "Dispatch active" else "No active dispatch")
-        set("theaterAi", "HTP available for guarded qualification · Auto replay uses measured CPU/GPU policy")
+        set("theaterAi", "HTP qualification is separate from accepted research. Automatic dispatch currently uses CPU/GPU policy.")
         set("htp", htp())
         val batchRows = bench?.optInt("rows") ?: 0
         set("benchCpu", bench?.optLong("cpu_ns")?.takeIf { it > 0 }?.let { "${computeNumber(it / 1e6, 2)} ms · ${computeNumber(batchRows * 1e9 / it, 0)}/s" } ?: "Awaiting benchmark")
@@ -618,10 +641,17 @@ class ComputeActivity : Activity() {
             val last = batches.getJSONObject(batches.length() - 1)
             "CPU ${computeNumber(first.optDouble("cpu_ns") / 1e6, 2)} → ${computeNumber(last.optDouble("cpu_ns") / 1e6, 2)} ms · ${computeNumber(d.manual.optDouble("startF"))} → ${computeNumber(d.manual.optDouble("endF"))}°F"
         })
-        chart?.bind(d.history, metric.unit, d.chartStart, d.chartEnd)
-        val observations = d.history.mapNotNull { it.value }
-        chartSummary?.text = if (observations.isEmpty()) "Awaiting observations" else
-            "MIN ${computeNumber(d.history.mapNotNull { it.low }.minOrNull(), 2)}   AVG ${computeNumber(observations.average(), 2)}   MAX ${computeNumber(d.history.mapNotNull { it.high }.maxOrNull(), 2)} ${metric.unit}"
+        backendChart?.bind(d.research,d.chartStart,d.chartEnd)
+        chart?.bind(d.history, metric, d.chartStart, d.chartEnd)
+        val observations = d.history.mapNotNull { it.value?.takeIf(Double::isFinite) }
+        chartSummary?.text = when {
+            observations.isEmpty() -> if(metric.chartStyle()==ChartStyle.BARS) "No recorded values in selected interval" else "Awaiting observations"
+            metric.chartStyle()==ChartStyle.STEP -> "RECORDED TOTAL ${preciseNumber(observations.last())} ${metric.unit} · selected interval"
+            metric in setOf(ComputeMetric.CPU_TIME,ComputeMetric.GPU_TIME,ComputeMetric.NPU_TIME,ComputeMetric.CHECKPOINT_TIME,
+                ComputeMetric.JOBS,ComputeMetric.CPU_JOBS,ComputeMetric.GPU_JOBS,ComputeMetric.NPU_JOBS,ComputeMetric.SIMULATIONS) ->
+                "RECORDED SUM ${preciseNumber(observations.sum())} ${metric.unit} · ${observations.size} populated buckets"
+            else -> "MIN ${preciseNumber(d.history.mapNotNull { it.low }.minOrNull())} · MAX ${preciseNumber(d.history.mapNotNull { it.high }.maxOrNull())} ${metric.unit}"
+        }
         renderJobs(d.jobs.take(if (tab == Tab.JOBS) 24 else 16))
     }
 
@@ -641,7 +671,7 @@ class ComputeActivity : Activity() {
         set("gpuApi", graphics?.second ?: "OpenGL context unavailable")
         set("gpuClock", s.gpuClockMhz?.let { "${computeNumber(it, 0)} MHz" } ?: "Android restricted")
         set("gpuLimits", "${s.gpuF?.let { "${computeNumber(it)}°F" } ?: "Temperature restricted"} · utilization and device memory restricted")
-        set("gpuJobs", "${accepted.count { it.data.optString("backend") == "OpenGL ES GPU" }} accepted GPU jobs")
+        set("gpuJobs", "${accepted.count { ResearchBackend.from(it.data.optString("backend")) == ResearchBackend.GPU }} GPU jobs · recent local receipts")
         set("gpuEvidence", bench?.let { "${it.optString("gpu", "unreported")} · ${computeNumber(it.optDouble("gpu_ns") / 1e6, 2)} ms" } ?: "Awaiting evidence")
         set("gpuEffect", bench?.takeIf { it.optLong("gpu_total_ns") > 0 && it.optLong("cpu_ns") > 0 }?.let {
             "${computeNumber(it.optLong("cpu_ns").toDouble() / it.optLong("gpu_total_ns"), 2)}× · measured batch including setup"
@@ -712,7 +742,7 @@ class ComputeActivity : Activity() {
             val detail = label("${date(event.at)}\n${data.optString("backend", "Backend unavailable")} · ${data.optString("validation", event.state)}" +
                 "\nModel ${data.optString("model", "Unavailable")}\nDataset ${data.optString("dataset", "Unavailable")}" +
                 "\n${data.optInt("steps")} ${if (data.optString("kind") == "study") "family fits" else "gradient steps"} · ${data.optInt("inferences")} inferences" +
-                "\n${computeNumber(data.optDouble("duration_ms"))} ms compute · ${data.optString("decision")}" +
+                "\n${preciseNumber(data.optLong("compute_ns",-1).takeIf { it>0 }?.div(1e6) ?: data.optDouble("duration_ms").takeIf { it.isFinite() && it>0 })} ms recorded job elapsed · ${data.optString("decision")}" +
                 "\nJob ${data.optString("job")}", 12f, ComputeColors.muted, mono = true).apply { visibility = View.GONE }
             host.addView(action(title) {
                 detail.visibility = if (detail.visibility == View.VISIBLE) View.GONE else View.VISIBLE

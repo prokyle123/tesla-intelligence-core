@@ -29,7 +29,7 @@ DEFAULT_UNITS = (WEB, COLLECTOR, 'ghost-tesla-ai-train.timer',
                  'ghost-preconditioning-shadow.timer', 'ghost-optional-intelligence.service',
                  'ghost-optional-memory.timer', 'ghost-optional-briefing.timer',
                  'ghost-optional-patterns.timer')
-PARTS = ('ghost_tesla_ai', 'web', 'systemd', 'release-sidecars', 'optional-intelligence',
+PARTS = ('genesis', 'ghost_tesla_ai', 'web', 'systemd', 'release-sidecars', 'optional-intelligence',
          'research-worker', 'scripts', 'VERSION', 'requirements.txt', 'requirements-starlink.txt',
          'install.sh', 'update.sh', 'uninstall.sh', 'LICENSE')
 STANDARD_VERSION = re.compile(r'(?:1\.0\.0|2\.0\.0(?:-preview\.\d+)?)\Z')

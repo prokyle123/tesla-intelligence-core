@@ -15,6 +15,7 @@ import time
 PROTOCOL = 'edge-trajectory-replay-v1'
 MAX_ROWS = 8192
 BACKENDS = ('ARM CPU','OpenGL ES GPU')
+import genesis_neural
 
 
 def inputs(root, db):
@@ -74,24 +75,55 @@ def add(db, cases, version, schema, now):
         identifier=hashlib.sha256(json.dumps([PROTOCOL,case['source'],case['rows']],separators=(',',':')).encode()).hexdigest()
         if db.execute('SELECT 1 FROM jobs WHERE id=?',(identifier,)).fetchone():
             continue
+        scope=case.get('scope','level1')
         model={'version':version,'protocol':PROTOCOL,'weights':case['weights'],'tier':'A',
-               'campaign':'trajectory-model-disagreement','purpose':'exploratory',
-               'question':'Does the fixed neural residual agree across execution backends on later charging visit-days?',
+               'campaign':case.get('campaign','trajectory-model-disagreement'),'purpose':'exploratory',
+               'question':case.get('question','Does the fixed neural residual agree across execution backends on later charging visit-days?'),
                'train_source':case['source'],'development_days':case['day_count']}
-        spec={'schema':schema,'dataset':identifier,'kind':'replay','scope':'level1','horizon':case['horizon'],
+        if case.get('genesis'):
+            model['genesis'] = case['genesis']
+        spec={'schema':schema,'dataset':identifier,'kind':'replay','scope':scope,'horizon':case['horizon'],
               'model':model,'rows':case['rows']}
         encode=lambda value:json.dumps(value,separators=(',',':'),allow_nan=False)
         db.execute("INSERT INTO jobs(id,dataset,kind,profile,priority) VALUES(?,?,'replay',0,160)",(identifier,identifier))
         db.execute('INSERT INTO edge_studies VALUES(?,?,?,?,?,?,?,?,?,?,?)',
-            (identifier,'level1',case['horizon'],now,0,0,identifier,encode(spec),
+            (identifier,scope,case['horizon'],now,0,0,identifier,encode(spec),
              encode({'actual':case['labels'],'days':case['days']}),'[]','{}'))
         created+=1
     return created
 
 
+def twin_case(archives):
+    if not archives.execute("SELECT 1 FROM sqlite_master WHERE name='thermal_twin_experiments'").fetchone():
+        return
+    row = archives.execute("""SELECT report FROM thermal_twin_experiments
+        WHERE regime='parked_unplugged' ORDER BY newest DESC,recorded_at DESC LIMIT 1""").fetchone()
+    replay = json.loads(row[0]) if row else {}
+    case = replay.get('mobile_replay')
+    if not case or len(set(case['days'])) < 3:
+        return
+    return {'horizon':'m15','source':replay['generation'],'rows':case['rows'],'scope':'thermal_recovery',
+            'weights':case['weights'],'labels':case['observed'],'days':case['days'],
+            'persistence':[row[4] for row in replay['worker_studies']['15'][1]],
+            'observations':len(case['rows']),'day_count':len(set(case['days'])),
+            'campaign':'thermal-twin-mobile-replay-v1',
+            'question':'Does the phone reproduce the frozen compact recovery residual in a repeated FP32 benchmark batch?'}
+
+
+def twin_inputs(archives):
+    case = twin_case(archives)
+    if case:
+        rows = case['rows']
+        yield {**case,'rows':[rows[i % len(rows)] for i in range(MAX_ROWS)]}
+
+
 def verify(spec, calibration, payload, predict, archive):
     rows, weights=spec['rows'],spec['model']['weights']
-    if payload.get('backend') not in BACKENDS or payload.get('steps')!=0 or payload.get('inferences')!=len(rows):
+    genesis = spec['model'].get('genesis') or {}
+    experimental = genesis.get('policy') == genesis_neural.POLICY
+    htp = payload.get('backend') == genesis_neural.BACKEND
+    allowed = BACKENDS + ((genesis_neural.BACKEND,) if experimental else ())
+    if payload.get('backend') not in allowed or payload.get('steps')!=0 or payload.get('inferences')!=len(rows):
         raise ValueError('Replay shape or backend differs from assignment')
     encoded=payload.get('predictions_f32')
     if not isinstance(encoded,str) or len(encoded)!=4*((4*len(rows)+2)//3):
@@ -101,9 +133,14 @@ def verify(spec, calibration, payload, predict, archive):
         raise ValueError('Invalid replay byte count')
     outputs=struct.unpack('<'+'f'*len(rows),raw)
     maximum=max(abs(x-predict(row,weights)) for x,row in zip(outputs,rows,strict=True))
-    if not all(map(math.isfinite,outputs)) or maximum>.005:
+    if not all(map(math.isfinite,outputs)) or maximum>(genesis_neural.TOLERANCE if htp else .005):
         raise ValueError('Replay failed Pi numerical verification')
     actual=calibration['actual']
+    campaign=spec['model'].get('campaign','trajectory-model-disagreement')
+    if campaign == 'thermal-twin-mobile-replay-v1':
+        # Every repeated row must pass parity. Only the original measured visits count in the science metrics.
+        rows = rows[:len(actual)]
+        outputs = outputs[:len(actual)]
     baseline=archive.metrics([y-row[3] for y,row in zip(actual,rows,strict=True)])
     duration=payload.get('duration_ms')
     compute=payload.get('replay_compute_ns')
@@ -112,9 +149,33 @@ def verify(spec, calibration, payload, predict, archive):
     phases=payload.get('accelerator_timing')
     timing={k:phases[k] for k in ('setup_ns','upload_ns','dispatch_readback_ns')
             if type(phases) is dict and type(phases.get(k)) is int and 0<=phases[k]<=compute}
-    return {'validation':'PI_TRAJECTORY_REPLAY_VERIFIED','tier':'A','prospective_eligible':False,
-            'campaign':'trajectory-model-disagreement',
-            'backend':payload['backend'],'steps':0,'inferences':len(rows),'duration_ms':duration,
+    metadata = {}
+    if experimental:
+        import statistics
+        from collections import defaultdict
+        groups = defaultdict(list)
+        baseline_groups = defaultdict(list)
+        for y,x,row,day in zip(actual,outputs,rows,calibration['days'],strict=True):
+            groups[day].append(abs(y-x))
+            baseline_groups[day].append(abs(y-row[3]))
+        metadata = {'genesis_variant':genesis.get('variant'),'genesis_parent':genesis.get('parent'),
+                    'genesis_parent_mae_f':genesis.get('parent_mae_f'),
+                    'day_balanced_mae_f':statistics.mean(map(statistics.mean,groups.values())),
+                    'day_balanced_baseline_f':statistics.mean(map(statistics.mean,baseline_groups.values())),
+                    'backend_evidence':'device-reported; Pi checked every numerical output'}
+    if htp:
+        if type(phases) is not dict or type(phases.get('invoke_ns')) is not int or not 0<phases['invoke_ns']<=compute:
+            raise ValueError('Missing bounded HTP invocation timing')
+        if phases.get('precision')!='FP16' or phases.get('hardware_evidence')!='delegate_requested':
+            raise ValueError('Missing HTP execution declaration')
+        for k in ('invoke_ns','prepare_ns','output_ns','init_ns','compile_ns','remote_ns'):
+            if type(phases.get(k)) is int and 0<=phases[k]<=compute: timing[k]=phases[k]
+        timing['precision']='FP16'
+        timing['hardware_evidence']='delegate_requested'
+        timing['reused_batches']=min(8,max(0,int(phases.get('reused_batches',0))))
+    return {**metadata,'validation':'PI_TRAJECTORY_REPLAY_VERIFIED','tier':'A','prospective_eligible':False,
+            'campaign':campaign,'development_observations':len(actual),
+            'backend':payload['backend'],'steps':0,'inferences':payload['inferences'],'duration_ms':duration,
             'compute_ns':compute,'max_pi_disagreement_f':maximum,'accelerator_timing':timing,
             'development_days':len(set(calibration['days'])),
             'metrics':{'development':archive.metrics([y-x for y,x in zip(actual,outputs,strict=True)]),
@@ -179,16 +240,25 @@ if __name__=='__main__':
     import edge
     root=Path('/var/lib/ghost-research-lab-pi')
     with closing(sqlite3.connect(root/'edge.sqlite3',timeout=3)) as db:
-        cases=list(inputs(root,db))
+        if sys.argv[1] in ('export-twin','accept-twin-hardware'):
+            with closing(sqlite3.connect((root/'archive.sqlite3').as_uri()+'?mode=ro',uri=True,timeout=3)) as research:
+                case=twin_case(research)
+            if not case:
+                sys.exit('No frozen thermal twin development replay is available')
+            cases=[case]
+        else:
+            cases=list(inputs(root,db))
         if sys.argv[1]=='queue':
             with db:
                 print('queued',add(db,cases,edge.VERSION,edge.SCHEMA,time.time()))
-        elif sys.argv[1]=='accept-hardware':
+        elif sys.argv[1] in ('accept-hardware','accept-twin-hardware'):
             receipts,trace,benchmark=(Path(file).read_text(encoding='utf-8-sig') for file in sys.argv[2:5])
             result=hardware_acceptance(cases,json.loads(receipts),trace,json.loads(benchmark),edge.calculate)
             with db:
-                db.execute("INSERT OR REPLACE INTO edge_science_state VALUES('v9_accelerator_acceptance',?)",
-                           (edge.encode(result).decode(),))
+                key=('v9_accelerator_acceptance' if sys.argv[1]=='accept-hardware'
+                     else 'thermal_twin_accelerator_acceptance:'+cases[0]['source'])
+                db.execute("INSERT OR REPLACE INTO edge_science_state VALUES(?,?)",
+                           (key,edge.encode(result).decode()))
             print(edge.encode(result).decode())
         else:
             public=['horizon','source','rows','weights','observations','day_count']

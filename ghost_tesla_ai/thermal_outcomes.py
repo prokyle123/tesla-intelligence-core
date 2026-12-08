@@ -445,6 +445,8 @@ def select_level1(curve, row, previous):
 def select(row, now, hours):
     curve = thermal.build(row, now, hours)
     previous = read_cohort(row['car_id'], curve.scenario, now) if curve.model != 'unavailable' else []
+    if curve.recovery_context is not None:
+        return curve, previous
     if curve.observed_state == 'passive_level1':
         return select_level1(curve, row, previous), previous
     if curve.model == 'retention' and degraded(previous, curve.retention_generation):

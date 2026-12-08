@@ -1,15 +1,17 @@
 from __future__ import annotations
 
 from pathlib import Path
+from contextlib import closing
 import math,time
+import sqlite3
 
 def _version():
     try:
         return (Path(__file__).resolve().parent.parent / "VERSION").read_text().strip() or "0.4.1"
     except Exception:
         return "0.4.1"
-from flask import Blueprint,jsonify,request
-from . import db,config
+from flask import Blueprint,abort,jsonify,request,send_from_directory
+from . import db,config,thermal_trajectory
 from .event_engine import rebuild_events,event_summary,recent_events,routine_profile,learned_dynamics
 from .readiness import current_readiness,snapshot_readiness,readiness_history
 from .departure_learning import learn_schedule,schedule_status
@@ -20,6 +22,63 @@ from .winter_score_history import attach_score_history
 from .trip_energy_preview_v1 import preview as trip_energy_preview
 
 bp=Blueprint('v3_api',__name__)
+
+
+@bp.get('/research-lab/thermal-twin-assets/<name>')
+def lab_twin_asset(name):
+    from .research_lab.routes import private_peer
+    if name not in {'thermal-twin-research.js', 'thermal-twin-research.css'} or not private_peer():
+        abort(404)
+    response = send_from_directory(Path(__file__).resolve().parents[1] / 'web' / 'static', name)
+    response.headers['Cache-Control'] = 'private, max-age=300'
+    return response
+
+
+@bp.after_app_request
+def lab_thermal_twin(response):
+    if response.status_code != 200:
+        return response
+    if request.endpoint == 'ghost_research_lab.platform_data' and response.is_json and not request.args:
+        from .thermal_twin import read_status
+        packet = response.get_json()
+        packet['thermal_twin'] = read_status()
+        response.set_data(jsonify(packet).get_data())
+    elif request.endpoint in ('ghost_research_lab.page', 'ghost_research_lab.platform_page'):
+        source = response.get_data(as_text=True)
+        response.set_data(source.replace('</head>',
+            '<link rel="stylesheet" href="/research-lab/thermal-twin-assets/thermal-twin-research.css?v=1">\n'
+            '<script defer src="/research-lab/thermal-twin-assets/thermal-twin-research.js?v=2"></script>\n</head>', 1))
+    return response
+
+
+@bp.after_app_request
+def lab_recovery_forecast(response):
+    """Add Pi recovery to the authenticated research route's CUDA history."""
+    if (request.endpoint != 'ghost_research_lab.live' or response.status_code != 200
+            or not response.is_json):
+        return response
+    packet=response.get_json()
+    status=packet.get('status') or {}
+    quality=status.get('quality') or {}
+    stamp=quality.get('at')
+    now=packet.get('server_at') or time.time()
+    if not isinstance(stamp,(int,float)) or not 0 <= now-stamp <= thermal_trajectory.MAX_AGE:
+        return response
+    try:
+        with closing(db.connect()) as con:
+            row=con.execute("SELECT * FROM telemetry WHERE source='tessie_api' AND ts=? ORDER BY id DESC LIMIT 1",
+                            (stamp,)).fetchone()
+        curve=thermal_trajectory.build(row,now,(),recovery_only=True) if row else None
+    except (OSError,sqlite3.Error):
+        return response
+    if curve is None:
+        return response
+    cards=[curve.card(hour) for hour in (1,3,6)]
+    quality['reason']='Pi post-drive forecast. '+', '.join(
+        f"{card['hours']}h {card['pack_f']:.1f}°F" for card in cards)+'. '+cards[0]['source']+'.'
+    packet['local_forecast']={'issue':stamp,'generated_at':now,'scope':curve.scenario,'cards':cards}
+    response.set_data(jsonify(packet).get_data())
+    return response
 
 def _f(v):
     try:

@@ -60,24 +60,39 @@ def _weather(lat,lon,now):
     """Optional cloud weather source. No coordinates are returned to the browser."""
     enabled=config.get_bool('WEATHER_ENABLED',True)
     cache_mins=max(5,config.get_int('WEATHER_CACHE_MINUTES',30))
+    # GHOST location-aware cache v1: no exact coordinates stored in the response.
+    import hashlib, math
     cached=db.get_state('winter_weather',{}) or {}
     last_attempt = _f(cached.get('attempted_at', cached.get('fetched_at'))) or 0
+    lat, lon = _f(lat), _f(lon)
+    def fallback(status):
+        return {'status':status, 'source':'ambient fallback', 'fetched_at':None,
+                'attempted_at':last_attempt,'hours':[]}
+    if (not enabled or lat is None or lon is None or not math.isfinite(lat) or not math.isfinite(lon)
+            or not -90 <= lat <= 90 or not -180 <= lon <= 180 or (lat==0 and lon==0)):
+        out=fallback('disabled' if not enabled else 'location_unavailable')
+        if cached.get('hours'): db.set_state('winter_weather',out)
+        return {k:v for k,v in out.items() if k!='_location_key'}
+    # Coarse weather cells (~5.5 km north/south). Request coordinates are rounded
+    # to 0.01 degrees, enough for weather, without exposing exact vehicle GPS.
+    cell=f'{round(lat/0.05)}:{round(lon/0.05)}'
+    location_key=hashlib.sha256(('ghost-weather-cell-v1:'+cell).encode()).hexdigest()
+    same=cached.get('_location_key')==location_key
     fetched_at = _f(cached.get('fetched_at'))
-    has_current_weather = fetched_at is not None and 0 <= now - fetched_at <= 3 * 3600
-    if cached and 0 <= now - last_attempt < cache_mins * 60:
-        return cached if has_current_weather or not cached.get('hours') else {
-            **cached, 'status': 'stale', 'hours': []}
+    has_current_weather = same and fetched_at is not None and 0 <= now - fetched_at <= 3 * 3600
+    elapsed=now-last_attempt
+    if same and 0 <= elapsed < cache_mins*60:
+        return {k:v for k,v in (cached if has_current_weather or not cached.get('hours') else {**cached,'status':'stale','hours':[]}).items() if k!='_location_key'}
+    if not same and 0 <= elapsed < 300:
+        out=fallback('location_refresh_pending')
+        if cached.get('hours'): db.set_state('winter_weather',out)
+        return {k:v for k,v in out.items() if k!='_location_key'}
+    if not same:
+        cached={}
     request_started = time.monotonic()
-    if not enabled or lat is None or lon is None:
-        out = cached if has_current_weather and cached.get('hours') else {
-            'status':'disabled', 'source':'ambient fallback', 'fetched_at':None,
-            'attempted_at':now, 'hours':[]}
-        if not out.get('hours'):
-            db.set_state('winter_weather',out)
-        return out
     try:
         q=urllib.parse.urlencode({
-            'latitude':round(lat,4),'longitude':round(lon,4),
+            'latitude':round(lat,2),'longitude':round(lon,2),
             'hourly':'temperature_2m,weather_code,precipitation_probability,wind_speed_10m,wind_gusts_10m','temperature_unit':'fahrenheit','wind_speed_unit':'mph',
             'forecast_days':2,'timeformat':'unixtime','timezone':'auto'
         })
@@ -107,9 +122,9 @@ def _weather(lat,lon,now):
             raise ValueError('No hourly weather for forecast window')
         fetched_at = now + (time.monotonic() - request_started)
         out={'status':'ready','source':'Open-Meteo hourly','fetched_at':fetched_at,
-             'attempted_at':now,'hours':hours}
+             'attempted_at':now,'hours':hours,'_location_key':location_key}
         db.set_state('winter_weather',out)
-        return out
+        return {k:v for k,v in out.items() if k!='_location_key'}
     except Exception as e:
         available = [row for row in cached.get('hours', []) if row['ts'] >= now - 3600]
         if has_current_weather and available:
@@ -117,9 +132,9 @@ def _weather(lat,lon,now):
                    'attempted_at': now, 'hours': available}
         else:
             out = {'status': 'error', 'source': 'ambient fallback', 'fetched_at': None,
-                   'attempted_at': now, 'error': type(e).__name__, 'hours': []}
+                   'attempted_at': now, 'error': type(e).__name__, 'hours': [], '_location_key':location_key}
         db.set_state('winter_weather',out)
-        return out
+        return {k:v for k,v in out.items() if k!='_location_key'}
 
 
 # GHOST-WEATHER-STRIP-V1: purely presentational weather data, no forecasting changes.
@@ -745,6 +760,7 @@ def build_winter_board(now=None, *, record=False):
                    'wall_kw':wall_kw,'pack_kw':pack_kw,'nonpack_kw':nonpack,'pack_share_pct':pack_share},
         'forecast':[f1,f3,f6], 'coldest':cold, 'calibration':calibration, 'parked_scenario_active':parked_scenario,
         'parked_scenario_kind':scenario, 'observed_thermal_state':trajectory.observed_state,
+        'thermal_recovery':f1.get('recovery'),
         'hourly_pack_forecast':all_future, 'thermal_learning':learning,
         'weather':{'status':weather.get('status'),'source':weather.get('source'),'fetched_at':weather.get('fetched_at'),'forecast_low_f':round(forecast_low,1) if forecast_low is not None else None,'outlook':[_ghost_weather_at(weather,now,h) for h in (3,6,12)]},
         'thermal':{'retention_k_per_hr':None if k is None else round(k,4),'retention_samples':nk,'target_pack_f':target_pack,'season':season,
@@ -752,6 +768,7 @@ def build_winter_board(now=None, *, record=False):
         'departure':{'status':ready.get('status'),'confidence':ready.get('confidence'),'departure_ts':ready.get('departure_ts'),'current_soc':ready.get('current_soc'),
                      'departure_soc':ready.get('predicted_departure_soc'),'arrival_soc':ready.get('predicted_arrival_soc'),'departure_pack_f':ready.get('predicted_departure_pack_f'),'thermal_basis':ready.get('thermal_basis'),
                      'thermal_confidence_label':ready.get('thermal_confidence_label'),'departure_outside_f':ready.get('predicted_departure_outside_f'),'hourly_forecast_used':ready.get('hourly_forecast_used'),'arrival_soc_buffered':(ready.get('trip_prediction') or {}).get('arrival_soc_buffered'),
+                     'thermal_model':ready.get('thermal_model'),'thermal_recovery':ready.get('thermal_recovery'),
                      'range_f':ready.get('departure_pack_range_f'),'range_evidence':ready.get('departure_pack_range_evidence'),
                      'precondition_start_ts':ready.get('suggested_precondition_start_ts'),'precondition_minutes':ready.get('suggested_precondition_minutes'),
                      'charge_target_soc':ready.get('charge_target_soc'),'charge_target_ts':ready.get('charge_target_ts'),'charging_now':ready.get('charging_now'),

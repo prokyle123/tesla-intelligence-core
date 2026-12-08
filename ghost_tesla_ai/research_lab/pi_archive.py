@@ -17,10 +17,8 @@ else:
     import archive_models
     import engine, particle_evidence, particle_jobs, thermal_fit
 
-from .. import config
-
-LIVE = config.DB_PATH
-ROOT = Path(config.get('GHOST_RESEARCH_LAB_STATE', '/var/lib/ghost-research-lab-pi'))
+LIVE = Path('/var/lib/ghost-tesla-ai/ghost_ai.sqlite3')
+ROOT = Path('/var/lib/ghost-research-lab-pi')
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS archive_coverage(
  scope TEXT NOT NULL, label TEXT NOT NULL, visits INTEGER NOT NULL, checked REAL NOT NULL,

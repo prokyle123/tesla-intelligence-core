@@ -8,11 +8,12 @@ import os
 from pathlib import Path
 import sqlite3
 import statistics
+from ghost_tesla_ai import thermal_recovery
 
 POLICY = "intelligence-residual-v1"
 DAY = 86400
 SOURCE = Path("/var/lib/ghost-tesla-ai/ghost_ai.sqlite3")
-TRIPS = Path(os.environ.get("GHOST_TRIP_EVIDENCE",Path.home()/"ghost-trip-sequence/prediction-eval-v3.sqlite3"))
+TRIPS = Path("/var/lib/ghost-tesla-ai/trip-shadow/prediction-eval-v3.sqlite3")
 TARGETS = {
     "battery_level": ("soc", "percentage points", 20.0, 50.0, 0.0, 100.0),
     "usable_battery_level": ("soc", "percentage points", 20.0, 50.0, 0.0, 100.0),
@@ -278,6 +279,7 @@ def verify(db, job, spec, payload, certify):
     return {"validation":"PI_INTELLIGENCE_CERTIFIED","tier":"A","prospective_eligible":False,
             "domain":model["domain"],"source_model":model["source_model"],"units":model["units"],
             "campaign":model["campaign"],"train_rows":len(spec["rows"]),"bounds":bounds,
+            "reference_baseline":model.get("reference_baseline","production"),
             "work_units":work_units(spec),
             "development_baselines":{"production":score(row[1] for row in evaluation),
                                      ("zero_consumption" if spec["horizon"]=="trip" else "persistence"):
@@ -289,6 +291,108 @@ def verify(db, job, spec, payload, certify):
 
 def work_units(spec):
     return len(spec["rows"])*sum(len(fit["indices"])**2 for fit in spec["model"]["families"].values())
+
+
+def prepare_recovery(archive, now):
+    """Pair fixed physics and shrinkage against untouched evaluation days."""
+    if not archive.execute("SELECT 1 FROM sqlite_master WHERE name='recovery_archives'").fetchone():
+        return []
+    rows=archive.execute("""SELECT result FROM recovery_archives a WHERE id=(
+        SELECT id FROM recovery_archives b WHERE a.vehicle=b.vehicle AND a.state=b.state
+        AND learned_at<=? AND json_extract(result,'$.policy')=? ORDER BY learned_at DESC,id LIMIT 1)
+        ORDER BY state""",(now,thermal_recovery.POLICY))
+    cases=[]
+    for raw, in rows:
+        report=json.loads(raw)
+        if report['selected']=='insufficient':
+            continue
+        for hours in thermal_recovery.TIMES:
+            earlier, later = [], []
+            for stamp,age,pack,ambient,power,targets in report['visits']:
+                target=next(((when,actual) for h,when,actual in targets if h==hours),None)
+                if target is None:
+                    continue
+                when,actual=target
+                base=pack+thermal_recovery.change(report['parameters'],hours,age,pack,ambient,power)
+                features=[1.,(pack-55)/25,(ambient-45)/25,(pack-ambient)/25,power,
+                          min(age*12,1.),(base-pack)/5]
+                same_partition=when<report['training_end'] if stamp<report['training_end'] else True
+                if same_partition:
+                    (earlier if stamp<report['training_end'] else later).append(
+                        [features,base,actual,int(stamp//DAY),pack])
+            if len({r[3] for r in earlier})>=6 and len({r[3] for r in later})>=3 and len(later)>=6:
+                cases.append((report['dataset'],report['state'],hours,earlier,later))
+    return cases
+
+
+def prepare_twin(archive, now):
+    if not archive.execute("SELECT 1 FROM sqlite_master WHERE name='thermal_twin_experiments'").fetchone():
+        return []
+    reports = archive.execute("""SELECT report FROM thermal_twin_experiments a WHERE generation=(
+        SELECT generation FROM thermal_twin_experiments b WHERE a.vehicle=b.vehicle AND a.regime=b.regime
+        AND recorded_at<=? ORDER BY newest DESC,recorded_at DESC LIMIT 1)""", (now,))
+    result = []
+    for raw, in reports:
+        report = json.loads(raw)
+        for horizon, (training, development) in report.get('worker_studies', {}).items():
+            if len({r[3] for r in training}) >= 6 and len({r[3] for r in development}) >= 3:
+                result.append((report['generation'], report['regime'], int(horizon)/60, training, development))
+    return result
+
+
+def plan_recovery(db, cases, now, version, wire_schema, *, twin=False):
+    db.execute("""UPDATE jobs SET state='superseded' WHERE state IN ('queued','leased') AND id IN (
+        SELECT id FROM edge_studies WHERE json_extract(spec,'$.model.campaign')='post-drive-feature-discovery'
+        AND json_extract(spec,'$.model.worker_class')='mobile' AND json_array_length(spec,'$.rows[0]')<>?)""",
+        (len(COLUMNS)+1,))
+    budgets=backlog(db,now)
+    assigned=0
+    for dataset,state,hours,earlier,later in cases:
+        worker_class='mobile' if hours <= .25 else 'desktop'
+        horizon=f'm{round(hours*60)}' if hours<1 else f'h{int(hours)}'
+        legacy=identifier(['recovery-feature-discovery-v1',dataset,horizon])
+        # Keep certified prior results. Replace unexecuted drafts with the
+        # deployed mobile client's full-width intelligence wire schema.
+        if not twin and db.execute("SELECT 1 FROM jobs WHERE id=? AND state='finished'",(legacy,)).fetchone():
+            continue
+        job=identifier(['thermal-twin-residual-v1' if twin else 'recovery-feature-discovery-v2',dataset,horizon])
+        if db.execute("SELECT 1 FROM jobs WHERE id=?",(job,)).fetchone():
+            continue
+        if not twin:
+            db.execute("""UPDATE jobs SET state='superseded' WHERE id=? AND state IN ('queued','leased')""",(legacy,))
+        budget=budgets[worker_class]
+        if budget["pending_assignments"]>=6:
+            continue
+        families={name:{"indices":indices,"ridge":penalty} for name,indices,penalty in (
+            ("bias",[0],.12),("ambient_gradient",[0,3],.12),("issue_state",[0,1,2,4,5,6],.12),
+            ("strong_shrinkage",[0,1,2,3,4,5,6],.75))}
+        # The existing ridge wire protocol carries only the training residual targets.
+        model={"version":version,"protocol":POLICY,"tier":"A","purpose":"exploratory",
+               "feature_schema":"ghost-telemetry-1",
+               "campaign":"thermal-twin-residual-v1" if twin else "post-drive-feature-discovery",
+               "columns":["bias","pack","ambient","gradient","charge_input",
+                          "issue_pack_change" if twin else "park_age","recovery_delta",
+                          *[f"reserved_{i}" for i in range(7,len(COLUMNS))]],
+               "families":families,"domain":"thermal_recovery","source_model":state,
+               "reference_baseline":"frozen thermal twin" if twin else "frozen historical recovery dynamics",
+               "worker_class":worker_class,"units":"°F","parent":None,
+               "question":"Do issue-time recovery features improve held-out pack forecasts beyond frozen dynamics and persistence?"}
+        spec={"schema":wire_schema,"dataset":dataset,"kind":"study","scope":"thermal_recovery",
+              "horizon":horizon,"model":model,
+              "rows":[[*r[0],*[0.]*(len(COLUMNS)-len(r[0])),r[2]-r[1]] for r in earlier]}
+        if twin and db.execute("""SELECT 1 FROM jobs j JOIN edge_studies s USING(id)
+            WHERE j.state IN ('queued','leased','finished') AND s.horizon=?
+            AND json_extract(s.spec,'$.model.campaign')='thermal-twin-residual-v1'
+            AND json_extract(s.spec,'$.rows')=? AND s.calibration=? LIMIT 1""",
+            (horizon,encode(spec["rows"]),encode(later))).fetchone():
+            continue
+        db.execute("INSERT INTO jobs(id,dataset,kind,profile,priority) VALUES(?,?,'study',0,165)",(job,dataset))
+        db.execute("INSERT INTO edge_studies VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                   (job,'thermal_recovery',horizon,now,(earlier[-1][3]+1)*DAY,later[-1][3]*DAY,job,
+                    encode(spec),encode(later),"[]","{}"))
+        budget["pending_assignments"]+=1
+        assigned+=1
+    return assigned
 
 
 def reassign(db, now):

@@ -42,4 +42,22 @@ class ThermalVoiceTest {
         assertTrue(ids(step(i=input(forecast=valid).copy(generated=t-360))).isEmpty())
         assertTrue(ids(step(i=input(pack=30.0,forecast=valid))).isEmpty())
     }
+    @Test fun contextualRateNarration() {
+        val short=thermalRateSpeech(-2.3,5.0)!!
+        assertEquals("The battery is cooling at an estimated 2.3 degrees Fahrenheit per hour.",short)
+        assertEquals("The battery is cooling at an estimated 6 degrees Fahrenheit per hour.",thermalRateSpeech(-6.0,5.0))
+        assertEquals("The battery is warming at an estimated 2.4 degrees Fahrenheit per hour.",thermalRateSpeech(2.4,20.0))
+        assertEquals("Battery temperature is relatively stable.",thermalRateSpeech(0.0,5.0))
+        assertNull(thermalRateSpeech(Double.NaN,5.0))
+        assertNull(thermalRateSpeech(-2.3,null)); assertNull(thermalRateSpeech(-2.3,2.0))
+        assertTrue(thermalCauseSpeech(-2.3,65.3,51.8,"parked_plugged_stopped","Stopped",false,false).contains("passive heat loss"))
+        assertFalse(thermalCauseSpeech(-2.3,65.3,51.8,"parked_plugged_stopped","Stopped",null,false).contains("passive heat loss"))
+        assertTrue(thermalCauseSpeech(2.3,65.3,51.8,"parked_plugged_stopped","Stopped",true,false).contains("heater"))
+        val points=listOf(ThermalForecastPoint(t+10800,3.0,62.1))
+        assertTrue(thermalOutlookSpeech(t,t,65.3,"LOW",points).contains("62.1"))
+        assertEquals("",thermalOutlookSpeech(t,t-360,65.3,"LOW",points))
+        assertEquals("",thermalOutlookSpeech(t,t,65.3,"LOW",points.map { it.copy(declaredHour=1.0) }))
+        val event=step(i=input(rate=-5.1,window=5.0).copy(pack=65.3,outside=51.8,state="parked_plugged_stopped",charging="Stopped",preconditioning=false)).events.single()
+        assertEquals("rapidCooling",event.id); assertTrue(event.message.contains("threshold")); assertTrue(event.message.contains("passive heat loss"))
+    }
 }

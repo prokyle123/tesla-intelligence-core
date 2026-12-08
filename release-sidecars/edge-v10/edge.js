@@ -1,8 +1,3 @@
-for (const link of document.querySelectorAll('[data-core-link]')) {
-  const url = new URL(link.getAttribute('href'), window.location.href);
-  url.port = '8766';
-  link.href = url.href;
-}
 'use strict';
 
 const $ = id => document.getElementById(id);
@@ -137,6 +132,7 @@ function liveJobs(live){
   return live.jobs.filter(job=>job.state==='leased' && live.workers.some(w=>w.id===job.worker&&!w.stale));
 }
 function workerState(worker,live){
+  if(worker.state) return title(worker.state);
   if(worker.stale) return 'Stale heartbeat';
   const job=liveJobs(live).find(j=>j.worker===worker.id);
   if(job && worker.monitoring?.phase) return worker.monitoring.phase;
@@ -241,6 +237,17 @@ function renderTheater(live){
 }
 
 
+function genesisNeuralPanel(g, models=false){
+  if(!g)return '';
+  const leaders=(g.leaders||[]).map(r=>[r.parent,r.horizon,r.backend,JSON.stringify(r.variant),num(r.mae_f,4),num(r.parent_mae_f,4),num(r.baseline_mae_f,4),count(r.observations),count(r.days)]);
+  const backends=Object.entries(g.backends||{}).map(([k,r])=>[k,count(r.jobs),count(r.inferences),unit(r.compute_ns/1e9,'s',3),r.invoke_ns?unit(r.invoke_ns/1e9,'s',3):missing]);
+  return '<section class="panel"><header><h2>GENESIS · Continuous neural model discovery</h2></header>'+facts([
+    ['Status',g.state],['Queued candidates',count(g.counts?.queued||0)],['Leased',count(g.counts?.leased||0)],['Accepted',count(g.counts?.finished||0)]])+
+    (models?table(['Matched parent','Horizon','Reported backend','Variant','Day-balanced MAE °F','Original neural MAE °F','Physical baseline °F','Windows','Days'],leaders):
+    table(['Reported backend','Accepted jobs','Numerically checked rows','End-to-end time','HTP invoke time'],backends)+
+    chart(g.history||[],[['cpu','CPU rows'],['gpu','GPU rows'],['npu','NPU rows']],{join:true,zero:true,label:'Accepted candidate inference rows · hourly · 24h'}))+
+    '<p class="caption">Tier A development only. Repeated benchmarks excluded. HTP backend is reported by the enrolled device; Pi checks every output. Dedicated-chip utilization is not measured. Best candidates require fresh independent validation.</p></section>';
+}
 function renderWorkers(live,history){
   const acceptance=state.science?.accelerator_acceptance;
   const cards=live.workers.map(w=>{
@@ -248,14 +255,23 @@ function renderWorkers(live,history){
     const known=w.device==='SM-S938U1';
     const work=liveJobs(live).find(x=>x.worker===w.id);
     const latest=live.activity.find(x=>x.worker===w.id);
-    return '<section class="panel"><header><div><div class="eyebrow">MOBILE EDGE</div><h2>'+esc(deviceName(w.device))+
+    return '<section class="panel"><header><div><div class="eyebrow">'+(w.intelligence_class==='desktop'?'DESKTOP CPU':'MOBILE EDGE')+'</div><h2>'+esc(deviceName(w.device))+
       '</h2></div>'+badge(workerState(w,live))+'</header>'+facts([
       ['Enrollment',w.id],['Model',w.device],['Processor',m.soc||(known?'Snapdragon 8 Elite · device audit':missing)],
       ['GPU',known?'Adreno 830 · hardware verified':missing],['Dedicated accelerator',known?'Qualcomm HTP · probe verified':missing],
       ['Active backend',work?(m.active_backend||'Lease issued'): 'Idle'],['GPU execution',m.gpu_dispatch?'Dispatch observed at last sample':'No active dispatch reported'],
-      ['HTP research',known&&acceptance?'DSP execution verified in comparative replay; automatic dispatch idle':'Probe only'],
+      ['HTP research',known&&acceptance?'DSP execution verified in comparative replay; experimental dispatch tracked below':'Device report only'],
       ['Last accepted backend',latest?.backend],['Frameworks',known?'OpenGL ES / QNN / '+(w.accelerators?.split(';')[0]||'NNAPI'):w.accelerators?.split(';')[0]],
-      ['Assignment',work?.question],['Assigned rows',work?.batch_rows?count(work.batch_rows):missing],
+      ['Assignment',w.current_job?.purpose||work?.question],
+      ['Progress',w.current_job?.progress_total?(count(w.current_job.checkpoint)+' / '+count(w.current_job.progress_total)):missing],
+      ['Next eligible workload',w.next_eligible?.purpose||w.next_eligible?.campaign],
+      ['Next when available',w.next_when_available?.purpose||w.next_when_available?.campaign],
+      ['Idle or policy reason',w.idle_reason],['Assigned rows',work?.batch_rows?count(work.batch_rows):missing],
+      ['GPU utilization',unit(m.gpu_utilization_pct,'%',0)],['NPU utilization',unit(m.npu_utilization_pct,'%',0)],
+      ['Last certified result',when(w.last_successful_result?.at)],
+      ['Contribution',Number.isFinite(w.last_successful_result?.paired_mae_gain)
+        ?(w.last_successful_result.paired_mae_gain.toFixed(3)+' '+(w.last_successful_result.comparison_units||'')+' MAE improvement versus '+(w.last_successful_result.reference_baseline||'reference'))
+        :w.last_successful_result?.validation],
       ['Battery',unit(m.battery_pct,'%',0)],['Charge state',m.charging],['Battery temperature',unit(m.battery_f,'°F',1)],
       ['Net battery current',unit(m.current_ma,'mA',1)],['Net battery power',unit(m.power_w,'W',2)],
       ['App CPU · one core',unit(m.cpu_pct,'%',1)],['Available RAM',unit(m.ram_available_mib,'MiB',0)],['App memory',unit(m.pss_mib,'MiB',0)],
@@ -268,8 +284,12 @@ function renderWorkers(live,history){
   cards.push('<section class="panel"><header><div><div class="eyebrow">DESKTOP RESEARCH</div><h2>TITAN X</h2></div>'+badge(title(d.state))+
     '</header>'+facts([['Last bridge heartbeat',ago(d.seen)],['Worker timestamp',when(d.worker_seen)],['GPU',d.gpu],['Driver',d.driver],
       ['GPU utilization at sample',unit(d.gpu_utilization_pct,'%',0)],['Hardware snapshot',when(d.hardware_at)],['Last CUDA execution',when(d.last_cuda_at)],
-      ['Worker reason',d.reason]])+'</section>');
-  replace('workers-live',cards.join(''));
+      ['CPU utilization at sample',unit(d.cpu_pct,'%',0)],
+      ['Current job',d.current_job?.objective||d.current_job?.kind],
+      ['Progress',d.current_job?.total?(count(d.current_job.done)+' / '+count(d.current_job.total)):missing],
+      ['Next eligible workload',d.next_eligible?.objective||d.next_eligible?.kind],
+      ['Last successful result',when(d.last_successful_result)],['Worker reason',d.reason]])+'</section>');
+  replace('workers-live',cards.join('')+genesisNeuralPanel(live.genesis_neural));
   if(history){
     const choices=Object.keys(history.devices);
     if(!choices.includes(state.worker)) state.worker=choices[0]||'';
@@ -440,6 +460,8 @@ function matchedRows(job,receipt,family){
 }
 function renderModels(s){
   if(!s)return;
+  if(!$('genesis-neural-models')){const panel=document.createElement('div');panel.id='genesis-neural-models';$('model-comparison').before(panel);}
+  replace('genesis-neural-models',genesisNeuralPanel(s.genesis_neural,true));
   const candidates=s.records.filter(r=>r.receipt.metrics?.calibration && r.job.state==='finished');
   const familyValues=[...new Set(candidates.flatMap(r=>Object.keys(r.receipt.families||{})))].sort();
   const labels={
@@ -763,7 +785,12 @@ function renderDesktop(data,live){
   const limitations=Object.entries(plan).filter(([,v])=>v && Number.isFinite(v.observed_mean_contrast) &&
     v.observed_mean_contrast<v.minimum_contrast).map(([name,v])=>
     title(name)+' contrast '+num(v.observed_mean_contrast,3)+' below '+num(v.minimum_contrast,3));
-  const planning=limitations.length?'<p>'+esc(limitations.join(' · '))+'</p>':'';
+  const comparisons=Object.values(data.paired_comparisons||{}).flatMap(x=>
+    Object.entries(x.median_mae_change_f||{}).map(([hours,change])=>
+      [hours+' h',num(change,3),count(x.matched_configurations),count(x.evaluation_days)]));
+  const planning=(limitations.length?'<p>'+esc(limitations.join(' · '))+'</p>':'')+
+    (comparisons.length?table(['Horizon','8 vs 6 training days · MAE change °F','Matched configurations',
+      'Evaluation days'],comparisons):'');
   replace('discovery-campaigns',planning+data.arms.map(a=>{
     const items=Object.values(a.jobs);
     const label=title(a.key)+' · '+title(a.status);
@@ -906,3 +933,7 @@ function renderNativeResearch(data){
       [['mae','Fit MAE °F']],{time:false,join:true,label:'Parked cooldown objective over the rate grid',axisPrecision:3})+
     '<p class="caption">The rate range uses a 0.10 °F training-loss tolerance. It is an identifiability diagnostic, with no prospective confidence claim.</p>');
 }
+
+
+// Portable navigation from the current EDGE host.
+document.querySelectorAll('a[href^="http://127.0.0.1:8766/"]').forEach(a => { const u = new URL(a.href); u.hostname = location.hostname; a.href = u.href; });

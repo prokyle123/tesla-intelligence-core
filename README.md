@@ -1,78 +1,95 @@
 <div align="center">
 
-# Tesla Intelligence Core
+# G H O S T
+### TESLA INTELLIGENCE CORE
 
-### Local Tesla forecasting, Winter Readiness, and a distributed scientific research lab
+**Predict the vehicle. Investigate the physics. Verify the evidence.**
 
-**[V2.0.0 Preview 6 · GHOST V10](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.6)**
+Local-first vehicle intelligence • Distributed scientific computing • Continuous thermal research
 
-A Raspberry Pi owns your vehicle history, forecasts, and evidence. An optional desktop GPU and Android phone investigate where those forecasts can improve. The phone and Wear OS watch bring the same Core data with you.
+[![Signed Core](https://img.shields.io/badge/CORE-0.8.28.5-20bfa9?style=for-the-badge)](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/ghost-core-v0.8.28.5)
+[![Research candidate](https://img.shields.io/badge/RESEARCH-V2_PREVIEW_7-7c63df?style=for-the-badge)](docs/V2_PREVIEW_7_RELEASE.md)
+[![License](https://img.shields.io/badge/LICENSE-MIT-334155?style=for-the-badge)](LICENSE)
 
-[Install GHOST](#install-ghost-core-08285) · [Preview install](#one-command-install) · [See it running](#screens-from-the-running-system) · [Phone and watch](#phone-and-watch) · [How it works](#architecture) · [Download the preview](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.6)
+[Install GHOST](#install-ghost-core-08285) · [Explore the platform](#intelligence-in-action) · [Research architecture](#architecture) · [Mobile and Wear OS](#phone-and-watch) · [Manuals](#documentation-and-releases)
 
-[![GHOST V10 preview](https://img.shields.io/badge/preview-v2.0.0--preview.6-845ef7)](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.6)
-[![Stable release](https://img.shields.io/github/v/release/prokyle123/tesla-intelligence-core)](https://github.com/prokyle123/tesla-intelligence-core/releases)
+![Raspberry Pi](https://img.shields.io/badge/Raspberry_Pi-Core-163b49?logo=raspberrypi)
+![NVIDIA CUDA](https://img.shields.io/badge/NVIDIA-CUDA-163b49?logo=nvidia)
+![Qualcomm HTP](https://img.shields.io/badge/Qualcomm-Hexagon_HTP-163b49)
+![Android](https://img.shields.io/badge/Android-Companion-163b49?logo=android)
+![Wear OS](https://img.shields.io/badge/Wear_OS-Tiles-163b49)
 [![Smoke tests](https://github.com/prokyle123/tesla-intelligence-core/actions/workflows/smoke.yml/badge.svg)](https://github.com/prokyle123/tesla-intelligence-core/actions/workflows/smoke.yml)
-[![MIT license](https://img.shields.io/badge/license-MIT-32b88a)](LICENSE)
-![Raspberry Pi](https://img.shields.io/badge/Raspberry_Pi-reference_host-c51a4a?logo=raspberrypi)
-![NVIDIA CUDA](https://img.shields.io/badge/NVIDIA-CUDA-76b900?logo=nvidia)
-![Android](https://img.shields.io/badge/Android-companion-3ddc84?logo=android)
-![Wear OS](https://img.shields.io/badge/Wear_OS-watch-4285f4)
 
-![Python](https://img.shields.io/badge/Python-core-3776ab?logo=python&logoColor=white)
-![Kotlin](https://img.shields.io/badge/Kotlin-mobile-7f52ff?logo=kotlin)
-![Web](https://img.shields.io/badge/JavaScript_%2F_HTML_%2F_CSS-web-f7df1e)
-![SQLite](https://img.shields.io/badge/SQLite-local_history-003b57?logo=sqlite)
-![Bash](https://img.shields.io/badge/Bash-guided_install-4eaa25?logo=gnubash)
-![systemd](https://img.shields.io/badge/systemd-services_and_timers-5865f2)
+![Winter Readiness on the reference Pi](docs/images/v10/winter-readiness.webp)
+
+*Winter Readiness — deployed reference-system capture; not a promise of identical results on every installation.*
 
 </div>
 
-## GHOST Intelligence — December reference-system update
+---
 
-> The newest reference deployment includes continuous thermal recovery and expanded distributed research. These additions are under consolidated release review; the published installers above and below retain their existing versions.
+GHOST is a local Tesla forecasting platform and experimental scientific laboratory. A Raspberry Pi owns the telemetry, production forecasts and evidence. Optional desktop GPUs and mobile accelerators explore better predictive methods. Android and Wear OS bring the same intelligence with you.
 
-| **Predict** | **Investigate** | **Verify** |
+| **01 / PREDICT** | **02 / DISCOVER** | **03 / VERIFY** |
 | :--- | :--- | :--- |
-| Local Winter Readiness, temperature trajectories and departure context | Pi-coordinated GPU and phone neural experiments | Independent numerical receipts, chronological evidence and shadow comparisons |
+| Battery and cabin thermal context, charging behavior and departure readiness | Physics-based digital twins, neural inference and distributed candidate search | Independent numerical receipts, chronological testing and prospective shadow forecasts |
 
-### From telemetry to scientific discovery
+## Intelligence in action
 
-```mermaid
-flowchart LR
-    A["Measured vehicle history"] --> B["Pi production forecast"]
-    A --> C["GENESIS research planner"]
-    C --> D["Desktop CUDA"]
-    C --> E["Phone CPU / GPU / HTP"]
-    D --> F["Pi numerical verification"]
-    E --> F
-    F --> G["Scientific memory"]
-    G --> C
-    G --> H["Independent shadow evaluation"]
-    H --> I["Separate authorized promotion"]
-```
+### 01 · Winter intelligence and thermal forecasting
 
-**New reference-deployment work:** qualified immediate parked forecasting after driving, measured thermal recovery, bounded neural candidate expansion, matched desktop cohort exploration, capability-aware dispatch and continued scientific memory. Independent evidence requirements remain in place; no automatic promotion of new research candidates is enabled. The Pi remains the authoritative standalone Core.
+| Forecast trajectory | Departure readiness |
+| :---: | :---: |
+| ![Neural forecasting interface](docs/images/v2-candidate/neural-forecasting.webp) | ![Departure readiness interface](docs/images/v2-candidate/departure-readiness.webp) |
 
-### Engineering scale
+See current pack temperature, predicted thermal trajectories, charging response, and readiness context. The December candidate adds qualified parked recovery after driving rather than imposing a blanket one-hour forecast hold. Missing or unsupported measurements can still make a forecast unavailable.
 
-| Measured review snapshot | Count |
-| --- | ---: |
-| Collected live Pi, GENESIS and mobile source-extension files | 342 |
-| Physical source lines (including blanks/comments) | 137,076 |
-| Nonblank source lines | 123,119 |
-| Python files passing syntax parsing | 235 |
-| Reviewed file checksums matching | 967 / 967 |
+### 02 · Computational research and thermal digital twins
 
-These counts are from the December 7 private reference-source review, excluding previous release staging and tooling. They are not unique authored logical lines; staged variants and embedded markup may inflate the count. Syntax and checksum checks are not a clean-install certification.
+| TITAN X research | Ensemble and parameter investigation |
+| :---: | :---: |
+| ![Native desktop research dashboard](docs/images/v10/titan-research.webp) | ![Ensemble inversion research dashboard](docs/images/v2-candidate/ensemble-inversion.webp) |
 
-### Updated manuals
+Physical thermal networks, historical replay, candidate ensembles and native CUDA workloads investigate battery behavior. The December source includes expanded matched development cohorts and thermal digital-twin research. The portable desktop worker and advanced native research components have separate setup requirements.
 
-| [User and operator manual](docs/GHOST_V2_USER_MANUAL.md) | [Developer and scientific reference](docs/GHOST_V2_DEVELOPER_MANUAL.md) |
-| --- | --- |
-| Installation walkthrough, daily use, research, phone/watch, privacy and troubleshooting | Source statistics, algorithms, scheduler architecture, accelerator evidence, validation and release gates |
+### 03 · Distributed EDGE intelligence
 
-The consolidated V2 stable installer is pending independent clean-install, upgrade, rollback and hardware acceptance. Continue using the existing published Core or explicitly labeled preview until those checks pass.
+| Distributed worker network | Accelerator evidence |
+| :---: | :---: |
+| ![EDGE worker network](docs/images/v10/edge-network.webp) | ![Recorded accelerator evidence](docs/images/v10/edge-accelerators.webp) |
+
+The Pi dispatches compatible work to enrolled workers and verifies returned results. Supported phone research paths include ARM CPU, Adreno GPU and Qualcomm Hexagon HTP inference. Dispatch is bounded by power, thermal, capability and evidence policies.
+
+### 04 · GENESIS and scientific governance
+
+| Research opportunities | Independent validation |
+| :---: | :---: |
+| ![Cross-domain research opportunity registry](docs/images/v10/intelligence-opportunities.webp) | ![Validation and evidence dashboard](docs/images/v2-candidate/validation.webp) |
+
+GENESIS adds scientific memory, prospective evaluation and autonomous follow-up investigations in the reference system. Candidate search is not automatic production promotion. The December candidate includes GENESIS source; full portable service activation is not yet qualified.
+
+### 05 · Intelligence on your phone and watch
+
+<p align="center">
+  <img src="docs/images/v10/phone-companion.webp" width="240" alt="Android companion">
+  <img src="docs/images/v10/phone-compute.webp" width="240" alt="Mobile compute intelligence">
+  <img src="docs/images/v10/wear-readiness.webp" width="210" alt="Wear OS readiness emulator">
+</p>
+
+Live synchronized snapshots, forecast accuracy tracking, background bridge, compute evidence, and supported alerts and voice features. The watch capture is from an emulator. Other images are existing reviewed reference or candidate captures; they do not depict newly tested Preview 7 hardware.
+
+[Full screenshot gallery](docs/SCREENSHOTS.md) · [Mobile setup](docs/GHOST_V10.md#android-and-wear-os) · [Research candidate notes](docs/V2_PREVIEW_7_RELEASE.md)
+
+---
+
+## Choose your installation
+
+| **Signed Core 0.8.28.5** | **V2.0.0 Preview 6** | **V2.0.0 Preview 7 candidate** |
+| :--- | :--- | :--- |
+| Published signed Core installer | Published development release with V10 research and mobile integration | December source and package candidate; independent installation acceptance outstanding |
+| [Install stable Core](#install-ghost-core-08285) | [Install published preview](#one-command-install) | [Read candidate notes](docs/V2_PREVIEW_7_RELEASE.md) |
+
+Use the signed Core for the supported standalone path. The research previews are experimental. Do not use the December candidate to upgrade a working founder deployment. Existing signed phone/watch binaries remain on Preview 6; December mobile source is newer but not yet independently built and signed.
 
 ## Install GHOST Core 0.8.28.5
 
@@ -99,9 +116,15 @@ Ed25519 key fingerprint (SHA-256 of DER), `0258b257c495cbcd30abb0212af9de343f879
 </details>
 
 
-![Live Winter Readiness dashboard running on the reference Pi](docs/images/v10/winter-readiness.webp)
-
 ## One-command install
+
+**December Preview 7 (prerelease):** use this command on a separate supported clean host once [Preview 7 downloads](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.7) are public. Do not use this candidate to upgrade a running production installation.
+
+```bash
+d=$(mktemp -d) && curl -q -fsSL --proto '=https' --proto-redir '=https' https://github.com/prokyle123/tesla-intelligence-core/releases/download/v2.0.0-preview.7/install-ghost.sh -o "$d/install-ghost.sh" && bash "$d/install-ghost.sh"
+```
+
+**Previously published Preview 6:**
 
 On a **64-bit Debian or Raspberry Pi OS systemd host**, open an interactive terminal from a sudo-enabled account. Have a read-only Tessie token or access to a TeslaMate MQTT broker ready.
 
@@ -133,20 +156,6 @@ After an overnight cold soak, a plugged-in Tesla can still have a cold battery a
 | **Wear OS** | Read recent readiness, charging, and forecast information on the watch, with tile and compatible voice features. |
 
 The Core continues collecting telemetry, forecasting, and serving dashboards when the desktop, phone, or watch is offline. Missing measurements and insufficient history can leave a forecast or readiness score unavailable.
-
-## Screens from the running system
-
-These web and phone captures show the deployed reference system. Identifying details have been masked. Watch captures are labeled separately in the [gallery](docs/SCREENSHOTS.md).
-
-| TITAN Research Lab | EDGE Research Lab |
-| --- | --- |
-| ![TITAN research dashboard showing desktop research activity](docs/images/v10/titan-research.webp) | ![EDGE research coordinator showing the distributed worker network](docs/images/v10/edge-network.webp) |
-| Native thermal jobs, compute receipts, and verification on the Pi | Research queues, workers, telemetry, and scientific governance |
-
-| Accelerator evidence | Cross-domain planning |
-| --- | --- |
-| ![EDGE accelerator case and throughput table](docs/images/v10/edge-accelerators.webp) | ![V10 research opportunity registry and compute-time backlog](docs/images/v10/intelligence-opportunities.webp) |
-| Physical Adreno and Hexagon execution, accuracy, and cache measurements | Forecast-model cohorts, supported domains, and the reason a study is waiting |
 
 ## Architecture
 
@@ -217,12 +226,6 @@ The reference V10 run produced **13 verified cross-domain assignments**, **14 na
 
 ## Phone and watch
 
-<p align="center">
-  <img src="docs/images/v10/phone-companion.webp" width="250" alt="GHOST V10 Android companion connected to the reference Core">
-  <img src="docs/images/v10/phone-compute.webp" width="250" alt="GHOST V10 Android Compute Intelligence dashboard">
-  <img src="docs/images/v10/wear-readiness.webp" width="230" alt="GHOST readiness app running on a Wear OS emulator">
-</p>
-
 | App | Installation and day-to-day use |
 | --- | --- |
 | **GHOST Companion 0.9.7** | Install the phone APK, open Connection settings, and enter your Core's base URL. Sync publishes readiness data to Wear OS and can run periodically or in continuous bridge mode. |
@@ -258,10 +261,24 @@ Winter Readiness exposes advisory events and forecast context. Supported browser
 
 The preview ships the portable Core installer, desktop worker package, and the V10 research and mobile sources. The portable install starts the Core by itself. V10 EDGE setup is opt-in. The native TITAN sources are included as advanced research components, separate from the standard worker's setup.
 
+## Engineering scale
+
+| December 7 reference source review | Count |
+| --- | ---: |
+| Collected live Pi, GENESIS and mobile source-extension files | 342 |
+| Physical source lines | 137,076 |
+| Nonblank source lines | 123,119 |
+| Python files passing syntax parsing | 235 |
+| Recorded file checksums matching | 967 / 967 |
+
+Counts exclude prior release staging and tooling but include comments, embedded markup and possible staged variants; not unique authored logical lines or portable-package totals. See the developer manual for methodology.
+
 ## Documentation and releases
 
 | Topic | Start here |
 | --- | --- |
+| Updated manuals | [User and operator guide](docs/GHOST_V2_USER_MANUAL.md) · [Developer and scientific reference](docs/GHOST_V2_DEVELOPER_MANUAL.md) |
+| December research candidate | [Preview 7 release notes](docs/V2_PREVIEW_7_RELEASE.md) |
 | V10 setup and evidence | [V10 operator guide](docs/GHOST_V10.md) · [Preview 6 release notes](docs/V2_PREVIEW_6_RELEASE.md) |
 | Core installation and private access | [Install](docs/INSTALL.md) · [Configuration](docs/CONFIGURATION.md) · [Remote access](docs/REMOTE_ACCESS.md) |
 | Design and capabilities | [Architecture](docs/ARCHITECTURE.md) · [Feature matrix](docs/FEATURE_MATRIX.md) · [Screenshot gallery](docs/SCREENSHOTS.md) |
@@ -269,4 +286,4 @@ The preview ships the portable Core installer, desktop worker package, and the V
 | Support and security | [Troubleshooting](docs/TROUBLESHOOTING.md) · [FAQ](docs/FAQ.md) · [Security](SECURITY.md) · [Third-party notices](docs/THIRD_PARTY_NOTICES.md) |
 | Development | [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [All releases](https://github.com/prokyle123/tesla-intelligence-core/releases) |
 
-The **v1.0.0** line remains the stable release. **V2 Preview 6** is the newest public development release. Vehicle telemetry coverage and eligible research opportunities vary by installation. Tesla Intelligence Core is an independent project, distributed under the [MIT license](LICENSE).
+The **v1.0.0** line remains the stable release. **V2 Preview 7** is the December research candidate; Preview 6 remains the previously published development installer. Vehicle telemetry coverage and eligible research opportunities vary by installation. Tesla Intelligence Core is an independent project, distributed under the [MIT license](LICENSE).

@@ -52,6 +52,7 @@ object Snapshot {
         put("departureProbability", dep.number("probability")); put("tripMiles", dep.child("routine").number("distance_mi"))
         put("preconditionMinutes", dep.number("precondition_minutes"))
         put("rateWindow", w.child("live_warmup").number("rate_window_min"))
+        put("observedThermalState", w.text("observed_thermal_state"))
         put("thermalTarget", w.child("thermal").number("target_pack_f"))
         val rawForecast = w.optJSONArray("hourly_pack_forecast")
         val rows = (0 until (rawForecast?.length() ?: 0)).mapNotNull { rawForecast?.optJSONObject(it) }

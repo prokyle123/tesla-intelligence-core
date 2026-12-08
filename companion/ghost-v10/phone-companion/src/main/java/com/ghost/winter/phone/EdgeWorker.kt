@@ -63,9 +63,17 @@ internal class EdgeRunner(private val context: Context) {
     private var retry = 0L
     private var heartbeat = 0L
     private val telemetry by lazy { ComputeTelemetry.get(context) }
+    private var historyRecovered = false
 
     fun tick(): Long = synchronized(lock) {
         if (!EdgePreferences.active(context)) return 30_000
+        if (!historyRecovered) {
+            historyRecovered = true
+            runCatching {
+                val recent = JSONArray(prefs.getString("history", "[]"))
+                for (i in 0 until recent.length()) telemetry.record(recent.getJSONObject(i))
+            }
+        }
         if (Build.VERSION.SDK_INT < 29 || "arm64-v8a" !in Build.SUPPORTED_ABIS) {
             return status("Mobile research requires Android 10 or later on ARM64", 30_000)
         }
@@ -280,7 +288,18 @@ internal class EdgeRunner(private val context: Context) {
             val weights=EdgeAcceleratorBenchmark.parseWeights(model.getJSONArray("weights"))
             val calibrated=telemetry.getRecord("edge-v9-calibration")
                 ?.takeIf { System.currentTimeMillis()-it.optLong("at") in 0..604_800_000L }
-            val (replay,reason,compute)=EdgeAcceleratorBenchmark.dispatch(rows,weights,tier>=3,
+            val genesis = model.optJSONObject("genesis")?.optString("policy") == GenesisHtpClient.POLICY
+            val guard = {
+                check(EdgePreferences.active(context) && !Thread.currentThread().isInterrupted &&
+                    decide(SystemClock.elapsedRealtime()).tier>=3 && edgePower(context).plugged)
+            }
+            val npu = if (genesis && tier>=3 && edgePower(context).plugged &&
+                File(context.filesDir,"genesis-htp-enabled").isFile) {
+                telemetry.work = telemetry.work?.copy(backend="Qualcomm HTP",phase="Experimental neural replay")
+                GenesisHtpClient.evaluate(context,rows,weights,guard)
+            } else null
+            check(EdgePreferences.active(context) && !Thread.currentThread().isInterrupted && decide(SystemClock.elapsedRealtime()).tier>0)
+            val (replay,reason,compute)=npu ?: EdgeAcceleratorBenchmark.dispatch(rows,weights,tier>=3,
                 calibrated?.optJSONArray("batches")) {
                 check(EdgePreferences.active(context) && decide(SystemClock.elapsedRealtime()).tier>=3)
             }
@@ -302,7 +321,8 @@ internal class EdgeRunner(private val context: Context) {
             prefs.edit().putString("progress", "${rows.size} replayed visits").apply()
             complete = true
         }
-        val duration = SystemClock.elapsedRealtimeNanos() - start + job.optLong("nanos")
+        val checkpointNs = SystemClock.elapsedRealtimeNanos() - start
+        val duration = checkpointNs + job.optLong("nanos")
         job.put("nanos", duration)
         if (complete) {
             result.put("duration_ms", (duration / 1_000_000).coerceAtLeast(1)).put("compute_ns", duration).put("backend", backend)
@@ -314,11 +334,13 @@ internal class EdgeRunner(private val context: Context) {
         }
         prefs.edit().putString("backend", backend).apply()
         save(job)
+        // Local telemetry only; no changes to results, leases, or the Pi protocol.
+        runCatching { telemetry.checkpoint("${job.getString("job")}:$duration", System.currentTimeMillis(), checkpointNs) }
     }
 
     private fun accept(receipt: JSONObject) {
         runCatching {
-            telemetry.record(receipt)
+            telemetry.record(receipt, localResult = load()?.optJSONObject("result"))
             val study = load()?.optJSONObject("study")
             if (study?.optString("kind") == "replay") telemetry.putRecord("benchmark-spec", study)
         }
@@ -372,6 +394,7 @@ internal class EdgeRunner(private val context: Context) {
         val evidence = JSONObject().put("dataset", study.optString("dataset")).put("model", EdgeModel.VERSION)
         val batches = JSONArray()
         val startTemp = edgePower(context).fahrenheit
+        val benchmarkStart = SystemClock.elapsedRealtimeNanos()
         runCatching {
             val raw = study.getJSONArray("rows")
             val rows = Array(raw.length()) { raw.getJSONArray(it).doubles(4) }
@@ -382,6 +405,7 @@ internal class EdgeRunner(private val context: Context) {
                 EdgeInference.evaluate(rows, weights, true, batchSize).benchmark?.let { batches.put(it) }
             }
         }
+        if (batches.length()>0) runCatching { store.checkpoint("benchmark:${System.currentTimeMillis()}",System.currentTimeMillis(),SystemClock.elapsedRealtimeNanos()-benchmarkStart) }
         finish(if (batches.length() == 3) "256, 1024 and 8192 replay rows benchmarked" else "Benchmark stopped or backend unavailable",
             evidence.put("batches", batches).put("startF", startTemp).put("endF", edgePower(context).fahrenheit))
     }

@@ -2,7 +2,7 @@
 set +x
 set -Eeuo pipefail
 
-VERSION="2.0.0-preview.6"
+VERSION="2.0.0-preview.7"
 umask 077
 REPO_URL="${GHOST_REPO_URL:-https://github.com/prokyle123/tesla-intelligence-core.git}"
 INSTALL_DIR="/opt/ghost-tesla-ai"
@@ -314,7 +314,7 @@ $SUDO cp -a "$ROOT/ghost_tesla_ai" "$INSTALL_DIR/"
 $SUDO cp -a "$ROOT/web" "$INSTALL_DIR/"
 $SUDO cp -a "$ROOT/systemd" "$INSTALL_DIR/"
 $SUDO cp -a "$ROOT/release-sidecars" "$INSTALL_DIR/"
-$SUDO cp -a "$ROOT/optional-intelligence" "$ROOT/research-worker" "$ROOT/scripts" "$INSTALL_DIR/"
+$SUDO cp -a "$ROOT/optional-intelligence" "$ROOT/research-worker" "$ROOT/scripts" "$ROOT/genesis" "$INSTALL_DIR/"
 $SUDO cp "$ROOT/VERSION" "$ROOT/requirements.txt" "$ROOT/requirements-starlink.txt" "$ROOT/update.sh" "$ROOT/uninstall.sh" "$INSTALL_DIR/"
 
 if [[ ! -x "$INSTALL_DIR/venv/bin/python" ]]; then

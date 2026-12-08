@@ -52,6 +52,11 @@ def main() -> int:
         for lineno, line in enumerate(lines, 1):
             for label, regex in PATTERNS:
                 for match in regex.finditer(line):
+                    # The canonical shared CGNAT CIDR is a network range, not a device.
+                    if (label == "Tailnet IPv4 device address"
+                            and match.group(0) == str(100) + ".64.0.0"
+                            and re.match(r"/10(?![0-9])", line[match.end():])):
+                        continue
                     if label == "Tailnet IPv4 device address" and match.group(0) in PUBLIC_INFRA_ADDRESSES:
                         continue
                     if label == "Tailnet device hostname" and match.group(0).lower() in PUBLIC_EXAMPLE_HOSTNAMES:

@@ -36,6 +36,7 @@ public final class EdgeQnnProbe extends Instrumentation {
     @Override public void onStart() {
         Bundle report = new Bundle();
         if (v9 != null) {
+            long genesisDiagnosticStart = SystemClock.elapsedRealtimeNanos();
             try {
                 requireComputeAllowed();
                 JSONObject inputs = new JSONObject(new String(java.nio.file.Files.readAllBytes(
@@ -49,11 +50,88 @@ public final class EdgeQnnProbe extends Instrumentation {
                     return kotlin.Unit.INSTANCE;
                 };
                 JSONArray results;
-                if (v9.equals("research")) {
+                if (v9.equals("diagnostic")) {
+    results = new JSONArray();
+
+    double[] reference =
+        EdgeAcceleratorBenchmark.INSTANCE.cpu(rows, weights);
+
+    for (int shape : new int[]{256,1024,4096,16384}) {
+        guard.invoke();
+
+        if (rows.length > shape) continue;
+
+        JSONObject diagnostic = new JSONObject()
+            .put("shape", shape)
+            .put("rows", rows.length)
+            .put("source", model.getString("source"))
+            .put("horizon", model.getString("horizon"));
+
+        JSONArray cpuValues = new JSONArray();
+        for (double value : reference) {
+            cpuValues.put(value);
+        }
+        diagnostic.put("cpu_reference", cpuValues);
+
+        try (EdgeHtpSession session =
+                new EdgeHtpSession(getTargetContext())) {
+
+            HtpSessionResult execution =
+                session.execute(rows, weights, shape, guard);
+
+            double[] predicted =
+                execution.getBatch().getPredicted();
+
+            double gap =
+                EdgeAcceleratorBenchmark.INSTANCE.gap(
+                    reference, predicted);
+
+            JSONArray outputs = new JSONArray();
+
+            for (double value : predicted) {
+                outputs.put(Double.isFinite(value)
+                    ? (Object) value : JSONObject.NULL);
+            }
+
+            diagnostic
+                .put("htp_predictions", outputs)
+                .put("maximum_gap_f",
+                    Double.isFinite(gap)
+                        ? (Object) gap : JSONObject.NULL)
+                .put("tolerance_f", 0.0005)
+                .put("numerical_pass",
+                    Double.isFinite(gap) && gap <= 0.0005);
+
+        } catch (Exception failure) {
+            diagnostic.put("error", failure.toString());
+            diagnostic.put("stack",
+                android.util.Log.getStackTraceString(failure));
+        }
+
+        android.util.Log.i(
+            "GhostGenesisPrecision",
+            diagnostic.toString());
+
+        results.put(diagnostic);
+    }
+
+    report.putString("stream", results.toString() + "\n");
+
+} else if (v9.equals("research")) {
                     results=EdgeAcceleratorBenchmark.INSTANCE.research(getTargetContext(),inputs.getJSONArray("cases"),guard);
                     java.nio.file.Files.write(new File(getTargetContext().getFilesDir(),"edge-v9-receipt.json").toPath(),
                         results.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
                     report.putInt("measured_cases",results.length());
+                } else if (v9.equals("routing")) {
+                    results = genesisRouting(
+                        inputs.getJSONArray("cases"), guard);
+                    report.putString("stream",
+                        results.toString() + "\n");
+                } else if (v9.equals("session")) {
+                    results = EdgeHtpSessionProbe.INSTANCE.run(
+                        getTargetContext(), rows, weights, guard);
+                    report.putString("stream",
+                        results.toString() + "\n");
                 } else if (v9.equals("cache")) {
                     results=EdgeAcceleratorBenchmark.INSTANCE.cacheProbe(getTargetContext(),rows,weights,guard);
                     report.putString("stream",results.toString()+"\n");
@@ -63,6 +141,11 @@ public final class EdgeQnnProbe extends Instrumentation {
                         new JSONObject().put("batches",results).put("at",System.currentTimeMillis()));
                     report.putString("stream",results.toString()+"\n");
                 }
+                try {
+                    ComputeTelemetry.Companion.get(getTargetContext()).checkpoint(
+                        "diagnostic:"+java.util.UUID.randomUUID(),System.currentTimeMillis(),
+                        SystemClock.elapsedRealtimeNanos()-genesisDiagnosticStart);
+                } catch (Exception ignored) { }
                 finish(Activity.RESULT_OK,report);
             } catch (Throwable failure) {
                 report.putString("stream",failure.toString()+"\n");
@@ -217,5 +300,198 @@ public final class EdgeQnnProbe extends Instrumentation {
         } else {
             throw new IllegalArgumentException("unknown checkpoint stage");
         }
+    }
+
+    private JSONArray genesisRouting(
+        JSONArray cases,
+        kotlin.jvm.functions.Function0<kotlin.Unit> guard
+    ) throws Exception {
+
+        JSONArray results = new JSONArray();
+
+        String runId =
+            java.util.UUID.randomUUID().toString();
+
+        android.util.Log.i(
+            "GhostGenesisRoute",
+            runId + " BEGIN"
+        );
+
+        for (int index = 0;
+             index < cases.length();
+             index++) {
+
+            guard.invoke();
+
+            JSONObject item = cases.getJSONObject(index);
+
+            double[][] rows =
+                EdgeAcceleratorBenchmark.INSTANCE.parseRows(
+                    item.getJSONArray("rows"));
+
+            double[] weights =
+                EdgeAcceleratorBenchmark.INSTANCE.parseWeights(
+                    item.getJSONArray("weights"));
+
+            int shape =
+                rows.length <= 256 ? 256 :
+                rows.length <= 1024 ? 1024 :
+                rows.length <= 4096 ? 4096 : 16384;
+
+            if (rows.length > shape) {
+                throw new IllegalArgumentException(
+                    "Research case exceeds graph capacity");
+            }
+
+            double[] reference =
+                EdgeAcceleratorBenchmark.INSTANCE.cpu(
+                    rows, weights);
+
+            long[] cpuTimes = new long[5];
+
+            for (int trial = 0; trial < 5; trial++) {
+
+                long started =
+                    SystemClock.elapsedRealtimeNanos();
+
+                guard.invoke();
+
+                double[] calculated =
+                    EdgeAcceleratorBenchmark.INSTANCE.cpu(
+                        rows, weights);
+
+                guard.invoke();
+
+                for (double value : calculated) {
+                    if (!Double.isFinite(value))
+                        throw new IllegalStateException(
+                            "Nonfinite CPU prediction");
+                }
+
+                cpuTimes[trial] =
+                    SystemClock.elapsedRealtimeNanos()
+                    - started;
+            }
+
+            java.util.Arrays.sort(cpuTimes);
+
+            long cpuMedian = cpuTimes[2];
+
+            long cold = 0;
+            long[] warm = new long[3];
+
+            double maximumGap = 0;
+
+            android.util.Log.i(
+                "GhostGenesisRoute",
+                runId + " CASE " + index + " BEGIN"
+            );
+
+            long cleanupStart = 0;
+
+            try (EdgeHtpSession session =
+                     new EdgeHtpSession(getTargetContext())) {
+
+                for (int trial = 0; trial < 4; trial++) {
+
+                    long started =
+                        SystemClock.elapsedRealtimeNanos();
+
+                    HtpSessionResult result =
+                        session.execute(
+                            rows, weights, shape, guard);
+
+                    double gap =
+                        EdgeAcceleratorBenchmark.INSTANCE.gap(
+                            reference,
+                            result.getBatch().getPredicted());
+
+                    if (!Double.isFinite(gap)
+                        || gap > 0.0005) {
+                        throw new IllegalStateException(
+                            "Accelerator parity failed");
+                    }
+
+                    if (result.getReused() != (trial > 0)) {
+                        throw new IllegalStateException(
+                            "Unexpected session reuse");
+                    }
+
+                    maximumGap =
+                        Math.max(maximumGap, gap);
+
+                    long elapsed =
+                        SystemClock.elapsedRealtimeNanos()
+                        - started;
+
+                    if (trial == 0) cold = elapsed;
+                    else warm[trial - 1] = elapsed;
+                }
+
+                cleanupStart =
+                    SystemClock.elapsedRealtimeNanos();
+            }
+
+            long cleanupNs =
+                SystemClock.elapsedRealtimeNanos()
+                - cleanupStart;
+
+            java.util.Arrays.sort(warm);
+
+            long warmMedian = warm[1];
+
+            // Use a 10 percent performance margin.
+            double cpuBudget = cpuMedian * 0.9;
+
+            Object breakEven = JSONObject.NULL;
+
+            if (warmMedian < cpuBudget) {
+
+                double required =
+                    (cold + cleanupNs - warmMedian)
+                    / (cpuBudget - warmMedian);
+
+                breakEven =
+                    Math.max(1L, (long)Math.ceil(required));
+            }
+
+            JSONObject receipt = new JSONObject()
+                .put("run_id", runId)
+                .put("source", item.getString("source"))
+                .put("rows", rows.length)
+                .put("shape", shape)
+                .put("cpu_median_ns", cpuMedian)
+                .put("htp_cold_verified_ns", cold)
+                .put("htp_warm_verified_ns", warmMedian)
+                .put("htp_cleanup_ns", cleanupNs)
+                .put("maximum_disagreement", maximumGap)
+                .put("break_even_batches", breakEven)
+                .put("single_batch_preference",
+                    cold + cleanupNs < cpuBudget
+                        ? "HTP_CANDIDATE" : "CPU")
+                .put("repeated_batch_preference",
+                    warmMedian < cpuBudget
+                        ? "HTP_CANDIDATE" : "CPU")
+                .put("automatic_routing_enabled", false);
+
+            results.put(receipt);
+
+            android.util.Log.i(
+                "GhostGenesisRoute",
+                receipt.toString()
+            );
+
+            android.util.Log.i(
+                "GhostGenesisRoute",
+                runId + " CASE " + index + " END"
+            );
+        }
+
+        android.util.Log.i(
+            "GhostGenesisRoute",
+            runId + " END"
+        );
+
+        return results;
     }
 }
