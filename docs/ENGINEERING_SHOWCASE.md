@@ -37,24 +37,40 @@ Reproduce the count with Python 3, Git, [cloc 2.04](https://github.com/AlDanial/
 ```bash
 gh api repos/prokyle123/tesla-intelligence-core/releases/480028448 > release.json
 python3 scripts/project_stats.py --ref v2.0.0-preview.8 --release-assets release.json > docs/ENGINEERING_STATS.json
-python3 scripts/render_engineering_scale.py docs/ENGINEERING_STATS.json docs/images/ghost-engineering-scale.svg
+python3 scripts/render_engineering_scale.py docs/ENGINEERING_STATS.json docs/images/ghost-engineering-scale.svg --panels
 ```
 
 Use `--cloc-script /path/to/cloc` to run an explicit version with Perl. The JSON snapshot contains the source commit, language counts and inventory output.
 
 ## Predictive and research implementations
 
-These seven reviewed families form a lower-bound inventory. Each row points to a concrete implementation. Multiple horizons, parameter sweeps, training runs and checkpoints do not add entries.
+This taxonomy groups the audited implementations by modeling approach. Each row points to a concrete implementation. Horizons, parameter sweeps, training runs and checkpoints do not add architectures. The worker portfolio contributes research candidates whose eligibility depends on their own evidence and deployment gates.
 
 | Family | Example in the source |
 | --- | --- |
 | Persistence and exponential response baselines | [Operational trajectory and parked retention](../ghost_tesla_ai/thermal_trajectory.py) |
 | Physical thermal networks | [One-, two- and three-state RC-style digital twins](../ghost_tesla_ai/thermal_twin.py) |
-| Regularized linear residuals | [Ridge fitting and robust reweighting](../genesis/model_discovery.py) |
-| Histogram gradient boosting | [scikit-learn backend](../ghost_tesla_ai/backends/sklearn_histgb.py) |
-| Feed-forward neural networks | [MLP backend](../ghost_tesla_ai/backends/sklearn_mlp.py) and [direct/residual thermal MLPs](../ghost_tesla_ai/thermal_twin.py) |
+| Regularized and robust residual regression | [GENESIS ridge and robust reweighting](../genesis/model_discovery.py), [EDGE ridge studies](../release-sidecars/edge-v10/intelligence_research.py), and [scikit-learn ridge, Huber and quantile regression](../research-worker/v5/numeric.py) |
+| Boosted regression trees | [Histogram gradient boosting backend](../ghost_tesla_ai/backends/sklearn_histgb.py) and [gradient boosting research candidate](../research-worker/v5/numeric.py) |
+| Bagged and randomized regression trees | [Random forest and Extra Trees research candidates](../research-worker/v5/numeric.py) |
+| Feed-forward neural networks | [Tabular Adam MLP challenger](../ghost_tesla_ai/backends/sklearn_mlp.py), [direct and residual L-BFGS thermal MLPs and fixed-width mobile replay](../ghost_tesla_ai/thermal_twin.py) |
 | Recurrent neural networks | [PyTorch GRU backend](../ghost_tesla_ai/backends/torch_gru.py) |
 | Weighted ensembles | [Nonnegative thermal ensemble weighting](../ghost_tesla_ai/thermal_twin.py) |
+
+### Model architecture and training
+
+| Implementation | Inputs, targets and fitting |
+| --- | --- |
+| [Multitask temporal GRU](../ghost_tesla_ai/backends/torch_gru.py) | Two default 64-unit GRU layers, layer normalization and a 48-unit SiLU head with dropout. [Training code](../ghost_tesla_ai/neural_v4.py) uses AdamW, Smooth L1 loss, gradient clipping, early stopping and a time-ordered validation split. It fits scalers on training data. Outputs are one- and three-hour SOC and pack temperature, plus one-hour cabin temperature. |
+| [Tabular tree forecasts](../ghost_tesla_ai/backends/sklearn_histgb.py) | scikit-learn histogram gradient boosting using battery, charger, thermal, calendar and vehicle-state inputs. The [specifications](../ghost_tesla_ai/features.py) include general SOC, cabin and pack targets and conditional cold-soak, Level 1 charging, preconditioning and parked forecasts. |
+| [Feed-forward challenger](../ghost_tesla_ai/neural_challenger.py) | scikit-learn `MLPRegressor` with 64 and 32 ReLU hidden units and Adam. Benchmarked on time-ordered tabular forecast data against existing baselines. |
+| [Thermal-tree and linear residual research](../research-worker/v5/numeric.py) | Fit corrections to observed pack-temperature increments. Ridge penalizes large coefficients, Huber down-weights large errors and quantile regression targets the conditional median. Tree candidates assess nonlinear splits and ensembles. Serialized tree topology and coefficients are validated before use. |
+| [Direct, residual and mobile thermal MLPs](../ghost_tesla_ai/thermal_twin.py) | The direct and residual branches use four hidden units with L-BFGS. The residual objective adjusts the physical forecast within bounds, with out-of-support features falling back to physics. A distinct six-unit, fixed-width FP32 mobile replay contract targets small-batch inference. |
+| [Native search and simulation](../research-worker/native-v10/native_search.py) | CPU and CUDA objective paths assess constrained thermal parameters and replay the selected candidates on held data. [Particle inference](../research-worker/native-v10/particle.py) evolves parameters and state, tracks effective sample size and resamples systematically. |
+
+The configured GRU input schema concatenates 53 tabular features, 24 neural context features, two departure features and sample age. The resulting 80 columns describe the declared new-artifact input contract. Older model artifacts can carry their own feature lists. Signal families cover SOC and usable energy, pack/ambient/cabin temperatures and trends, voltage and current, charging state and power, conditioning and vehicle activity, calendar history and freshness. See [feature construction](../ghost_tesla_ai/features.py) and [sequence construction](../ghost_tesla_ai/neural_v4.py).
+
+The [PyTorch MLP placeholder](../ghost_tesla_ai/backends/torch_mlp.py) is a reserved interface whose fit and predict methods raise errors. The trainable neural implementations above are the PyTorch GRU and scikit-learn MLP paths. Accelerator implementations have job-specific contracts. CPU and RTX CUDA can fit residuals, native CUDA runs thermal search and replay, Adreno uses OpenGL ES compute, and Hexagon HTP runs LiteRT/QNN inference. A GPU or NPU is optional for operational forecasts.
 
 ### Thermal simulation and uncertainty
 
