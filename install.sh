@@ -44,7 +44,7 @@ if [[ ! -d "$SCRIPT_DIR/ghost_tesla_ai" ]]; then
   TMP="$(mktemp -d)"
   trap 'rm -rf "$TMP"' EXIT
   echo "Downloading Tesla Intelligence Core..."
-  git clone --depth 1 --branch "${GHOST_REPO_REF:-v$VERSION}" "$REPO_URL" "$TMP/repo"
+  git clone --depth 1 --branch "${GHOST_REPO_REF:-v2.0.0-preview.8}" "$REPO_URL" "$TMP/repo"
   bash "$TMP/repo/install.sh" "$@"
   exit $?
 fi

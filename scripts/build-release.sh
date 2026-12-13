@@ -13,7 +13,7 @@ worker="ghost-tesla-worker-v$version"
 git archive --format=tar --prefix="$core/" HEAD |
   gzip -n -9 > "$out/$core.tar.gz"
 git archive --format=tar --prefix="$worker/" HEAD \
-  LICENSE VERSION docs/INSTALL.md docs/THIRD_PARTY_NOTICES.md \
+  LICENSE VERSION docs/INSTALL.md docs/GHOST_V10.md docs/THIRD_PARTY_NOTICES.md \
   research-worker scripts/pair_worker.sh |
   gzip -n -9 > "$out/$worker.tar.gz"
 

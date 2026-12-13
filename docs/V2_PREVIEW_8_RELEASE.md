@@ -6,6 +6,8 @@ The readiness score is an engineering index. It provides no vehicle safety certi
 
 The source includes the native Android and Wear OS companions, optional desktop research code, and the GENESIS and EDGE research implementations. The Pi owns local telemetry, forecasts and research evidence. Researchers can enroll workers separately. Mobile research requires a configured private network path and a compatible accelerator for HTP work.
 
+The Android and Wear OS APKs use matching debug certificates. Use a test device or emulator and consult the [mobile guide](GHOST_V10.md#android-and-wear-os) for signing compatibility. Physical ARM64 installer qualification, phone-to-watch delivery, the new mobile accelerator paths and the physical TITAN X campaign remain open. The Windows RTX build uses an independently acquired CUDA PyTorch wheel.
+
 Use Preview 8 on a separate test installation. The standalone release remains available for Raspberry Pi OS or Debian Trixie on ARM64. See [installation and recovery](INSTALL.md), [compatibility](COMPATIBILITY.md), and [wearable setup](WEAR_OS.md).
 
 ## Download integrity

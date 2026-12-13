@@ -138,6 +138,10 @@ Ed25519 key fingerprint (SHA-256 of DER), `0258b257c495cbcd30abb0212af9de343f879
 | Upgrade an existing installation or roll back | [Upgrade and recovery](docs/INSTALL.md) |
 | Inspect or download every release artifact | [Preview 8 release](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.8) |
 
+### HIVE research network
+
+HIVE participation is optional. The local Core owns telemetry and research history. A deployment can opt in to cohort reporting through a compatible HTTPS coordinator that enforces consent and aggregate reporting controls. [HIVE privacy and setup](docs/GHOST_V2_USER_MANUAL.md#7-privacy-and-hive).
+
 ## What it does
 
 After an overnight cold soak, a plugged-in Tesla can still have a cold battery and limited usable charging power. Tesla Intelligence Core combines observed pack temperature, charging input, weather, and learned departure context to answer a more useful question than “is it plugged in?” **What conditions should I expect when I leave, and how confident is the forecast?**

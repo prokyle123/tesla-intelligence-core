@@ -40,6 +40,20 @@ for _ in {1..20}; do
   if docker exec "$name" curl -fsS --max-time 2 "$release_url" -o /dev/null; then break; fi
   sleep 1
 done
+if [[ -e "$assets_parent/assets/SHA256SUMS.sig" ]]; then
+  docker exec "$name" bash -euc '
+    cd "$1"
+    mv SHA256SUMS.sig original-signature
+    trap "mv -f original-signature SHA256SUMS.sig" EXIT
+    printf "corrupt signature\n" > SHA256SUMS.sig
+    curl -fsS "$2" -o /tmp/ghost-test-bootstrap.sh
+    if bash /tmp/ghost-test-bootstrap.sh --noninteractive; then
+      echo "Installer accepted an invalid signature" >&2
+      exit 1
+    fi
+    test ! -e /opt/ghost-tesla-ai/VERSION
+  ' _ "/opt/release/prokyle123$release_path" "$release_url"
+fi
 if [[ "$source_mode" == tessie ]]; then
   docker exec "$name" bash -euc '
   cert=/usr/local/share/ca-certificates/tic-fixture.crt
