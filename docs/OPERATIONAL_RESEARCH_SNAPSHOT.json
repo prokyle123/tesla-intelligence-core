@@ -1,0 +1,18 @@
+{
+  "android_science": {
+    "capture_date": "2026-12-12",
+    "reporting_days": 30,
+    "pi_accepted_jobs": 7025,
+    "verified_inferences": 7383899,
+    "observed_backends": ["CPU", "GPU", "Qualcomm HTP / NPU"]
+  },
+  "pi_edge_history": {
+    "start_utc": "2026-11-13T03:53:12.253478+00:00",
+    "end_utc": "2026-12-13T03:53:12.253478+00:00",
+    "certified_ridge_candidate_fits": 678,
+    "created_edge_study_records": 11794,
+    "scored_shadow_issues": 29,
+    "submitted_rows_tagged_arm_cpu": 4591,
+    "submitted_rows_tagged_opengl_or_cuda": 292
+  }
+}

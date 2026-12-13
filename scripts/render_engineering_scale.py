@@ -2,6 +2,7 @@
 """Render the GHOST technical panels from the pinned source inventory."""
 
 import argparse
+from datetime import date
 from html import escape
 import json
 from pathlib import Path
@@ -182,11 +183,65 @@ def forecast_pipeline():
                  500, content)
 
 
+def operational_scale(inventory, operations):
+    phone = operations["android_science"]
+    pi = operations["pi_edge_history"]
+    capture = date.fromisoformat(phone["capture_date"])
+    capture_label = f"{capture:%B} {capture.day}, {capture.year}"
+    tests = inventory["inventory"]["python_test_declarations"] + inventory["inventory"]["jvm_test_annotations"]
+    content = text(28, 35, "GHOST / REFERENCE DEPLOYMENT", 13, CYAN, 750)
+    content += text(28, 70, "Operational Research & Compute Scale", 30, INK, 750)
+    content += text(28, 99, f'Android Science · {phone["reporting_days"]} days · {capture_label}', 17, MUTED, 600)
+
+    cards = (
+        (28, 344, phone["pi_accepted_jobs"], "PI-ACCEPTED RESEARCH JOBS", TEAL),
+        (390, 342, phone["verified_inferences"], "VERIFIED INFERENCES", CYAN),
+    )
+    for x, w, value, label, accent in cards:
+        content += rect(x, 122, w, 113, "#112d3c", "#3a6173", 12)
+        content += path(f"M{x + 16} 132h38", accent, 3)
+        content += text(x + 17, 192, f"{value:,}", 50, accent, 750)
+        content += text(x + 18, 219, label, 13, INK, 700)
+
+    content += text(28, 269, "PROCESSORS OBSERVED IN THE ANDROID REPORT", 13, MUTED, 730)
+    for x, w, backend, accent in zip((28, 185, 342), (141, 141, 390),
+                                    phone["observed_backends"], (CYAN, TEAL, AMBER), strict=True):
+        content += rect(x, 285, w, 36, "#112836", "#395468", 8)
+        content += f'<circle cx="{x + 16}" cy="303" r="5" fill="{accent}"/>'
+        content += text(x + 29, 309, backend, 16, INK, 660)
+
+    content += path("M28 344H732", "#3a6173", 1)
+    content += text(28, 374, "PI EDGE HISTORY API · SEPARATE 30-DAY SCOPE", 13, AMBER, 730)
+    api_metrics = (
+        (28, pi["certified_ridge_candidate_fits"], "ridge candidate fits"),
+        (264, pi["created_edge_study_records"], "created study records"),
+        (505, pi["scored_shadow_issues"], "scored shadow issues"),
+    )
+    for x, number, label in api_metrics:
+        content += text(x, 411, f"{number:,}", 29, INK, 730)
+        content += text(x, 436, label, 16, MUTED, 590)
+
+    content += rect(28, 460, 704, 81, "#102633", "#3a5667", 10)
+    content += text(43, 484, "STATIC · PREVIEW 8 SOURCE INVENTORY", 13, CYAN, 730)
+    content += text(43, 519, f'{inventory["source_lines"]:,} code lines', 19, INK, 680)
+    content += text(275, 519, f'{inventory["source_files"]:,} source files', 19, INK, 680)
+    content += text(505, 519, f'{tests:,} test declarations', 19, INK, 680)
+    return frame(
+        "GHOST Operational Research & Compute Scale",
+        f'Owner-provided Android Science {phone["reporting_days"]}-day snapshot from {capture_label}: '
+        f'{phone["pi_accepted_jobs"]:,} Pi-accepted research jobs, {phone["verified_inferences"]:,} verified inferences, '
+        f'and observed execution on {", ".join(phone["observed_backends"])}. A separate Pi EDGE history scope '
+        "and the pinned Preview 8 source inventory are shown below.",
+        568, content,
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("inventory", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--panels", action="store_true", help="Also render the coordinated companion panels")
+    parser.add_argument("--operations-snapshot", type=Path, help="Render the dated operational panel from this JSON")
     args = parser.parse_args()
     snapshot = json.loads(args.inventory.read_text(encoding="utf-8"))
     args.output.write_text(render(snapshot), encoding="utf-8", newline="\n")
@@ -199,6 +254,11 @@ def main():
         }
         for name, svg in outputs.items():
             args.output.with_name(name).write_text(svg, encoding="utf-8", newline="\n")
+    if args.operations_snapshot:
+        operations = json.loads(args.operations_snapshot.read_text(encoding="utf-8"))
+        args.output.with_name("ghost-operational-research-scale.svg").write_text(
+            operational_scale(snapshot, operations), encoding="utf-8", newline="\n"
+        )
 
 
 if __name__ == "__main__":
