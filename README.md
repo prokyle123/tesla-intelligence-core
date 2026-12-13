@@ -121,6 +121,14 @@ d=$(mktemp -d) && curl -q -fsSL --proto '=https' --proto-redir '=https' https://
 
 Counts are pinned to the published Preview 8 source at `1e0ed5f`. The tree contains **246 Python modules, 63 Kotlin files, 64 static HTTP route declarations, 24 service templates and 18 timer templates**. The manifest declares seven phone components, one watch tile provider and three watch complication providers. The readiness suite also checks five targeted critical-limit cases. [Counting rules and reproduction commands](docs/ENGINEERING_SHOWCASE.md#source-measurement).
 
+### Operational Research & Compute Scale
+
+![December 12, 2026 reference deployment. The Android Science 30-day report shows 7,025 Pi-accepted jobs, 7,383,899 verified inferences, and observed CPU, GPU, and Qualcomm HTP execution. A separate Pi EDGE aggregate and the static source inventory are shown below.](docs/images/ghost-operational-research-scale.svg)
+
+The owner’s December 12, 2026 Android Science report shows **7,025 Pi-accepted research jobs** and **7,383,899 verified inferences** over 30 days, with observed CPU, GPU and Qualcomm HTP/NPU execution. The Android view sums inference counts reported on accepted replay jobs. Training steps and simulations are separate measures.
+
+These dated totals describe one reference deployment. The Pi EDGE History API panel uses a separate reporting scope. [Snapshot provenance, counting rules and processor breakdown](docs/ENGINEERING_SHOWCASE.md#operational-research--compute-scale).
+
 ## Complete language inventory
 
 ![Linear bar chart with all 11 cloc source categories and their exact line counts](docs/images/ghost-language-inventory.svg)

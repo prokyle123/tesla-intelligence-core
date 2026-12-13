@@ -42,6 +42,32 @@ python3 scripts/render_engineering_scale.py docs/ENGINEERING_STATS.json docs/ima
 
 Use `--cloc-script /path/to/cloc` to run an explicit version with Perl. The JSON snapshot contains the source commit, language counts and inventory output.
 
+## Operational Research & Compute Scale
+
+The owner-provided Android Science dashboard dated **December 12, 2026** recorded **7,025 Pi-accepted research jobs** and **7,383,899 verified inferences** for its 30-day window. The report showed CPU, GPU and Qualcomm HTP/NPU execution. Its exact per-processor totals were unavailable from the supplied screenshot evidence.
+
+The [Android Science implementation](../companion/ghost-v10/phone-companion/src/main/java/com/ghost/winter/phone/EdgeResearchHome.kt) counts locally visible jobs with a Pi acceptance acknowledgement. Its inference series sums reported inference counts from accepted replay jobs. The inference count has units of replay inferences. Training steps, simulation evaluations and row-gradient updates have their own series.
+
+### Separate Pi EDGE History API snapshot
+
+A read-only request to the reference deployment’s EDGE history endpoint for `range=30d` returned a window from **November 13, 2026 03:53:12 UTC** to **December 13, 2026 03:53:12 UTC**. The latter was December 12 at 9:53 p.m. Central Standard Time. The [history implementation](../release-sidecars/edge-v10/edge_dashboard.py) builds time buckets from submitted jobs, study creation and scored-issue records. This Pi-side dataset has different filters from the phone dashboard, so the two sets of totals stand independently.
+
+| Pi EDGE aggregate | 30-day count | Definition |
+| --- | ---: | --- |
+| Certified ridge candidate fits | 678 | Sum of candidate-fit counts on submissions carrying `PI_RIDGE_CERTIFIED`. A job can include multiple fits. |
+| Created EDGE study records | 11,794 | Study records created in the window, regardless of completion status. |
+| Scored shadow issues | 29 | Shadow and feature-shadow issues scored in the window. Scoring supplies evidence for evaluation. |
+| ARM CPU-tagged submitted rows | 4,591 | Submitted rows with `ARM CPU` in their receipt backend field. |
+| GPU-tagged submitted rows | 292 | Submitted rows with `OpenGL ES GPU` or `NVIDIA CUDA` in their receipt backend field. |
+
+The history endpoint sums receipt counts for those named CPU and GPU tags only. It exposes no equivalent HTP aggregate. It supplies bucket averages for job elapsed time without the per-bucket timing coverage needed to recover a total. No compatible 30-day aggregate was available for replay-job counts, training steps, simulation evaluations, gradient updates, execution time, or Pi verification timing. These observations describe a single historical reference deployment. They establish neither HIVE-wide activity nor expected throughput for another installation.
+
+The [sanitized snapshot data](OPERATIONAL_RESEARCH_SNAPSHOT.json) and pinned engineering inventory reproduce the README asset:
+
+```bash
+python3 scripts/render_engineering_scale.py docs/ENGINEERING_STATS.json docs/images/ghost-engineering-scale.svg --operations-snapshot docs/OPERATIONAL_RESEARCH_SNAPSHOT.json
+```
+
 ## Predictive and research implementations
 
 This taxonomy groups the audited implementations by modeling approach. Each row points to a concrete implementation. Horizons, parameter sweeps, training runs and checkpoints do not add architectures. The worker portfolio contributes research candidates whose eligibility depends on their own evidence and deployment gates.
