@@ -101,6 +101,28 @@ class DepartureAvailability(unittest.TestCase):
         self.assertIn('36-hour thermal forecast window', board['action'])
         self.assertTrue(all(card['pack_f'] is not None for card in board['forecast']))
 
+    def test_stale_telemetry_leaves_previous_score_history_untouched(self):
+        self.observe(self.now - 30)
+        fresh = self.winter(self.now)
+        later = self.winter(self.now + 1801)
+        self.assertEqual(fresh['now_score_history_status'], 'LIVE')
+        self.assertEqual(later['now_score']['state'], 'LAST KNOWN')
+        self.assertEqual(later['now_score_history_status'], 'STALE TELEMETRY')
+        self.assertEqual(later['now_score_history_12h'], fresh['now_score_history_12h'])
+
+    def test_old_scoring_tables_do_not_seed_new_history(self):
+        with closing(sqlite3.connect(self.history)) as con, con:
+            for table in ('score_samples_shared_v1', 'now_score_samples_v2'):
+                con.execute(f'CREATE TABLE {table} (ts REAL PRIMARY KEY, score REAL NOT NULL)')
+                con.execute(f'INSERT INTO {table} VALUES (?, ?)', (self.now - 60, 1))
+        self.observe(self.now - 30)
+        response = self.winter(self.now)
+        self.assertEqual(response['now_score_history_12h'], [{'ts': self.now, 'score': 100}])
+        self.assertEqual(response['score_history_24h'], [{'ts': self.now, 'score': 100}])
+        with closing(sqlite3.connect(self.history)) as con:
+            for table in ('score_samples_shared_v1', 'now_score_samples_v2'):
+                self.assertEqual(con.execute(f'SELECT score FROM {table}').fetchone(), (1,))
+
     def test_anchor_uses_local_clock_across_dst(self):
         self.addCleanup(time.tzset)
         with patch.dict('os.environ', {'TZ': 'America/Chicago'}):

@@ -1,4 +1,4 @@
-"""Protocol integration tests use archival data on the Pi and isolated writable state."""
+"""Protocol integration tests use synthetic archival data and isolated writable state."""
 import gzip
 from contextlib import closing
 import json
@@ -7,7 +7,8 @@ import sqlite3
 import tempfile
 import unittest
 
-from edge import LEASE, ROOT, VERSION, calculate, create_app, digest, reference_fit
+from edge import LEASE, TAILNET, VERSION, calculate, create_app, digest, reference_fit
+from edge_test_fixture import write_archive
 
 
 class Protocol(unittest.TestCase):
@@ -15,7 +16,7 @@ class Protocol(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        (self.root/'archive.sqlite3').symlink_to(ROOT/'archive.sqlite3')
+        write_archive(self.root)
         token = '1'*64
         (self.root/'edge-workers.json').write_text(json.dumps({
             'mobile': {'peer': '' + str(100) + '.64.0.2', 'sha256': digest(token.encode())}}))

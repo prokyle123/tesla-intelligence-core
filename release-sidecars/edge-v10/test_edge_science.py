@@ -8,6 +8,7 @@ import unittest
 
 import edge
 import edge_science as science
+from edge_test_fixture import manifest, write_archive
 
 
 def solve(rows, indices):
@@ -28,10 +29,7 @@ def solve(rows, indices):
 
 class ContinuousProtocol(unittest.TestCase):
     def test_new_training_days_open_one_opportunity(self):
-        with science.reader(edge.ROOT/'archive.sqlite3') as original:
-            row = original.execute("""SELECT manifest FROM archive_replays
-                WHERE scope='level1' AND label='h1' ORDER BY last_end DESC LIMIT 1""").fetchone()
-        item = json.loads(row[0])
+        item = manifest('h1')
         with sqlite3.connect(':memory:') as db, sqlite3.connect(':memory:') as archives:
             db.row_factory = archives.row_factory = sqlite3.Row
             db.executescript(edge.DATABASE + science.SCHEMA)
@@ -56,7 +54,7 @@ class ContinuousProtocol(unittest.TestCase):
     def test_batch_acceptance_capability_and_deduplication(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
-            (root/'archive.sqlite3').symlink_to(edge.ROOT/'archive.sqlite3')
+            write_archive(root)
             token = '2'*64
             peer = '' + str(100) + '.64.0.2'
             (root/'edge-workers.json').write_text(json.dumps({'test':{'peer':peer,'sha256':edge.digest(token.encode())}}))

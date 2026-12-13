@@ -1,0 +1,13 @@
+# GHOST 2.0 Preview 8
+
+Preview 8 brings the deployed `measured-only-v3.0` engine to the public Winter Readiness dashboard. Right Now uses measured battery charge, pack temperature and present vehicle conditions. Next Departure applies the same scoring kernel to projected charge and pack temperature. Both use nonlinear credit curves, critical-condition ceilings and separate histories for the new scoring version.
+
+The readiness score is an engineering index. It provides no vehicle safety certification or driving-range guarantee. Mathematical tests exercise the curves and deductions. Empirical calibration against real driving outcomes remains incomplete.
+
+The source includes the native Android and Wear OS companions, optional desktop research code, and the GENESIS and EDGE research implementations. The Pi owns local telemetry, forecasts and research evidence. Researchers can enroll workers separately. Mobile research requires a configured private network path and a compatible accelerator for HTP work.
+
+Use Preview 8 on a separate test installation. The standalone release remains available for Raspberry Pi OS or Debian Trixie on ARM64. See [installation and recovery](INSTALL.md), [compatibility](COMPATIBILITY.md), and [wearable setup](WEAR_OS.md).
+
+## Download integrity
+
+The preview bootstrap verifies the Ed25519 signature on `SHA256SUMS` with its built-in public key. It then verifies the selected archive and rejects archive links and unexpected paths. The preview key fingerprint is `cdd9b73437cfdb5bd3187e7faee0b175f1dc81180b85dde5a5544e7c18955c48` (SHA-256 of DER).

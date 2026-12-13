@@ -78,6 +78,9 @@ curl -fsS http://127.0.0.1:8766/api/health
 test "$(curl -so /dev/null -w "%{http_code}" http://127.0.0.1:8766/api/research-lab)" = 200
 test "$(curl -s -o /dev/null -w "%{http_code}" -H "X-Forwarded-For: 192.0.2.1" http://127.0.0.1:8766/api/research-lab)" = 404
 systemctl is-active --quiet ghost-preconditioning-shadow.timer
+if [[ $(cat /opt/ghost-tesla-ai/VERSION) == 2.0.0-preview.8 ]]; then
+  systemctl is-active --quiet ghost-winter-score-sampler.timer
+fi
 systemctl is-active --quiet ghost-tessie-history.timer
 getent passwd tesla-core >/dev/null
 ' 2>&1

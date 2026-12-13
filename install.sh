@@ -427,6 +427,7 @@ $SUDO chmod 755 /usr/local/bin/ghost-ai
 $SUDO -u "$INSTALL_USER" env PYTHONPATH="$INSTALL_DIR" "$INSTALL_DIR/venv/bin/python" -m ghost_tesla_ai.cli init-db >/dev/null
 $SUDO systemctl daemon-reload
 $SUDO systemctl enable --now ghost-tesla-ai-collector.service ghost-tesla-ai-web.service ghost-tesla-ai-train.timer ghost-tesla-ai-intelligence.timer ghost-tesla-ai-neural.timer ghost-forecast-quality-v2.timer ghost-trip-quality-v32.timer ghost-trip-shadow.timer ghost-research-lab-sync.timer ghost-research-lab-live.timer ghost-research-lab-archive.timer ghost-thermal-range-recorder.timer ghost-thermal-shadow.timer ghost-v5-research.timer ghost-tessie-history.timer ghost-preconditioning-shadow.timer
+$SUDO systemctl enable --now ghost-winter-score-sampler.timer
 # Quality jobs write read-only assessment reports. A fresh installation may not
 # have sufficient telemetry yet; hourly timers will retry automatically.
 if [[ -f "$DATA_DIR/ghost_ai.sqlite3" ]]; then
