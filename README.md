@@ -193,6 +193,31 @@ GENESIS schedules candidate studies and follow-ups, records scientific evidence,
 
 The native phone app tracks readiness, forecasts and compute receipts. Wear OS offers readiness, forecast, charging, climate and thermal views along with a tile and three complication providers. Preview 8 APKs share a debug certificate. The owner confirms the already-deployed Android phone continues processing research jobs. The Preview 8 build and its phone-to-watch delivery still await independent device qualification.
 
+
+### Wear OS — intelligence on your wrist
+
+The native Wear OS companion includes **13 swipeable in-app screens**, configurable circular edge rings, on-watch alerts and spoken intelligence. It displays the Pi's measured conditions and forecasts through the paired Android companion.
+
+| Feature | What the watch provides |
+| --- | --- |
+| **Winter readiness** | Current and next-departure scores, battery charge, pack temperature and data freshness. |
+| **Thermal intelligence & forecast timeline** | Recent temperature history, warming/cooling rate in °F/hr, ambient temperature, forecast graphs and selectable forecast outlooks. |
+| **Charging & electrical** | State of charge, charge target, charging state, wall power, estimated time to full, pack voltage, current and electrical power. |
+| **Departure & climate** | Predicted departure pack temperature and charge, estimated arrival charge, trip distance, preconditioning estimate, cabin temperature, target temperature and heater status. |
+| **Pack sensors & forecast accuracy** | Module minimum, maximum and temperature spread; forecast accuracy evidence when available. |
+| **GHOST network & Pi anomalies** | Connection freshness, research worker availability, verified sessions, forecast confidence, and Pi-reported anomaly details. Request a refresh through the phone. |
+| **Edge Intelligence** | Configurable ring metric, colors, thickness, scale, tick marks, motion, warning pulse and ambient mode. |
+| **Tile & complications** | One configurable GHOST Readiness system tile and three watch-face complications: readiness, pack temperature and battery charge. |
+| **Voice & briefings** | Tap-to-speak page readouts, on-demand summaries, opt-in hourly spoken briefings, configurable topics, speech detail and speed, and changes since the previous briefing. Background delivery is subject to Wear OS scheduling. |
+| **Alert controls** | Adjustable thresholds, notification and vibration settings, spoken alerts, quiet hours, temporary mute and configurable Pi event severity handling. |
+
+**Proactive thermal monitoring:** rapid cooling, battery warming, predicted cold pack, thermal stabilization, module temperature spread, heater activation and thermal recovery. Additional alerts cover low charge, low departure readiness, charging interruption and stale telemetry.
+
+Forecasts and anomaly reports depend on fresh, supported evidence; unavailable readings are not invented. The watch is a monitoring companion, not a vehicle-control interface or safety certification. Voice output depends on the watch's text-to-speech support and user settings.
+
+[Wear OS setup and pairing](docs/WEAR_OS.md) · [Published Wear OS source](companion/ghost-v10/wear-app/src/main/)
+
+
 ## Research dashboard gallery
 
 | Thermal discovery | Forecast evidence |
