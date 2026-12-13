@@ -8,10 +8,10 @@
 Local-first vehicle intelligence • Distributed scientific computing • Continuous thermal research
 
 [![Signed Core](https://img.shields.io/badge/CORE-0.8.28.5-20bfa9?style=for-the-badge)](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/ghost-core-v0.8.28.5)
-[![Research candidate](https://img.shields.io/badge/RESEARCH-V2_PREVIEW_7-7c63df?style=for-the-badge)](docs/V2_PREVIEW_7_RELEASE.md)
+[![Latest research preview](https://img.shields.io/badge/RESEARCH-V2_PREVIEW_8-7c63df?style=for-the-badge)](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.8)
 [![License](https://img.shields.io/badge/LICENSE-MIT-334155?style=for-the-badge)](LICENSE)
 
-[Install GHOST](#install-ghost-core-08285) · [Explore the platform](#intelligence-in-action) · [Research architecture](#architecture) · [Mobile and Wear OS](#phone-and-watch) · [Manuals](#documentation-and-releases)
+[Install GHOST](#one-command-install) · [Explore the platform](#intelligence-in-action) · [Research architecture](#architecture) · [Mobile and Wear OS](#phone-and-watch) · [Manuals](#documentation-and-releases)
 
 ![Raspberry Pi](https://img.shields.io/badge/Raspberry_Pi-Core-163b49?logo=raspberrypi)
 ![NVIDIA CUDA](https://img.shields.io/badge/NVIDIA-CUDA-163b49?logo=nvidia)
@@ -25,6 +25,20 @@ Local-first vehicle intelligence • Distributed scientific computing • Contin
 *Winter Readiness — deployed reference-system capture; not a promise of identical results on every installation.*
 
 </div>
+
+---
+
+## One-command install
+
+**GHOST 2.0 Preview 8** brings the deployed nonlinear readiness engine and newer native clients to a separate test installation. Run this on a clean 64-bit Debian or Raspberry Pi OS systemd host with `curl`, `openssl` and `python3`.
+
+```bash
+d=$(mktemp -d) && curl -q -fsSL --proto '=https' --proto-redir '=https' https://github.com/prokyle123/tesla-intelligence-core/releases/download/v2.0.0-preview.8/install-ghost.sh -o "$d/install-ghost.sh" && bash "$d/install-ghost.sh"
+```
+
+The launcher verifies a signed SHA-256 manifest and the selected archive. Guided setup uses your Tessie token or TeslaMate MQTT broker and prints the dashboard address after the health check. Use the signed [standalone Core installer](#install-ghost-core-08285) for the supported Raspberry Pi path.
+
+[Preview 8 downloads](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.8) · [Release notes](docs/V2_PREVIEW_8_RELEASE.md) · [Install, upgrade and rollback](docs/INSTALL.md) · [Hardware and test coverage](docs/COMPATIBILITY.md)
 
 ---
 
@@ -42,7 +56,9 @@ GHOST is a local Tesla forecasting platform and experimental scientific laborato
 | :---: | :---: |
 | ![Neural forecasting interface](docs/images/v2-candidate/neural-forecasting.webp) | ![Departure readiness interface](docs/images/v2-candidate/departure-readiness.webp) |
 
-See current pack temperature, predicted thermal trajectories, charging response, and readiness context. The December candidate adds qualified parked recovery after driving rather than imposing a blanket one-hour forecast hold. Missing or unsupported measurements can still make a forecast unavailable.
+**Right Now** scores measured state of charge, pack temperature and current vehicle limits. **Next Departure** uses the same `measured-only-v3.0` scoring kernel with estimated departure charge and pack temperature. Nonlinear credit curves reduce the score more sharply under low charge or cold-pack conditions. Critical conditions cap the score, and the new version starts its own history. The score is an engineering index with provisional policy curves. Driving-outcome calibration remains incomplete.
+
+The dashboard also shows battery thermal trajectories, uncertainty, charge progress and learned departure patterns when the telemetry supports them. Forecast evidence tracks issued predictions against observed outcomes. Level 1 charging, parked recovery, and passive warming and cooling have dedicated research paths.
 
 ### 02 · Computational research and thermal digital twins
 
@@ -50,7 +66,7 @@ See current pack temperature, predicted thermal trajectories, charging response,
 | :---: | :---: |
 | ![Native desktop research dashboard](docs/images/v10/titan-research.webp) | ![Ensemble inversion research dashboard](docs/images/v2-candidate/ensemble-inversion.webp) |
 
-Physical thermal networks, historical replay, candidate ensembles and native CUDA workloads investigate battery behavior. The December source includes expanded matched development cohorts and thermal digital-twin research. The portable desktop worker and advanced native research components have separate setup requirements.
+Physical thermal networks, neural models, historical replay and native CUDA workloads investigate battery behavior. The research tree includes Maxwell-oriented TITAN X CUDA and fused compute code, plus an optional Windows RTX 3070 worker for certified residual studies. The Pi can run the Core and accept telemetry while every worker is offline.
 
 ### 03 · Distributed EDGE intelligence
 
@@ -66,7 +82,7 @@ The Pi dispatches compatible work to enrolled workers and verifies returned resu
 | :---: | :---: |
 | ![Cross-domain research opportunity registry](docs/images/v10/intelligence-opportunities.webp) | ![Validation and evidence dashboard](docs/images/v2-candidate/validation.webp) |
 
-GENESIS adds scientific memory, prospective evaluation and autonomous follow-up investigations in the reference system. Candidate search is not automatic production promotion. The December candidate includes GENESIS source; full portable service activation is not yet qualified.
+GENESIS schedules follow-up research, records evidence in scientific memory and compares challengers against current champions. Prospective evaluation scores frozen forecasts after observations arrive. Scoped promotion and rollback use eligibility, evidence and governance checks. Full portable service activation remains experimental.
 
 ### 05 · Intelligence on your phone and watch
 
@@ -76,20 +92,18 @@ GENESIS adds scientific memory, prospective evaluation and autonomous follow-up 
   <img src="docs/images/v10/wear-readiness.webp" width="210" alt="Wear OS readiness emulator">
 </p>
 
-Live synchronized snapshots, forecast accuracy tracking, background bridge, compute evidence, and supported alerts and voice features. The watch capture is from an emulator. Other images are existing reviewed reference or candidate captures; they do not depict newly tested Preview 7 hardware.
+The native Android app provides synchronized readiness and thermal views, forecast accuracy, research statistics, compute history and notifications. Wear OS brings readiness, forecast, charging, climate and thermal surfaces to the watch, with circular readiness rings, tiles and complications. The phone and watch builds share a signing identity for Data Layer delivery. Gallery images are earlier reviewed reference captures, including a watch emulator.
 
-[Full screenshot gallery](docs/SCREENSHOTS.md) · [Mobile setup](docs/GHOST_V10.md#android-and-wear-os) · [Research candidate notes](docs/V2_PREVIEW_7_RELEASE.md)
+[Full screenshot gallery](docs/SCREENSHOTS.md) · [Mobile setup](docs/GHOST_V10.md#android-and-wear-os) · [Preview 8 release notes](docs/V2_PREVIEW_8_RELEASE.md)
 
 ---
 
 ## Choose your installation
 
-| **Signed Core 0.8.28.5** | **V2.0.0 Preview 6** | **V2.0.0 Preview 7 candidate** |
-| :--- | :--- | :--- |
-| Published signed Core installer | Published development release with V10 research and mobile integration | December source and package candidate; independent installation acceptance outstanding |
-| [Install stable Core](#install-ghost-core-08285) | [Install published preview](#one-command-install) | [Read candidate notes](docs/V2_PREVIEW_7_RELEASE.md) |
-
-Use the signed Core for the supported standalone path. The research previews are experimental. Do not use the December candidate to upgrade a working founder deployment. Existing signed phone/watch binaries remain on Preview 6; December mobile source is newer but not yet independently built and signed.
+| **Signed Core 0.8.28.5** | **GHOST 2.0 Preview 8** |
+| :--- | :--- |
+| Supported standalone Raspberry Pi path | Research preview with the updated readiness engine, native clients and optional worker source |
+| [Install standalone Core](#install-ghost-core-08285) | [Install the signed preview](#one-command-install) |
 
 ## Install GHOST Core 0.8.28.5
 
@@ -116,31 +130,13 @@ Ed25519 key fingerprint (SHA-256 of DER), `0258b257c495cbcd30abb0212af9de343f879
 </details>
 
 
-## One-command install
-
-**December Preview 7 (prerelease):** use this command on a separate supported clean host once [Preview 7 downloads](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.7) are public. Do not use this candidate to upgrade a running production installation.
-
-```bash
-d=$(mktemp -d) && curl -q -fsSL --proto '=https' --proto-redir '=https' https://github.com/prokyle123/tesla-intelligence-core/releases/download/v2.0.0-preview.7/install-ghost.sh -o "$d/install-ghost.sh" && bash "$d/install-ghost.sh"
-```
-
-**Previously published Preview 6:**
-
-On a **64-bit Debian or Raspberry Pi OS systemd host**, open an interactive terminal from a sudo-enabled account. Have a read-only Tessie token or access to a TeslaMate MQTT broker ready.
-
-```bash
-installer=$(curl -fsSL https://github.com/prokyle123/tesla-intelligence-core/releases/download/v2.0.0-preview.6/install-ghost.sh) && bash -c "$installer" install-ghost.sh
-```
-
-The launcher downloads a versioned archive, checks its SHA-256 checksum, and starts the guided installer. Setup validates source access, discovers available vehicles, writes private configuration, installs services, and checks the dashboard. Open **http://127.0.0.1:8766/** on the host or use the private access options in the install guide.
-
 | Next step | Guide |
 | --- | --- |
 | Set up telemetry, choose a vehicle, or deploy unattended | [Install and operations](docs/INSTALL.md) |
 | Reach the Core from a phone or another computer | [Private remote access](docs/REMOTE_ACCESS.md) |
 | Enable the V10 EDGE coordinator or an optional worker | [GHOST V10 setup](docs/GHOST_V10.md#enable-edge) |
 | Upgrade an existing installation or roll back | [Upgrade and recovery](docs/INSTALL.md) |
-| Inspect or download every release artifact | [Preview 6 release](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.6) |
+| Inspect or download every release artifact | [Preview 8 release](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.8) |
 
 ## What it does
 
@@ -278,7 +274,7 @@ Counts exclude prior release staging and tooling but include comments, embedded 
 | Topic | Start here |
 | --- | --- |
 | Updated manuals | [User and operator guide](docs/GHOST_V2_USER_MANUAL.md) · [Developer and scientific reference](docs/GHOST_V2_DEVELOPER_MANUAL.md) |
-| December research candidate | [Preview 7 release notes](docs/V2_PREVIEW_7_RELEASE.md) |
+| Latest research preview | [Preview 8 release notes](docs/V2_PREVIEW_8_RELEASE.md) |
 | V10 setup and evidence | [V10 operator guide](docs/GHOST_V10.md) · [Preview 6 release notes](docs/V2_PREVIEW_6_RELEASE.md) |
 | Core installation and private access | [Install](docs/INSTALL.md) · [Configuration](docs/CONFIGURATION.md) · [Remote access](docs/REMOTE_ACCESS.md) |
 | Design and capabilities | [Architecture](docs/ARCHITECTURE.md) · [Feature matrix](docs/FEATURE_MATRIX.md) · [Screenshot gallery](docs/SCREENSHOTS.md) |
@@ -286,4 +282,4 @@ Counts exclude prior release staging and tooling but include comments, embedded 
 | Support and security | [Troubleshooting](docs/TROUBLESHOOTING.md) · [FAQ](docs/FAQ.md) · [Security](SECURITY.md) · [Third-party notices](docs/THIRD_PARTY_NOTICES.md) |
 | Development | [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [All releases](https://github.com/prokyle123/tesla-intelligence-core/releases) |
 
-The **v1.0.0** line remains the stable release. **V2 Preview 7** is the December research candidate; Preview 6 remains the previously published development installer. Vehicle telemetry coverage and eligible research opportunities vary by installation. Tesla Intelligence Core is an independent project, distributed under the [MIT license](LICENSE).
+The **v1.0.0** line remains the stable major release. Vehicle telemetry coverage and eligible research opportunities vary by installation. Tesla Intelligence Core is an independent project distributed under the [MIT license](LICENSE).

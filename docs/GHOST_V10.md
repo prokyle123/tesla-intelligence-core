@@ -10,7 +10,7 @@ This guide supplements the [guided Core install](INSTALL.md). Install the Core b
 | Enrolled Linux worker | Desktop worker tarball and `scripts/pair_worker.sh` |
 | V10 EDGE coordinator, tests and acceptance scripts | `release-sidecars/edge-v10/` |
 | Native TITAN research modules | `research-worker/native-v10/`. The advanced reference deployment uses its own governed service and matching native modules; the guided desktop installer sets up the portable worker. |
-| Phone and watch | `companion/ghost-v10/`, plus separately signed phone and Wear OS APKs |
+| Phone and watch | `companion/ghost-v10/`, plus debug phone and Wear OS APKs with a matching preview signer |
 | Earlier Android dashboard | `companion/android/` retains the earlier Java client that uses a different application ID. |
 
 ## Enable EDGE
@@ -35,14 +35,26 @@ Fresh installations start without a mature evidence cohort. A pre-existing priva
 ## Desktop workers
 
 - The standard worker is installed with the HTTPS launcher plus `--desktop`. Pair it using [the existing installation guide](INSTALL.md). Its separately restricted SSH bridge supports the portable Research Lab stages.
+- The Windows RTX worker has a [local setup and enrollment guide](../research-worker/windows-rtx/README.md).
 - For the optional V10 CPU study client, copy `release-sidecars/edge-v10/intelligence_desktop.py` to the enrolled Linux peer. Set `GHOST_EDGE_HOST` to the Core's numeric Tailnet IPv4 address and run `python3 -B intelligence_desktop.py PRIVATE_TOKEN_FILE edge-thermal-relu-v1` as a restricted user. Use a private token file readable only by that service user. A process supervisor can restart it.
 - The reference TITAN installation uses Maxwell-compatible native code and its existing governor, leases, checkpointing, and independent trajectory verification. Native assets in this source tree are intended for compatible custom deployments. No worker is needed for telemetry, production forecasting, or dashboard uptime.
 
 ## Android and Wear OS
 
+The Preview 8 APKs are debug builds. Use a test device or emulator. Android rejects an in-place update when the installed certificate differs.
+
+Install JDK 17, Android SDK Platform 35, NDK 27.2.12479018, and CMake 3.22.1 to build the apps from `companion/ghost-v10`:
+
+```bash
+./gradlew :phone-companion:assembleDebug :phone-companion:testDebugUnitTest \
+  :shared-data:testDebugUnitTest :wear-app:assembleDebug
+```
+
+On Windows, use `gradlew.bat` with the same tasks. Build both modules under the same debug signing configuration for Data Layer pairing. APKs are under each module's `build/outputs/apk/debug/`.
+
 Install the phone APK on the phone and the Wear OS APK on the watch. The GHOST pair shares the application ID `com.ghost.winter` and signer for Data Layer delivery. Updates to an existing GHOST installation must use its signing identity. Earlier public Java app builds use `com.ghost.tesla.mobile` and have their own settings.
 
-1. Open GHOST on the phone and choose **Connection settings**. For dashboards, supply an HTTPS base URL or a numeric Tailnet IPv4 HTTP URL through the Android VPN. The guided Core install initially binds to loopback. Follow [private access setup](REMOTE_ACCESS.md) before trying the phone.
+1. Open GHOST on the phone and choose **Settings**, then **Connection settings**. Supply an HTTPS base URL or a numeric Tailnet IPv4 HTTP URL through the Android VPN. The guided Core install initially binds to loopback. Follow [private access setup](REMOTE_ACCESS.md) before trying the phone.
 2. Press **Sync now** and inspect the connection status. For continuous background delivery, enable the bridge and review Android battery and notification settings.
 3. Open GHOST on Wear OS. Add the tile from the system tile picker if desired. The watch uses snapshots from the phone and can request another sync. Its absence does not interrupt phone or Core operation.
 4. For opt-in research, enter the optional numeric EDGE Tailnet IPv4 address. EDGE uses port 8767 there while the dashboard can keep its private HTTPS URL. Open **Compute Intelligence** and enroll the worker through the phone's research controls. Keep the VPN connected. Changing Core addresses clears old EDGE credentials; enroll against the new Core.

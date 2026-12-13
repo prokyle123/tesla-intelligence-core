@@ -2,7 +2,11 @@
 set +x
 set -Eeuo pipefail
 
-VERSION="2.0.0-preview.7"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || true)"
+VERSION=""
+if [[ -r "$SCRIPT_DIR/VERSION" ]]; then
+  read -r VERSION < "$SCRIPT_DIR/VERSION"
+fi
 umask 077
 REPO_URL="${GHOST_REPO_URL:-https://github.com/prokyle123/tesla-intelligence-core.git}"
 INSTALL_DIR="/opt/ghost-tesla-ai"
@@ -27,14 +31,13 @@ prompt_default(){
 }
 
 if [[ "${1:-}" == "--help" ]]; then
-  echo "Tesla Intelligence Core $VERSION: guided installation on 64-bit Debian / Raspberry Pi OS."
+  echo "Tesla Intelligence Core: guided installation on 64-bit Debian / Raspberry Pi OS."
   echo "Run as a regular sudo-enabled user. Use update.sh for managed upgrades."
   echo "Usage: bash install.sh [--noninteractive | --stage DIRECTORY | --desktop]"
   exit 0
 fi
 
 # curl | bash bootstrap: clone the full repo, then re-run the local installer.
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || true)"
 if [[ ! -d "$SCRIPT_DIR/ghost_tesla_ai" ]]; then
   [[ "$EUID" -ne 0 ]] || fail "Run as a regular sudo-enabled user, not sudo bash."
   command -v git >/dev/null 2>&1 || { command -v sudo >/dev/null 2>&1 && sudo apt-get update -y && sudo apt-get install -y git; }
