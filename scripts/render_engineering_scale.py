@@ -160,11 +160,11 @@ def forecast_pipeline():
         (96, TEAL, "01  TELEMETRY AND MODEL INPUTS",
          ("Tessie / TeslaMate MQTT", "Timestamp and freshness", "Thermal, electrical and activity")),
         (187, CYAN, "02  PI FORECASTS AND AUDIT",
-         ("Physics and learned baselines", "GRU, trees and residual models", "Freeze issue / join actual")),
+         ("Physics and baselines", "GRU, trees and residuals", "Freeze issue / join actual")),
         (278, AMBER, "03  RESEARCH AND VERIFICATION",
-         ("GENESIS candidate studies", "CPU / CUDA / mobile workers", "Pi receipt and holdout checks")),
+         ("GENESIS candidate studies", "CPU / CUDA / EDGE", "Pi receipt and holdout checks")),
         (369, TEAL, "04  PROSPECTIVE QUALIFICATION",
-         ("Paired incumbent comparison", "Promotion gates by scope", "Rollback on degraded evidence")),
+         ("Compare with incumbent", "Promotion gates by scope", "Rollback on degraded evidence")),
     )
     for y, color, label, steps in lanes:
         content += rect(29, y, 702, 71, "#102937", "#355264", 9)
@@ -174,7 +174,7 @@ def forecast_pipeline():
             content += text(x, y + 51, step, 15, INK, 610)
             if index < 2:
                 content += path(f"M{x + 201} {y + 46}h12m-4 -4l4 4l-4 4", color, 1.4)
-    content += path("M707 442v25h-13V259", TEAL, 1.5, True)
+    content += path("M708 443v22h34V226h-9m4-4l-4 4l4 4", TEAL, 1.5, True)
     content += text(31, 480, "Only qualified candidates can affect the served forecast.", 15, MUTED)
     return frame("GHOST telemetry and model evidence pipeline",
                  "Telemetry and model inputs feed the Pi forecasts and audit. GENESIS and optional workers "
