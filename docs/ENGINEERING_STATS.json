@@ -1,0 +1,83 @@
+{
+  "source_commit": "1e0ed5fa9204b74ed694856db54a41697c38418e",
+  "cloc_version": "2.04",
+  "source_files": 362,
+  "source_lines": 71509,
+  "languages": {
+    "Bourne Shell": {
+      "files": 10,
+      "code": 996
+    },
+    "C++": {
+      "files": 1,
+      "code": 42
+    },
+    "CSS": {
+      "files": 9,
+      "code": 628
+    },
+    "CUDA": {
+      "files": 1,
+      "code": 42
+    },
+    "DOS Batch": {
+      "files": 1,
+      "code": 54
+    },
+    "HTML": {
+      "files": 10,
+      "code": 8530
+    },
+    "Java": {
+      "files": 6,
+      "code": 2729
+    },
+    "JavaScript": {
+      "files": 11,
+      "code": 5158
+    },
+    "Kotlin": {
+      "files": 63,
+      "code": 6859
+    },
+    "PowerShell": {
+      "files": 4,
+      "code": 234
+    },
+    "Python": {
+      "files": 246,
+      "code": 46237
+    }
+  },
+  "inventory": {
+    "configuration_files": 85,
+    "configuration_nonblank_lines": 1813,
+    "cuda_and_native_sources": 2,
+    "documentation_files": 45,
+    "documentation_nonblank_lines": 2437,
+    "identical_sources_excluded": 13,
+    "jvm_test_annotations": 51,
+    "python_modules": 246,
+    "python_test_declarations": 183,
+    "service_templates": 24,
+    "static_http_route_declarations": 64,
+    "timer_templates": 18
+  },
+  "mobile_manifest": {
+    "phone-companion": {
+      "activity": 2,
+      "receiver": 1,
+      "service": 4
+    },
+    "wear-app": {
+      "activity": 1,
+      "complication_providers": 3,
+      "service": 5,
+      "tile_providers": 1
+    }
+  },
+  "release_assets": {
+    "tag": "v2.0.0-preview.8",
+    "uploaded": 9
+  }
+}

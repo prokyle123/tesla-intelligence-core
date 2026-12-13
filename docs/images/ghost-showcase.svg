@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 325" role="img" aria-labelledby="title desc">
+  <title id="title">GHOST Tesla Intelligence Core</title>
+  <desc id="desc">A local-first Raspberry Pi runs Tesla forecasts and verifies work from optional CUDA and Android research workers. The native phone app sends snapshots to Wear OS.</desc>
+  <defs>
+    <linearGradient id="surface" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#0b1b29"/><stop offset="1" stop-color="#0d2533"/>
+    </linearGradient>
+    <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse">
+      <path d="M30 0H0V30" fill="none" stroke="#6eaea9" stroke-opacity=".10"/>
+    </pattern>
+  </defs>
+  <rect width="860" height="325" rx="20" fill="url(#surface)"/>
+  <rect width="860" height="325" rx="20" fill="url(#grid)"/>
+  <rect x="0.5" y="0.5" width="859" height="324" rx="20" fill="none" stroke="#30555f"/>
+  <g font-family="system-ui,Segoe UI,sans-serif">
+    <text x="32" y="76" fill="#effffc" font-size="65" font-weight="750" letter-spacing="9">GHOST</text>
+    <text x="35" y="106" fill="#79ecd5" font-size="15" font-weight="700" letter-spacing="3">TESLA INTELLIGENCE CORE</text>
+    <text x="35" y="150" fill="#d9edf1" font-size="23">Vehicle forecasting and</text>
+    <text x="35" y="178" fill="#d9edf1" font-size="23">distributed research on a Pi.</text>
+    <path d="M35 208H365" stroke="#315861"/>
+    <text x="35" y="239" fill="#56e2c7" font-size="15" font-weight="700" letter-spacing="2">PREDICT / DISCOVER / VERIFY</text>
+    <text x="35" y="281" fill="#aecad4" font-size="15">Thermal models · Neural forecasts</text>
+    <text x="35" y="303" fill="#aecad4" font-size="15">Local telemetry · Native mobile clients</text>
+    <g font-size="16" font-weight="650" fill="#e2f1f6" text-anchor="middle">
+      <path d="M616 122V151M493 151H744M493 151V179M744 151V179M744 227V255" fill="none" stroke="#48cdbb" stroke-width="2"/>
+      <g fill="#122d3d" stroke="#3d727c">
+        <rect x="516" y="49" width="200" height="73" rx="12"/>
+        <rect x="409" y="179" width="169" height="48" rx="10"/>
+        <rect x="660" y="179" width="169" height="48" rx="10"/>
+        <rect x="660" y="255" width="169" height="42" rx="10"/>
+      </g>
+      <text x="616" y="78" fill="#88f5df" font-size="21">Raspberry Pi</text>
+      <text x="616" y="104" fill="#d3e8eb" font-size="14">Forecasts and verification</text>
+      <text x="493" y="208">CUDA workers</text>
+      <text x="744" y="208">Android + EDGE</text>
+      <text x="744" y="281">Wear OS</text>
+    </g>
+  </g>
+</svg>

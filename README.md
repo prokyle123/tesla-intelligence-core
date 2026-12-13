@@ -1,32 +1,33 @@
 <div align="center">
 
-# G H O S T
-### TESLA INTELLIGENCE CORE
+![GHOST Tesla Intelligence Core. A Raspberry Pi forecasts Tesla conditions and verifies optional CUDA and Android research. Native snapshots reach Wear OS.](docs/images/ghost-showcase.svg)
 
 **Predict the vehicle. Investigate the physics. Verify the evidence.**
 
-Local-first vehicle intelligence • Distributed scientific computing • Continuous thermal research
+**71,509 authored code lines · 362 unique source files · 234 test declarations**
+Measured from the published Preview 8 source. [Engineering inventory](docs/ENGINEERING_SHOWCASE.md).
 
 [![Signed Core](https://img.shields.io/badge/CORE-0.8.28.5-20bfa9?style=for-the-badge)](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/ghost-core-v0.8.28.5)
 [![Latest research preview](https://img.shields.io/badge/RESEARCH-V2_PREVIEW_8-7c63df?style=for-the-badge)](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.8)
 [![License](https://img.shields.io/badge/LICENSE-MIT-334155?style=for-the-badge)](LICENSE)
 
-[Install GHOST](#one-command-install) · [Explore the platform](#intelligence-in-action) · [Research architecture](#architecture) · [Mobile and Wear OS](#phone-and-watch) · [Manuals](#documentation-and-releases)
-
-![Raspberry Pi](https://img.shields.io/badge/Raspberry_Pi-Core-163b49?logo=raspberrypi)
-![NVIDIA CUDA](https://img.shields.io/badge/NVIDIA-CUDA-163b49?logo=nvidia)
-![Qualcomm HTP](https://img.shields.io/badge/Qualcomm-Hexagon_HTP-163b49)
-![Android](https://img.shields.io/badge/Android-Companion-163b49?logo=android)
-![Wear OS](https://img.shields.io/badge/Wear_OS-Tiles-163b49)
 [![Smoke tests](https://github.com/prokyle123/tesla-intelligence-core/actions/workflows/smoke.yml/badge.svg)](https://github.com/prokyle123/tesla-intelligence-core/actions/workflows/smoke.yml)
 
-![Winter Readiness on the reference Pi](docs/images/v10/winter-readiness.webp)
-
-*Winter Readiness — deployed reference-system capture; not a promise of identical results on every installation.*
+[Quick start](#quick-start) · [Engineering scale](#engineering-scale) · [Research methods](#research-methods) · [Android and Wear OS](#phone-and-watch) · [Manuals](#documentation-and-releases)
 
 </div>
 
 ---
+
+## Quick start
+
+GHOST forecasts Tesla battery temperature, charging and departure readiness on a Raspberry Pi. The Pi owns telemetry and verifies research jobs. Desktop GPUs, Android, Wear OS and HIVE are optional.
+
+**Qualified standalone path.** Use a Pi 5 with 64-bit Raspberry Pi OS Trixie or Debian 13 ARM64 and systemd. Configure Tessie during setup or start in local mode. Open **http://127.0.0.1:8766/** on the Pi, or forward that port over SSH. [Signed standalone installer](#install-ghost-core-08285).
+
+**Latest public distribution.** Preview 8 is an experimental research release. The installer passed on Debian x86-64 with synthetic Tessie and MQTT telemetry. Physical ARM64 installation, Preview 8 mobile device and accelerator qualification, phone-to-watch delivery, and physical TITAN X verification remain open.
+
+**Downloads.** [Android Companion 0.10.5 debug APK](https://github.com/prokyle123/tesla-intelligence-core/releases/download/v2.0.0-preview.8/GHOST-Companion-v0.10.5-proactive-debug.apk) · [Wear OS 0.10.0 debug APK](https://github.com/prokyle123/tesla-intelligence-core/releases/download/v2.0.0-preview.8/GHOST-Wear-v0.10.0-proactive-debug.apk) · [Core archive](https://github.com/prokyle123/tesla-intelligence-core/releases/download/v2.0.0-preview.8/ghost-tesla-core-v2.0.0-preview.8.tar.gz) · [Desktop worker archive](https://github.com/prokyle123/tesla-intelligence-core/releases/download/v2.0.0-preview.8/ghost-tesla-worker-v2.0.0-preview.8.tar.gz)
 
 ## One-command install
 
@@ -40,6 +41,12 @@ The launcher verifies a signed SHA-256 manifest and the selected archive. Guided
 
 [Preview 8 downloads](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.8) · [Release notes](docs/V2_PREVIEW_8_RELEASE.md) · [Install, upgrade and rollback](docs/INSTALL.md) · [Hardware and test coverage](docs/COMPATIBILITY.md)
 
+## Engineering scale
+
+![GHOST Engineering Scale. 71,509 code lines, 362 unique source files and 234 test declarations. The linked inventory lists code lines for each language.](docs/images/ghost-engineering-scale.svg)
+
+The Preview 8 source contains **246 Python modules**, **63 Kotlin files**, **64 static HTTP route declarations**, **24 systemd service templates** and **18 timers**. The readiness regression covers **16,362 grid cases** and **five critical-limit cases**. [Source commit, counts by language and reproduction commands](docs/ENGINEERING_SHOWCASE.md#source-measurement).
+
 ---
 
 GHOST is a local Tesla forecasting platform and experimental scientific laboratory. A Raspberry Pi owns the telemetry, production forecasts and evidence. Optional desktop GPUs and mobile accelerators explore better predictive methods. Android and Wear OS bring the same intelligence with you.
@@ -49,6 +56,10 @@ GHOST is a local Tesla forecasting platform and experimental scientific laborato
 | Battery and cabin thermal context, charging behavior and departure readiness | Physics-based digital twins, neural inference and distributed candidate search | Independent numerical receipts, chronological testing and prospective shadow forecasts |
 
 ## Intelligence in action
+
+![Winter Readiness on the reference Raspberry Pi](docs/images/v10/winter-readiness.webp)
+
+*Winter Readiness on the reference deployment.*
 
 ### 01 · Winter intelligence and thermal forecasting
 
@@ -220,20 +231,28 @@ flowchart LR
     V --> Q
 ```
 
-V10 schedules distinct residual and physical-model comparisons against measured history, routes work to capable workers, and can generate a follow-up from the first result. The Pi controls evidence partitions, lease expiration, deduplication, and acceptance. Research results do not change the served forecast automatically. The release differentiates ordinary live assignments, exploratory accelerator comparisons, and prospective evidence.
+The Pi controls evidence partitions, lease expiration, deduplication and numerical acceptance. An accepted worker result can feed a candidate evaluation. Separate evidence gates govern deployment. The scoped Level 1 path can automatically promote a qualified challenger for its horizon and temperature band and roll it back on degradation or stale evidence. [Promotion and rollback implementation](ghost_tesla_ai/mobile_governance.py).
 
 The reference V10 run produced **13 verified cross-domain assignments**, **14 native thermal jobs**, and a physical CPU/GPU/HTP comparison covering **244 matched model-window pairs per backend**. Serialized HTP context reuse lowered median interpreter setup from **716 ms to 563 ms** in that test. Large-batch crossover and continuous high utilization remain open. See the [release evidence and limitations](docs/V2_PREVIEW_6_RELEASE.md).
+
+## Research methods
+
+- **Thermal digital twin.** Conductance and capacity networks estimate pack trajectories. Charging power injects heat into the model, while the passive path follows pack-to-ambient retention. The state update propagates uncertainty and incorporates qualified pack observations.
+- **Readiness and learning.** Nonlinear charge and thermal curves feed the capped readiness index. Operational baselines, ridge residuals, tree boosting, feed-forward networks, recurrent neural forecasts and ensembles cover different prediction tasks.
+- **Scientific verification.** GENESIS compares physical and learned models through chronological replay, parameter search and prospective scoring. The Pi sets evidence partitions, verifies returned work and retains scientific memory. Candidate families share test horizons so evidence can be compared on like terms.
+
+[Equations, seven reviewed model families and implementation links](docs/ENGINEERING_SHOWCASE.md#predictive-and-research-implementations).
 
 ## Phone and watch
 
 | App | Installation and day-to-day use |
 | --- | --- |
-| **GHOST Companion 0.9.7** | Install the phone APK, open Connection settings, and enter your Core's base URL. Sync publishes readiness data to Wear OS and can run periodically or in continuous bridge mode. |
-| **GHOST Wear 0.8.0** | Install the Wear APK on the watch, open it once, and optionally add the readiness tile. The phone publishes snapshots through Google's Wearable Data Layer. The watch can request a refresh through the phone. |
+| **GHOST Companion 0.10.5** | Install the Preview 8 debug APK on a test phone and set the Core URL. The native app supports periodic or continuous Wear OS snapshot delivery. |
+| **GHOST Wear 0.10.0** | Install the matching debug APK on a test watch. Add the readiness tile, try the forecasting and thermal screens, or select a complication. Snapshots travel through Google's Wearable Data Layer. |
 | **Compute Intelligence** | On the phone, inspect connectivity, battery and thermal policy, active work, hardware evidence, and results. Research enrollment is opt-in and uses the private Tailnet route. |
 | **Core web apps** | Open the Core's dashboard and research panels directly on a trusted route. A separate browser app install is unnecessary. |
 
-The new V10 pair uses package identifier `com.ghost.winter`. The earlier public Java companion used a different identifier and can coexist. For the V10 pair, Android upgrades and phone-to-watch Data Layer compatibility depend on matching signing identities. See [mobile installation](docs/GHOST_V10.md#android-and-wear-os) and [Wear OS instructions](docs/WEAR_OS.md).
+The native pair shares application ID `com.ghost.winter` and a debug signer. In-place Android updates and phone-to-watch synchronization depend on signing compatibility. The earlier Java companion uses a separate identifier. The owner confirms the already deployed Android phone continues processing GHOST research jobs. That evidence applies to production. Independent qualification of the newly published APK and its watch delivery remains open. [Mobile setup](docs/GHOST_V10.md#android-and-wear-os) · [Wear OS setup](docs/WEAR_OS.md).
 
 ### CPU, CUDA, Adreno, and Hexagon
 
@@ -249,7 +268,34 @@ The new V10 pair uses package identifier `com.ghost.winter`. The earlier public 
 
 Winter Readiness exposes advisory events and forecast context. Supported browsers can read configured alerts aloud. Optional local briefing components can use a configured model such as Qwen3.5 4B to explain evidence and uncertainty. The watch and phone have separate notification, background execution, and voice settings. Availability depends on the device, installed voice engine, permissions, and connectivity.
 
-## Stack and deployment
+## Technology stack
+
+**Languages and runtime**
+![Python](https://img.shields.io/badge/Python-core-163b49?logo=python)
+![Kotlin](https://img.shields.io/badge/Kotlin-native-163b49?logo=kotlin)
+![Java](https://img.shields.io/badge/Java-legacy%20client-163b49)
+![JavaScript](https://img.shields.io/badge/JavaScript-dashboards-163b49?logo=javascript)
+
+**Learning and simulation**
+![PyTorch](https://img.shields.io/badge/PyTorch-GRU-11615b?logo=pytorch)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-model%20fitting-11615b?logo=scikitlearn)
+![NumPy](https://img.shields.io/badge/NumPy-numerical%20research-11615b?logo=numpy)
+![Digital twins](https://img.shields.io/badge/Thermal-digital%20twins-11615b)
+
+**Compute and native apps**
+![Pi](https://img.shields.io/badge/Raspberry%20Pi-Core-224a68?logo=raspberrypi)
+![CUDA](https://img.shields.io/badge/NVIDIA-CUDA-224a68?logo=nvidia)
+![HTP](https://img.shields.io/badge/Qualcomm-Hexagon%20HTP-224a68)
+![Adreno](https://img.shields.io/badge/Adreno-OpenGL%20ES-224a68)
+![Android](https://img.shields.io/badge/Android-Companion-224a68?logo=android)
+![Wear OS](https://img.shields.io/badge/Wear%20OS-native-224a68)
+
+**Infrastructure and integrity**
+![Flask](https://img.shields.io/badge/Flask-HTTP%20API-334155?logo=flask)
+![SQLite](https://img.shields.io/badge/SQLite-local%20evidence-334155?logo=sqlite)
+![systemd](https://img.shields.io/badge/systemd-services%20and%20timers-334155)
+![MQTT](https://img.shields.io/badge/MQTT-TeslaMate-334155)
+![Integrity](https://img.shields.io/badge/Release-Ed25519%20%2B%20SHA--256-334155)
 
 | Layer | Stack |
 | --- | --- |
@@ -260,18 +306,6 @@ Winter Readiness exposes advisory events and forecast context. Supported browser
 | Hardware | Reference Pi 5 and Galaxy S25 Ultra; 64-bit Debian-compatible Core host; Android API 26+ for the phone UI, Android 10+ ARM64 for EDGE execution |
 
 The preview ships the portable Core installer, desktop worker package, and the V10 research and mobile sources. The portable install starts the Core by itself. V10 EDGE setup is opt-in. The native TITAN sources are included as advanced research components, separate from the standard worker's setup.
-
-## Engineering scale
-
-| December 7 reference source review | Count |
-| --- | ---: |
-| Collected live Pi, GENESIS and mobile source-extension files | 342 |
-| Physical source lines | 137,076 |
-| Nonblank source lines | 123,119 |
-| Python files passing syntax parsing | 235 |
-| Recorded file checksums matching | 967 / 967 |
-
-Counts exclude prior release staging and tooling but include comments, embedded markup and possible staged variants; not unique authored logical lines or portable-package totals. See the developer manual for methodology.
 
 ## Documentation and releases
 
