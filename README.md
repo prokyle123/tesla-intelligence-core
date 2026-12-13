@@ -5,15 +5,14 @@
 **Predict the vehicle. Investigate the physics. Verify the evidence.**
 
 **71,509 authored code lines · 362 unique source files · 234 test declarations**
-Measured from the published Preview 8 source. [Engineering inventory](docs/ENGINEERING_SHOWCASE.md).
+
+[Quick start](#quick-start) · [Engineering inventory](docs/ENGINEERING_SHOWCASE.md) · [Research methods](#research-methods) · [Android and Wear OS](#phone-and-watch)
 
 [![Signed Core](https://img.shields.io/badge/CORE-0.8.28.5-20bfa9?style=for-the-badge)](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/ghost-core-v0.8.28.5)
 [![Latest research preview](https://img.shields.io/badge/RESEARCH-V2_PREVIEW_8-7c63df?style=for-the-badge)](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.8)
 [![License](https://img.shields.io/badge/LICENSE-MIT-334155?style=for-the-badge)](LICENSE)
 
 [![Smoke tests](https://github.com/prokyle123/tesla-intelligence-core/actions/workflows/smoke.yml/badge.svg)](https://github.com/prokyle123/tesla-intelligence-core/actions/workflows/smoke.yml)
-
-[Quick start](#quick-start) · [Engineering scale](#engineering-scale) · [Research methods](#research-methods) · [Android and Wear OS](#phone-and-watch) · [Manuals](#documentation-and-releases)
 
 </div>
 
@@ -45,7 +44,7 @@ The launcher verifies a signed SHA-256 manifest and the selected archive. Guided
 
 ![GHOST Engineering Scale. 71,509 code lines, 362 unique source files and 234 test declarations. The linked inventory lists code lines for each language.](docs/images/ghost-engineering-scale.svg)
 
-The Preview 8 source contains **246 Python modules**, **63 Kotlin files**, **64 static HTTP route declarations**, **24 systemd service templates** and **18 timers**. The readiness regression covers **16,362 grid cases** and **five critical-limit cases**. [Source commit, counts by language and reproduction commands](docs/ENGINEERING_SHOWCASE.md#source-measurement).
+The Preview 8 source contains **246 Python modules**, **63 Kotlin files**, **64 static HTTP route declarations**, **24 systemd service templates** and **18 timer templates**. The readiness regression covers **16,362 grid cases** and **five critical-limit cases**. [Source commit, counts by language and reproduction commands](docs/ENGINEERING_SHOWCASE.md#source-measurement).
 
 ---
 
@@ -302,7 +301,7 @@ Winter Readiness exposes advisory events and forecast context. Supported browser
 | Core runtime | Python, Flask, SQLite, NumPy, scikit-learn, and PyTorch |
 | Web and operations | JavaScript, HTML, CSS, Bash, systemd, and optional Tailscale |
 | Desktop research | Python and native CUDA C / PTX through the NVIDIA driver; optional restricted worker enrollment |
-| Mobile | Kotlin, AndroidX WorkManager, Google Play Services Wearable, OpenGL ES, LiteRT, and Qualcomm QNN |
+| Mobile | Kotlin, Jetpack Compose for Wear OS, AndroidX WorkManager, Google Play Services Wearable, OpenGL ES, LiteRT, and Qualcomm QNN |
 | Hardware | Reference Pi 5 and Galaxy S25 Ultra; 64-bit Debian-compatible Core host; Android API 26+ for the phone UI, Android 10+ ARM64 for EDGE execution |
 
 The preview ships the portable Core installer, desktop worker package, and the V10 research and mobile sources. The portable install starts the Core by itself. V10 EDGE setup is opt-in. The native TITAN sources are included as advanced research components, separate from the standard worker's setup.
