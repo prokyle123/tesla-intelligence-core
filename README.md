@@ -11,89 +11,89 @@ Local-first Tesla forecasts, thermal science and autonomous research on a Raspbe
 </div>
 
 <p align="center">
-  <img alt="Python" src="https://img.shields.io/badge/Python-245a68?style=flat-square">
-  <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-245a68?style=flat-square">
-  <img alt="Java" src="https://img.shields.io/badge/Java-245a68?style=flat-square">
-  <img alt="JavaScript" src="https://img.shields.io/badge/JavaScript-245a68?style=flat-square">
-  <img alt="C++" src="https://img.shields.io/badge/C%2B%2B-245a68?style=flat-square">
-  <img alt="CUDA C++" src="https://img.shields.io/badge/CUDA%20C%2B%2B-245a68?style=flat-square">
+  <img alt="Python" src="https://img.shields.io/badge/-Python-3776AB?style=for-the-badge&amp;labelColor=242A33&amp;logo=python&amp;logoColor=FFD343">
+  <img alt="Kotlin" src="https://img.shields.io/badge/-Kotlin-7F52FF?style=for-the-badge&amp;labelColor=242A33&amp;logo=kotlin&amp;logoColor=B49BFF">
+  <img alt="Java" src="https://img.shields.io/badge/-Java-3464A5?style=for-the-badge&amp;labelColor=242A33&amp;logo=openjdk&amp;logoColor=FFFFFF">
+  <img alt="JavaScript" src="https://img.shields.io/badge/-JavaScript-F7DF1E?style=for-the-badge&amp;labelColor=242A33&amp;logo=javascript&amp;logoColor=F7DF1E">
+  <img alt="C++" src="https://img.shields.io/badge/-C%2B%2B-00599C?style=for-the-badge&amp;labelColor=242A33&amp;logo=cplusplus&amp;logoColor=91C9FF">
+  <img alt="CUDA C++" src="https://img.shields.io/badge/-CUDA%20C%2B%2B-4F7800?style=for-the-badge&amp;labelColor=242A33&amp;logo=nvidia&amp;logoColor=9CDD36">
 </p>
 
 <p align="center">
-  <img alt="HTML" src="https://img.shields.io/badge/HTML-245a68?style=flat-square">
-  <img alt="CSS" src="https://img.shields.io/badge/CSS-245a68?style=flat-square">
-  <img alt="Bourne shell" src="https://img.shields.io/badge/Bourne%20shell-245a68?style=flat-square">
-  <img alt="PowerShell" src="https://img.shields.io/badge/PowerShell-245a68?style=flat-square">
-  <img alt="DOS Batch" src="https://img.shields.io/badge/DOS%20Batch-245a68?style=flat-square">
-  <img alt="SQL (embedded)" src="https://img.shields.io/badge/SQL%20(embedded)-245a68?style=flat-square">
+  <img alt="HTML" src="https://img.shields.io/badge/-HTML-B53A1B?style=for-the-badge&amp;labelColor=242A33&amp;logo=html5&amp;logoColor=FF835D">
+  <img alt="CSS" src="https://img.shields.io/badge/-CSS-663399?style=for-the-badge&amp;labelColor=242A33&amp;logo=css&amp;logoColor=B68CE3">
+  <img alt="Bourne shell" src="https://img.shields.io/badge/-Bourne%20shell-33751A?style=for-the-badge&amp;labelColor=242A33&amp;logo=gnubash&amp;logoColor=9CD67D">
+  <img alt="PowerShell" src="https://img.shields.io/badge/CLI-PowerShell-2671BE?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="DOS Batch" src="https://img.shields.io/badge/CMD-DOS%20Batch-505D77?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="SQL (embedded)" src="https://img.shields.io/badge/DATA-SQL%20%28embedded%29-265881?style=for-the-badge&amp;labelColor=242A33">
 </p>
 
 <p align="center">
-  <img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-1a645c?style=flat-square">
-  <img alt="Temporal GRU" src="https://img.shields.io/badge/Temporal%20GRU-1a645c?style=flat-square">
-  <img alt="scikit-learn" src="https://img.shields.io/badge/scikit--learn-1a645c?style=flat-square">
-  <img alt="NumPy" src="https://img.shields.io/badge/NumPy-1a645c?style=flat-square">
-  <img alt="MLP" src="https://img.shields.io/badge/MLP-1a645c?style=flat-square">
-  <img alt="Tree regression" src="https://img.shields.io/badge/Tree%20regression-1a645c?style=flat-square">
-  <img alt="Ridge residuals" src="https://img.shields.io/badge/Ridge%20residuals-1a645c?style=flat-square">
-  <img alt="Ensembles" src="https://img.shields.io/badge/Ensembles-1a645c?style=flat-square">
+  <img alt="PyTorch" src="https://img.shields.io/badge/-PyTorch-BE3723?style=for-the-badge&amp;labelColor=242A33&amp;logo=pytorch&amp;logoColor=FF7758">
+  <img alt="Temporal GRU" src="https://img.shields.io/badge/NN-Temporal%20GRU-7B499B?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="scikit-learn" src="https://img.shields.io/badge/-scikit--learn-A8540C?style=for-the-badge&amp;labelColor=242A33&amp;logo=scikitlearn&amp;logoColor=F89939">
+  <img alt="NumPy" src="https://img.shields.io/badge/-NumPy-013243?style=for-the-badge&amp;labelColor=242A33&amp;logo=numpy&amp;logoColor=79A9DC">
+  <img alt="MLP" src="https://img.shields.io/badge/NN-MLP-5344A0?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="Tree regression" src="https://img.shields.io/badge/FIT-Tree%20regression-386846?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="Ridge residuals" src="https://img.shields.io/badge/FIT-Ridge%20residuals-92562B?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="Ensembles" src="https://img.shields.io/badge/ML-Ensembles-963E65?style=for-the-badge&amp;labelColor=242A33">
 </p>
 
 <p align="center">
-  <img alt="Thermal digital twins" src="https://img.shields.io/badge/Thermal%20digital%20twins-245369?style=flat-square">
-  <img alt="Thermodynamics" src="https://img.shields.io/badge/Thermodynamics-245369?style=flat-square">
-  <img alt="Numerical simulation" src="https://img.shields.io/badge/Numerical%20simulation-245369?style=flat-square">
-  <img alt="Parameter inversion" src="https://img.shields.io/badge/Parameter%20inversion-245369?style=flat-square">
-  <img alt="Optimization" src="https://img.shields.io/badge/Optimization-245369?style=flat-square">
-  <img alt="Time-series forecasting" src="https://img.shields.io/badge/Time--series%20forecasting-245369?style=flat-square">
-  <img alt="Uncertainty calibration" src="https://img.shields.io/badge/Uncertainty%20calibration-245369?style=flat-square">
+  <img alt="Thermal digital twins" src="https://img.shields.io/badge/SIM-Thermal%20digital%20twins-036D77?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="Thermodynamics" src="https://img.shields.io/badge/SCI-Thermodynamics-9D4737?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="Numerical simulation" src="https://img.shields.io/badge/SCI-Numerical%20simulation-3B5497?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="Parameter inversion" src="https://img.shields.io/badge/MATH-Parameter%20inversion-78529B?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="Optimization" src="https://img.shields.io/badge/MATH-Optimization-8A622A?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="Time-series forecasting" src="https://img.shields.io/badge/TIME-Time--series%20forecasting-325F99?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="Uncertainty calibration" src="https://img.shields.io/badge/STATS-Uncertainty%20calibration-8B4670?style=for-the-badge&amp;labelColor=242A33">
 </p>
 
 <p align="center">
-  <img alt="Raspberry Pi" src="https://img.shields.io/badge/Raspberry%20Pi-345671?style=flat-square">
-  <img alt="ARM64" src="https://img.shields.io/badge/ARM64-345671?style=flat-square">
-  <img alt="TITAN X" src="https://img.shields.io/badge/TITAN%20X-345671?style=flat-square">
-  <img alt="RTX" src="https://img.shields.io/badge/RTX-345671?style=flat-square">
-  <img alt="Adreno GPU" src="https://img.shields.io/badge/Adreno%20GPU-345671?style=flat-square">
-  <img alt="Hexagon HTP / NPU" src="https://img.shields.io/badge/Hexagon%20HTP%20%2F%20NPU-345671?style=flat-square">
+  <img alt="Raspberry Pi" src="https://img.shields.io/badge/-Raspberry%20Pi-A22846?style=for-the-badge&amp;labelColor=242A33&amp;logo=raspberrypi&amp;logoColor=F45E83">
+  <img alt="ARM64" src="https://img.shields.io/badge/-ARM64-006A88?style=for-the-badge&amp;labelColor=242A33&amp;logo=arm&amp;logoColor=71D4EE">
+  <img alt="TITAN X" src="https://img.shields.io/badge/-TITAN%20X-4F7800?style=for-the-badge&amp;labelColor=242A33&amp;logo=nvidia&amp;logoColor=9CDD36">
+  <img alt="RTX" src="https://img.shields.io/badge/-RTX-4F7800?style=for-the-badge&amp;labelColor=242A33&amp;logo=nvidia&amp;logoColor=9CDD36">
+  <img alt="Adreno GPU" src="https://img.shields.io/badge/-Adreno%20GPU-3253DC?style=for-the-badge&amp;labelColor=242A33&amp;logo=qualcomm&amp;logoColor=92A5FF">
+  <img alt="Hexagon HTP / NPU" src="https://img.shields.io/badge/-Hexagon%20HTP%20%2F%20NPU-3253DC?style=for-the-badge&amp;labelColor=242A33&amp;logo=qualcomm&amp;logoColor=92A5FF">
 </p>
 
 <p align="center">
-  <img alt="Native Android" src="https://img.shields.io/badge/Native%20Android-345671?style=flat-square">
-  <img alt="Jetpack Compose" src="https://img.shields.io/badge/Jetpack%20Compose-345671?style=flat-square">
-  <img alt="WorkManager" src="https://img.shields.io/badge/WorkManager-345671?style=flat-square">
-  <img alt="Wear OS" src="https://img.shields.io/badge/Wear%20OS-345671?style=flat-square">
-  <img alt="Tiles / complications" src="https://img.shields.io/badge/Tiles%20%2F%20complications-345671?style=flat-square">
-  <img alt="Wearable Data Layer" src="https://img.shields.io/badge/Wearable%20Data%20Layer-345671?style=flat-square">
-  <img alt="Background EDGE" src="https://img.shields.io/badge/Background%20EDGE-345671?style=flat-square">
+  <img alt="Native Android" src="https://img.shields.io/badge/-Native%20Android-147447?style=for-the-badge&amp;labelColor=242A33&amp;logo=android&amp;logoColor=3DDC84">
+  <img alt="Jetpack Compose" src="https://img.shields.io/badge/-Jetpack%20Compose-285DBA?style=for-the-badge&amp;labelColor=242A33&amp;logo=jetpackcompose&amp;logoColor=78ADFF">
+  <img alt="WorkManager" src="https://img.shields.io/badge/-WorkManager-147447?style=for-the-badge&amp;labelColor=242A33&amp;logo=android&amp;logoColor=3DDC84">
+  <img alt="Wear OS" src="https://img.shields.io/badge/-Wear%20OS-285DBA?style=for-the-badge&amp;labelColor=242A33&amp;logo=wearos&amp;logoColor=78ADFF">
+  <img alt="Tiles / complications" src="https://img.shields.io/badge/WEAR-Tiles%20%2F%20complications-7A53AC?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="Wearable Data Layer" src="https://img.shields.io/badge/SYNC-Wearable%20Data%20Layer-2D648F?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="Background EDGE" src="https://img.shields.io/badge/EDGE-Background%20EDGE-1A675B?style=for-the-badge&amp;labelColor=242A33">
 </p>
 
 <p align="center">
-  <img alt="Flask" src="https://img.shields.io/badge/Flask-30566f?style=flat-square">
-  <img alt="SQLite" src="https://img.shields.io/badge/SQLite-30566f?style=flat-square">
-  <img alt="HTTP APIs" src="https://img.shields.io/badge/HTTP%20APIs-30566f?style=flat-square">
-  <img alt="MQTT" src="https://img.shields.io/badge/MQTT-30566f?style=flat-square">
-  <img alt="TeslaMate" src="https://img.shields.io/badge/TeslaMate-30566f?style=flat-square">
-  <img alt="Tessie" src="https://img.shields.io/badge/Tessie-30566f?style=flat-square">
-  <img alt="systemd" src="https://img.shields.io/badge/systemd-30566f?style=flat-square">
-  <img alt="Tailscale" src="https://img.shields.io/badge/Tailscale-30566f?style=flat-square">
+  <img alt="Flask" src="https://img.shields.io/badge/-Flask-3D434A?style=for-the-badge&amp;labelColor=242A33&amp;logo=flask&amp;logoColor=FFFFFF">
+  <img alt="SQLite" src="https://img.shields.io/badge/-SQLite-003B57?style=for-the-badge&amp;labelColor=242A33&amp;logo=sqlite&amp;logoColor=7DC6EE">
+  <img alt="HTTP APIs" src="https://img.shields.io/badge/API-HTTP%20APIs-37568C?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="MQTT" src="https://img.shields.io/badge/-MQTT-660066?style=for-the-badge&amp;labelColor=242A33&amp;logo=mqtt&amp;logoColor=E293E8">
+  <img alt="TeslaMate" src="https://img.shields.io/badge/MQTT-TeslaMate-9A3039?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="Tessie" src="https://img.shields.io/badge/API-Tessie-BA4F24?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="systemd" src="https://img.shields.io/badge/LINUX-systemd-5B6474?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="Tailscale" src="https://img.shields.io/badge/-Tailscale-4B4A46?style=for-the-badge&amp;labelColor=242A33&amp;logo=tailscale&amp;logoColor=FFFFFF">
 </p>
 
 <p align="center">
-  <img alt="GENESIS" src="https://img.shields.io/badge/GENESIS-1a645c?style=flat-square">
-  <img alt="EDGE" src="https://img.shields.io/badge/EDGE-1a645c?style=flat-square">
-  <img alt="HIVE" src="https://img.shields.io/badge/HIVE-1a645c?style=flat-square">
-  <img alt="Scientific memory" src="https://img.shields.io/badge/Scientific%20memory-1a645c?style=flat-square">
-  <img alt="Champion / challenger" src="https://img.shields.io/badge/Champion%20%2F%20challenger-1a645c?style=flat-square">
-  <img alt="Prospective validation" src="https://img.shields.io/badge/Prospective%20validation-1a645c?style=flat-square">
-  <img alt="Gated promotion" src="https://img.shields.io/badge/Gated%20promotion-1a645c?style=flat-square">
-  <img alt="Rollback" src="https://img.shields.io/badge/Rollback-1a645c?style=flat-square">
+  <img alt="GENESIS" src="https://img.shields.io/badge/LAB-GENESIS-6D469B?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="EDGE" src="https://img.shields.io/badge/WORK-EDGE-168073?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="HIVE" src="https://img.shields.io/badge/OPT%20IN-HIVE-976620?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="Scientific memory" src="https://img.shields.io/badge/LAB-Scientific%20memory-385991?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="Champion / challenger" src="https://img.shields.io/badge/MODEL-Champion%20%2F%20challenger-804478?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="Prospective validation" src="https://img.shields.io/badge/PROOF-Prospective%20validation-37663F?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="Gated promotion" src="https://img.shields.io/badge/GATE-Gated%20promotion-216E61?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="Rollback" src="https://img.shields.io/badge/SAFE-Rollback-974B34?style=for-the-badge&amp;labelColor=242A33">
 </p>
 
 <p align="center">
-  <img alt="Ed25519" src="https://img.shields.io/badge/Ed25519-375367?style=flat-square">
-  <img alt="SHA-256" src="https://img.shields.io/badge/SHA--256-375367?style=flat-square">
-  <img alt="Local-first telemetry" src="https://img.shields.io/badge/Local--first%20telemetry-375367?style=flat-square">
+  <img alt="Ed25519" src="https://img.shields.io/badge/SIGN-Ed25519-6C4C94?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="SHA-256" src="https://img.shields.io/badge/HASH-SHA--256-2E617B?style=for-the-badge&amp;labelColor=242A33">
+  <img alt="Local-first telemetry" src="https://img.shields.io/badge/LOCAL-Local--first%20telemetry-1A675B?style=for-the-badge&amp;labelColor=242A33">
 </p>
 
 <div align="center">
@@ -101,7 +101,7 @@ Local-first Tesla forecasts, thermal science and autonomous research on a Raspbe
 [![GHOST 2.0 Experimental Preview 8](https://img.shields.io/badge/Preview%208-experimental-416481?style=for-the-badge)](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/v2.0.0-preview.8)
 [![Signed standalone Core 0.8.28.5](https://img.shields.io/badge/Standalone%20Core-0.8.28.5-228372?style=for-the-badge)](https://github.com/prokyle123/tesla-intelligence-core/releases/tag/ghost-core-v0.8.28.5)
 [![MIT license](https://img.shields.io/badge/License-MIT-334155?style=for-the-badge)](LICENSE)
-[![GitHub smoke test status](https://github.com/prokyle123/tesla-intelligence-core/actions/workflows/smoke.yml/badge.svg)](https://github.com/prokyle123/tesla-intelligence-core/actions/workflows/smoke.yml)
+[![GitHub smoke test status](https://img.shields.io/github/actions/workflow/status/prokyle123/tesla-intelligence-core/smoke.yml?branch=main&style=for-the-badge&label=Smoke%20CI&labelColor=242A33&logo=githubactions&logoColor=9AD0FF)](https://github.com/prokyle123/tesla-intelligence-core/actions/workflows/smoke.yml)
 
 [Quick start](#quick-start) · [Engineering](#engineering-scale) · [Model architecture](#neural-networks-and-machine-learning) · [Native apps](#phone-and-watch) · [Downloads](#documentation-and-downloads)
 
