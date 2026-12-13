@@ -194,6 +194,22 @@ GENESIS schedules candidate studies and follow-ups, records scientific evidence,
 The native phone app tracks readiness, forecasts and compute receipts. Wear OS offers readiness, forecast, charging, climate and thermal views along with a tile and three complication providers. Preview 8 APKs share a debug certificate. The owner confirms the already-deployed Android phone continues processing research jobs. The Preview 8 build and its phone-to-watch delivery still await independent device qualification.
 
 
+### Android companion — native mobile research in action
+
+The Tesla companion combines vehicle readiness and thermal intelligence with an optional on-device research worker. Its Science and Compute Intelligence screens show Pi-accepted receipts, inference history, CPU/GPU/Qualcomm HTP attribution, cumulative trends, certified studies and adaptive power controls. Users can select operating profiles, pause computation, restrict it to charging, control cellular access and configure an unplugged battery reserve. Android thermal protection continues to apply.
+
+**Reference phone — December 12, 2026.** The captured 15-minute Science view reports 49 Pi-accepted jobs, 270,336 verified inferences, 49 certified outcomes, zero rejected receipts and zero recorded failure events. The separate Compute Intelligence screen shows a processor breakdown and recorded job timing. These are dated deployment observations, not benchmark guarantees, global HIVE totals, or independent qualification of the published Preview 8 APK. Recorded compute time is not a hardware-utilization measurement.
+
+| Verified inference trends | Pi-accepted job trends | Processor bars and certification | Cumulative jobs and inferences |
+| :---: | :---: | :---: | :---: |
+| <a href="docs/images/companion/reference-2026-12-12/science-inferences.webp"><img src="docs/images/companion/reference-2026-12-12/science-inferences.webp" width="180" alt="Verified inference trends"></a> | <a href="docs/images/companion/reference-2026-12-12/science-jobs.webp"><img src="docs/images/companion/reference-2026-12-12/science-jobs.webp" width="180" alt="Pi-accepted job trends"></a> | <a href="docs/images/companion/reference-2026-12-12/science-processor-bars.webp"><img src="docs/images/companion/reference-2026-12-12/science-processor-bars.webp" width="180" alt="Processor bars and certification"></a> | <a href="docs/images/companion/reference-2026-12-12/science-cumulative.webp"><img src="docs/images/companion/reference-2026-12-12/science-cumulative.webp" width="180" alt="Cumulative jobs and inferences"></a> |
+
+| Recent certified studies | Accepted research by processor | Adaptive operating profiles | Battery and research controls |
+| :---: | :---: | :---: | :---: |
+| <a href="docs/images/companion/reference-2026-12-12/science-certified-studies.webp"><img src="docs/images/companion/reference-2026-12-12/science-certified-studies.webp" width="180" alt="Recent certified studies"></a> | <a href="docs/images/companion/reference-2026-12-12/compute-processor-breakdown.webp"><img src="docs/images/companion/reference-2026-12-12/compute-processor-breakdown.webp" width="180" alt="Accepted research by processor"></a> | <a href="docs/images/companion/reference-2026-12-12/compute-operating-profiles.webp"><img src="docs/images/companion/reference-2026-12-12/compute-operating-profiles.webp" width="180" alt="Adaptive operating profiles"></a> | <a href="docs/images/companion/reference-2026-12-12/compute-research-controls.webp"><img src="docs/images/companion/reference-2026-12-12/compute-research-controls.webp" width="180" alt="Battery and research controls"></a> |
+
+*Authentic reference-phone captures; system status and navigation bars cropped for presentation. Select an image to view it at full size.*
+
 ### Wear OS — intelligence on your wrist
 
 The native Wear OS companion includes **13 swipeable in-app screens**, configurable circular edge rings, on-watch alerts and spoken intelligence. It displays the Pi's measured conditions and forecasts through the paired Android companion.
