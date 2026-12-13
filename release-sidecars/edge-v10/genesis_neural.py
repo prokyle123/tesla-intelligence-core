@@ -11,9 +11,9 @@ from collections import defaultdict
 POLICY = 'genesis-neural-search-v1'
 BACKEND = 'Qualcomm HTP'
 TOLERANCE = .002
-LOW_WATER = 8
-HIGH_WATER = 24
-MAX_PARENTS = 6
+LOW_WATER = 16
+HIGH_WATER = 48
+MAX_PARENTS = 12
 
 
 def encoded(value):
@@ -39,6 +39,11 @@ def variants(weights):
              for bias in (-.25, -.10, .10, .25)
              for i in range(6)]
     arms += [(.25, 0., i) for i in range(6)]
+    # GENESIS accelerator expansion: fixed development grid, no new labels.
+    arms += [(gain, bias, None) for gain in (.125,.375,.625,.875,1.125,1.375,1.625,1.75,2.)
+             for bias in (-.375,-.1875,-.05,0.,.05,.1875,.375)]
+    arms += [(gain, bias, unit) for gain in (.375,.875,1.125,1.625)
+             for bias in (-.1875,-.05,.05,.1875) for unit in range(6)]
     for gain, bias, ablate in arms:
         w = list(weights)
         for i in range(24, 31):
@@ -54,14 +59,91 @@ def variants(weights):
         yield key, w, {'gain':gain,'bias_f':bias,'ablated_unit':ablate}
 
 
-def plan(db, now, version, schema, add):
-    db.execute('''CREATE TABLE IF NOT EXISTS genesis_neural_candidates(
-        job TEXT PRIMARY KEY, parent TEXT NOT NULL, variant TEXT NOT NULL,
-        created REAL NOT NULL, UNIQUE(parent,variant))''')
-    pending = db.execute('''SELECT count(*) FROM genesis_neural_candidates c JOIN jobs j ON j.id=c.job
-                          WHERE j.state IN ('queued','leased')''').fetchone()[0]
-    if pending >= LOW_WATER:
-        return 0
+
+# GHOST_FEATURE_SENSITIVITY_V1
+_original_variants = variants
+
+def variants(weights):
+    """Preserve existing search; add fixed input-response sensitivity."""
+    if len(weights) != 31 or not all(
+        math.isfinite(w) and abs(w) <= 40 for w in weights
+    ):
+        return
+
+    seen = {digest(weights)}
+
+    for key, w, arm in _original_variants(weights):
+        seen.add(key)
+        yield key, w, arm
+
+    experiments = []
+
+    # Independent input sensitivity and complete feature ablation.
+    for feature in range(3):
+        for scale in (0., .5, .75, .9, 1.1, 1.25, 1.5):
+            for gain in (.75, 1., 1.25):
+                scales = [1., 1., 1.]
+                scales[feature] = scale
+                experiments.append((scales, gain))
+
+    # Interaction between pairs of physical inputs.
+    for a, b in ((0,1), (0,2), (1,2)):
+        for sa in (.75, 1.25):
+            for sb in (.75, 1.25):
+                scales = [1., 1., 1.]
+                scales[a] = sa
+                scales[b] = sb
+                experiments.append((scales, 1.))
+
+    for scales, gain in experiments:
+        w = list(weights)
+
+        for unit in range(6):
+            for feature in range(3):
+                w[4*unit+feature] *= scales[feature]
+
+        for i in range(24,31):
+            w[i] *= gain
+
+        w = [0. if x == 0 else x for x in w]
+        key = digest(w)
+
+        if key in seen or not all(
+            math.isfinite(x) and abs(x)<=40 for x in w
+        ):
+            continue
+
+        seen.add(key)
+        yield key, w, {
+            'gain': gain,
+            'bias_f': 0.,
+            'ablated_unit': None,
+            'feature_scales': scales,
+            'experiment': 'physical-input-sensitivity-v1'
+        }
+
+
+    # Fixed paired hidden-unit ablation and antagonistic gain tests. Existing
+    # variants retain their exact order, hashes and verification contract.
+    for i in range(6):
+        for j in range(i+1,6):
+            for gi,gj in ((0.,0.),(.5,.5),(.5,1.5),(1.5,.5),(1.5,1.5)):
+                for bias in (0.,-.10,.10):
+                    w=list(weights)
+                    w[24+i]*=gi; w[24+j]*=gj; w[-1]+=bias
+                    w=[0. if x==0 else x for x in w]
+                    key=digest(w)
+                    if key in seen or not all(abs(x)<=40 for x in w):continue
+                    seen.add(key)
+                    yield key,w,{'gain':1.,'bias_f':bias,'ablated_unit':None,
+                                 'experiment':'paired-hidden-unit-robustness-v1',
+                                 'units':[i,j],'unit_gains':[gi,gj]}
+
+
+def prepare(db):
+    exists=db.execute("SELECT 1 FROM sqlite_master WHERE name='genesis_neural_candidates'").fetchone()
+    pending=db.execute("SELECT count(*) FROM genesis_neural_candidates c JOIN jobs j ON j.id=c.job WHERE j.state IN ('queued','leased')").fetchone()[0] if exists else 0
+    if pending>=LOW_WATER:return []
     # Only previously admitted chronological development panels. Never expand the
     # five-row thermal-twin benchmark or reuse sealed prospective/holdout labels.
     parents = db.execute('''SELECT j.id,s.spec,s.calibration FROM edge_studies s JOIN jobs j USING(id)
@@ -75,7 +157,7 @@ def plan(db, now, version, schema, add):
         rows, actual, days = spec['rows'],cal['actual'],cal['days']
         if not (256 <= len(rows) <= 8192 and len(rows)==len(actual)==len(days) and len(set(days))>=4):
             continue
-        done = {r[0] for r in db.execute('SELECT variant FROM genesis_neural_candidates WHERE parent=?',(parent,))}
+        done = {r[0] for r in db.execute('SELECT variant FROM genesis_neural_candidates WHERE parent=?',(parent,))} if exists else set()
         arms = [(key,w,arm) for key,w,arm in variants(spec['model']['weights']) if key not in done]
         if not arms:
             continue
@@ -86,13 +168,31 @@ def plan(db, now, version, schema, add):
             prediction=row[3]+w0[-1]+sum(w0[24+j]*max(0.,w0[4*j+3]+sum(w0[4*j+i]*row[i] for i in range(3))) for j in range(6))
             error_days[day].append(abs(y-prediction))
         parent_mae=statistics.mean(map(statistics.mean,error_days.values()))
-        prepared.append((parent,spec,cal,parent_mae,iter(arms)))
+        prepared.append((parent,spec,cal,parent_mae,arms))
+    return prepared
+
+
+def plan(db, now, version, schema, add, prepared=None, max_new=HIGH_WATER):
+    db.execute('''CREATE TABLE IF NOT EXISTS genesis_neural_candidates(
+        job TEXT PRIMARY KEY, parent TEXT NOT NULL, variant TEXT NOT NULL,
+        created REAL NOT NULL, UNIQUE(parent,variant))''')
+    pending=db.execute("SELECT count(*) FROM genesis_neural_candidates c JOIN jobs j ON j.id=c.job WHERE j.state IN ('queued','leased')").fetchone()[0]
+    if pending>=LOW_WATER:return 0
+    if prepared is None:prepared=prepare(db)
+    # Recheck parent state and candidate identity inside the write transaction.
+    ready=[]
+    for parent,spec,cal,parent_mae,arms in prepared:
+        if not db.execute("SELECT 1 FROM jobs WHERE id=? AND state IN ('queued','leased','finished')",(parent,)).fetchone():continue
+        done={r[0] for r in db.execute('SELECT variant FROM genesis_neural_candidates WHERE parent=?',(parent,))}
+        remaining=[arm for arm in arms if arm[0] not in done]
+        if remaining:ready.append((parent,spec,cal,parent_mae,iter(remaining)))
+    prepared=ready
     created=0
     # Fairly interleave horizons and source models.
-    while prepared and pending+created < HIGH_WATER:
+    while prepared and pending+created < HIGH_WATER and created < max_new:
         remaining=[]
         for parent,spec,cal,parent_mae,arms in prepared:
-            if pending+created >= HIGH_WATER:
+            if pending+created >= HIGH_WATER or created >= max_new:
                 break
             arm=next(arms,None)
             if arm is None:
@@ -107,7 +207,7 @@ def plan(db, now, version, schema, add):
             created += add(db,[case],version,schema,now)
             if db.execute('SELECT 1 FROM jobs WHERE id=?',(job,)).fetchone():
                 db.execute('INSERT OR IGNORE INTO genesis_neural_candidates VALUES(?,?,?,?)',(job,parent,key,now))
-                db.execute("UPDATE jobs SET priority=145 WHERE id=? AND state='queued'",(job,))
+                db.execute("UPDATE jobs SET priority=175 WHERE id=? AND state='queued'",(job,))
             remaining.append((parent,spec,cal,parent_mae,arms))
         prepared=remaining
     return created

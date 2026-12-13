@@ -18,4 +18,6 @@ NVIDIA drivers and CUDA are separately installed under NVIDIA terms. For GGUF, Q
 
 ## GHOST V10 phone APK
 
+In Preview 8, the phone APK carries the runtime AAR's Qualcomm Technologies AI Stack License and notice file and the delegate AAR's Qualcomm Innovation Center AI Model Hub License under `assets/third-party/qualcomm/`. Both licenses cover object code incorporated into an application under their respective terms. Gradle acquires the AARs from Maven Central for local builds.
+
 The phone app incorporates Qualcomm QNN Runtime and QNN Delegate for LiteRT 2.34.0 as object code inside the APK. They remain subject to the vendor?s [AI Model Hub License](https://softwarecenter.qualcomm.com/api/download/software/licenses/ai_model_hub/v1/LICENSE.pdf) and retain their vendor notices. The project MIT license applies to project source rather than the incorporated vendor binaries. AndroidX, Kotlin, LiteRT, and Google Play Services Wearable are declared in the mobile Gradle source.

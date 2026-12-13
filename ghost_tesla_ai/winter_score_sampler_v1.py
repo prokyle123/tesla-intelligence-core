@@ -11,7 +11,7 @@ def sample():
         row=con.execute('SELECT ts FROM telemetry ORDER BY ts DESC LIMIT 1').fetchone()
     if not row or now-float(row['ts']) > 1800 or float(row['ts']) > now+120:
         return 'SKIPPED: stale or missing telemetry (no new score written)'
-    board=attach_score_history(build_winter_board())
+    board=attach_score_history(build_winter_board(record=True))
     status=board.get('score_history_status')
     if status=='HISTORY UNAVAILABLE': raise RuntimeError(status)
     score=board['score'] if board['score_available'] else 'unavailable'

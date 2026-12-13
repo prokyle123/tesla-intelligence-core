@@ -175,7 +175,7 @@ function renderOverview(live,history){
   const age=live.at-Number(live.pipeline.at);
   $('overview-pipeline').textContent=age<120?'Pipeline operating':Number.isFinite(age)?'Science cycle stale':'Awaiting first cycle';
   replace('overview-kpis',[
-    card('Mobile workers',active.filter(w=>w.tier>0).length+' eligible · TITAN X '+title(live.desktop.state),active.length,'teal'),
+    card('EDGE workers',active.filter(w=>w.tier>0).length+' eligible · TITAN X '+title(live.desktop.state),active.length,'teal'),
     card('Research queue',(c.leased||0)+' running · '+live.active_campaigns.length+' campaigns',c.queued||0,'',spark(history?.samples||[],'queued')),
     card('Completed jobs',(c.failed||0)+' failed · '+(c.cancelled||0)+' cancelled',count(c.finished||0),'',spark(history?.events||[],'jobs')),
     card('Certified fits',s ? count(s.predictions)+' predictions verified':'Pi verification ledger',count(s?.fits),'teal'),
@@ -255,10 +255,10 @@ function renderWorkers(live,history){
     const known=w.device==='SM-S938U1';
     const work=liveJobs(live).find(x=>x.worker===w.id);
     const latest=live.activity.find(x=>x.worker===w.id);
-    return '<section class="panel"><header><div><div class="eyebrow">'+(w.intelligence_class==='desktop'?'DESKTOP CPU':'MOBILE EDGE')+'</div><h2>'+esc(deviceName(w.device))+
+    return '<section class="panel"><header><div><div class="eyebrow">'+(w.training==='CUDA'?'DESKTOP CUDA':w.intelligence_class==='desktop'?'DESKTOP CPU':'MOBILE EDGE')+'</div><h2>'+esc(deviceName(w.device))+
       '</h2></div>'+badge(workerState(w,live))+'</header>'+facts([
       ['Enrollment',w.id],['Model',w.device],['Processor',m.soc||(known?'Snapdragon 8 Elite · device audit':missing)],
-      ['GPU',known?'Adreno 830 · hardware verified':missing],['Dedicated accelerator',known?'Qualcomm HTP · probe verified':missing],
+      ['GPU',w.training==='CUDA'?w.device:known?'Adreno 830 · hardware verified':missing],['Dedicated accelerator',known?'Qualcomm HTP · probe verified':missing],
       ['Active backend',work?(m.active_backend||'Lease issued'): 'Idle'],['GPU execution',m.gpu_dispatch?'Dispatch observed at last sample':'No active dispatch reported'],
       ['HTP research',known&&acceptance?'DSP execution verified in comparative replay; experimental dispatch tracked below':'Device report only'],
       ['Last accepted backend',latest?.backend],['Frameworks',known?'OpenGL ES / QNN / '+(w.accelerators?.split(';')[0]||'NNAPI'):w.accelerators?.split(';')[0]],
@@ -267,7 +267,7 @@ function renderWorkers(live,history){
       ['Next eligible workload',w.next_eligible?.purpose||w.next_eligible?.campaign],
       ['Next when available',w.next_when_available?.purpose||w.next_when_available?.campaign],
       ['Idle or policy reason',w.idle_reason],['Assigned rows',work?.batch_rows?count(work.batch_rows):missing],
-      ['GPU utilization',unit(m.gpu_utilization_pct,'%',0)],['NPU utilization',unit(m.npu_utilization_pct,'%',0)],
+      ['GPU utilization',unit(m.gpu_utilization_pct,'%',0)],['GPU temperature',unit(m.gpu_temp_c == null ? null : m.gpu_temp_c * 1.8 + 32,'°F',0)],['GPU power',unit(m.gpu_power_w,'W',1)],['GPU memory',unit(m.gpu_memory_mib,'MiB',0)],['NPU utilization',unit(m.npu_utilization_pct,'%',0)],
       ['Last certified result',when(w.last_successful_result?.at)],
       ['Contribution',Number.isFinite(w.last_successful_result?.paired_mae_gain)
         ?(w.last_successful_result.paired_mae_gain.toFixed(3)+' '+(w.last_successful_result.comparison_units||'')+' MAE improvement versus '+(w.last_successful_result.reference_baseline||'reference'))
@@ -933,7 +933,3 @@ function renderNativeResearch(data){
       [['mae','Fit MAE °F']],{time:false,join:true,label:'Parked cooldown objective over the rate grid',axisPrecision:3})+
     '<p class="caption">The rate range uses a 0.10 °F training-loss tolerance. It is an identifiability diagnostic, with no prospective confidence claim.</p>');
 }
-
-
-// Portable navigation from the current EDGE host.
-document.querySelectorAll('a[href^="http://127.0.0.1:8766/"]').forEach(a => { const u = new URL(a.href); u.hostname = location.hostname; a.href = u.href; });

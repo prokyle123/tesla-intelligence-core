@@ -1,6 +1,6 @@
 """Continuous archive studies and prospective, production-paired shadow evidence."""
 from collections import defaultdict
-from contextlib import closing
+from contextlib import closing, nullcontext
 import hashlib
 import json
 import math
@@ -510,48 +510,55 @@ def summarize(db, now=None):
 
 
 def cycle(db, archives, ledger, now, version, wire_schema, *, features=None, vehicle=None, sparse_path=None,
-          failure_evidence=None):
-    planned = db.execute("SELECT value FROM edge_science_state WHERE key='planned_at'").fetchone()
-    queued = 0
-    if planned is None or now-float(planned[0])>=300:
-        queued = plan(db,archives,ledger,now,version,wire_schema)
-        db.execute("INSERT OR REPLACE INTO edge_science_state VALUES('planned_at',?)",(str(now),))
+          failure_evidence=None, writer=None):
+    # Each phase commits atomically; release the writer between independent phases.
+    if writer is None:
+        writer = lambda _owner: nullcontext(db)
+    with writer('science_base_plan') as db:
+        planned = db.execute("SELECT value FROM edge_science_state WHERE key='planned_at'").fetchone()
+        queued = 0
+        if planned is None or now-float(planned[0])>=300:
+            queued = plan(db,archives,ledger,now,version,wire_schema)
+            db.execute("INSERT OR REPLACE INTO edge_science_state VALUES('planned_at',?)",(str(now),))
     expanded=0
-    feature_plan=db.execute("SELECT value FROM edge_science_state WHERE key='feature_planned_at'").fetchone()
-    if features is not None and (not feature_plan or now-float(feature_plan[0])>=900):
-        expanded=campaign.plan(db,archives,features,vehicle,now,version,wire_schema,
-                              __import__(__name__))
-        db.execute("INSERT OR REPLACE INTO edge_science_state VALUES('feature_planned_at',?)",(str(now),))
-    exploratory = exploration.plan(db, archives, now, version, wire_schema, __import__(__name__),
-                                   weaknesses(ledger, now, archive.HORIZONS),sparse_path)
-    estimate=edge_failures.cost(db,now)
-    if sparse_path:
-        evidence=edge_failures.questions(ledger,now) if failure_evidence is None else failure_evidence
-        remaining={}
-        reserved=set.union(*(exploration.sealed_days(archives,'level1',label,DAY) for label in ('h3','h6')))
-        for label in ('h6','h3'):
-            question=evidence.get(('charging_passive',label))
-            if not question:
-                remaining[label]={'reason':'Fewer than two verified matured sessions'}
-                continue
-            detail=remaining[label]={'question':question}
-            if estimate['estimated_pending_compute_s']<max(1,estimate['target_compute_s']):
-                exploratory+=edge_dense.plan(db,sparse_path.parent,reserved,now,version,wire_schema,
-                                             __import__(__name__),HORIZONS[label],question,detail)
-        db.execute("INSERT OR REPLACE INTO edge_science_state VALUES('failure_questions',?)",
-                   (encode({'at':now,'long_charging':remaining}),))
-    db.execute("INSERT OR REPLACE INTO edge_science_state VALUES('compute_backlog',?)",
-               (encode(edge_failures.cost(db,now)),))
-    activate(db,archives,now)
-    baseline_checks, expanded_checks = defaultdict(int), defaultdict(int)
-    frozen = freeze(db,ledger,now,features,decisions=baseline_checks) if ledger is not None else 0
-    scored = score(db,ledger,now) if ledger is not None else 0
-    if ledger is not None:
-        frozen += freeze(db,ledger,now,features,expanded=True,decisions=expanded_checks)
-        scored += score(db,ledger,now,expanded=True)
-    values = {'at':str(now),'ledger':'read-only available' if ledger is not None else 'unavailable',
-              'queued':str(queued+expanded+exploratory),'frozen':str(frozen),'scored':str(scored)}
-    for name, checks in (('shadow_last_checks', baseline_checks), ('expanded_shadow_last_checks', expanded_checks)):
-        if checks:
-            values[name] = encode({'at': now, **checks})
-    db.executemany('INSERT OR REPLACE INTO edge_science_state VALUES(?,?)',values.items())
+    with writer('science_feature_plan') as db:
+        feature_plan=db.execute("SELECT value FROM edge_science_state WHERE key='feature_planned_at'").fetchone()
+        if features is not None and (not feature_plan or now-float(feature_plan[0])>=900):
+            expanded=campaign.plan(db,archives,features,vehicle,now,version,wire_schema,
+                                  __import__(__name__))
+            db.execute("INSERT OR REPLACE INTO edge_science_state VALUES('feature_planned_at',?)",(str(now),))
+    with writer('science_exploration') as db:
+        exploratory = exploration.plan(db, archives, now, version, wire_schema, __import__(__name__),
+                                       weaknesses(ledger, now, archive.HORIZONS),sparse_path)
+        estimate=edge_failures.cost(db,now)
+        if sparse_path:
+            evidence=edge_failures.questions(ledger,now) if failure_evidence is None else failure_evidence
+            remaining={}
+            reserved=set.union(*(exploration.sealed_days(archives,'level1',label,DAY) for label in ('h3','h6')))
+            for label in ('h6','h3'):
+                question=evidence.get(('charging_passive',label))
+                if not question:
+                    remaining[label]={'reason':'Fewer than two verified matured sessions'}
+                    continue
+                detail=remaining[label]={'question':question}
+                if estimate['estimated_pending_compute_s']<max(1,estimate['target_compute_s']):
+                    exploratory+=edge_dense.plan(db,sparse_path.parent,reserved,now,version,wire_schema,
+                                                 __import__(__name__),HORIZONS[label],question,detail)
+            db.execute("INSERT OR REPLACE INTO edge_science_state VALUES('failure_questions',?)",
+                       (encode({'at':now,'long_charging':remaining}),))
+        db.execute("INSERT OR REPLACE INTO edge_science_state VALUES('compute_backlog',?)",
+                   (encode(edge_failures.cost(db,now)),))
+    with writer('science_shadow') as db:
+        activate(db,archives,now)
+        baseline_checks, expanded_checks = defaultdict(int), defaultdict(int)
+        frozen = freeze(db,ledger,now,features,decisions=baseline_checks) if ledger is not None else 0
+        scored = score(db,ledger,now) if ledger is not None else 0
+        if ledger is not None:
+            frozen += freeze(db,ledger,now,features,expanded=True,decisions=expanded_checks)
+            scored += score(db,ledger,now,expanded=True)
+        values = {'at':str(now),'ledger':'read-only available' if ledger is not None else 'unavailable',
+                  'queued':str(queued+expanded+exploratory),'frozen':str(frozen),'scored':str(scored)}
+        for name, checks in (('shadow_last_checks', baseline_checks), ('expanded_shadow_last_checks', expanded_checks)):
+            if checks:
+                values[name] = encode({'at': now, **checks})
+        db.executemany('INSERT OR REPLACE INTO edge_science_state VALUES(?,?)',values.items())

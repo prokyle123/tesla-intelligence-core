@@ -14,11 +14,12 @@ from ghost_tesla_ai import telemetry_registry as registry
 import intelligence_research as intelligence
 import edge_scheduling as scheduling
 
-RANGES = {'1h': 3600, '6h': 21600, '24h': 86400, '7d': 604800, '30d': 2592000, 'all': None}
+RANGES = {'5m': 300, '15m': 900, '1h': 3600, '6h': 21600, '24h': 86400, '7d': 604800, '30d': 2592000, 'all': None}
 MOBILE_FIELDS = {
     'battery_pct': (0, 100), 'battery_f': (-22, 176), 'current_ma': (-30000, 30000),
     'power_w': (-180, 180), 'cpu_pct': (0, 6400), 'ram_available_mib': (0, 262144),
     'pss_mib': (0, 262144), 'thermal': (0, 6), 'latency_ms': (0, 30000),
+    'gpu_temp_c': (0,120), 'gpu_power_w': (0,350), 'gpu_memory_mib': (0,65536),
     'gpu_utilization_pct': (0,100), 'npu_utilization_pct': (0,100),
 }
 TEXT_FIELDS = ('profile', 'reason', 'charging', 'soc', 'phase', 'active_backend')
@@ -50,6 +51,7 @@ CAMPAIGNS = {
     'cold-regime': ('Cold-temperature regime', 'Evaluate the matched cold ambient-temperature cohort.'),
     'paired-study': ('Physics-informed and residual fits', 'Compare residual families against the matched physical forecast.'),
     'neural-training': ('Neural residual learning', 'Fit the existing six-unit ReLU residual model.'),
+    'ghost-live-mobile-v1': ('Live sensitivity', 'Fresh Level 1 forecast sensitivity; no measured outcome or production eligibility.'),
     'independent-replay': ('Independent validation', 'Replay mobile outputs against the Pi reference.'),
 }
 WORK_FEATURES = {
@@ -109,11 +111,10 @@ def recover_events(db, now, max_attempts):
         FROM jobs WHERE state='leased' AND expires<=?""", (now, max_attempts, now))
 
 
-def record_sample(db, path, now):
+def prepare_sample(db, path, now):
     bucket = int(now // 300)*300
     if db.execute('SELECT 1 FROM edge_dashboard_samples WHERE at=?', (bucket,)).fetchone():
-        return
-    counts = dict(db.execute("SELECT state,count(*) FROM jobs WHERE state IN ('queued','leased') GROUP BY state"))
+        return None
     snapshot = registry.status(path) if path else {}
     coverage = snapshot.get('coverage', {})
     fleet = None
@@ -124,13 +125,25 @@ def record_sample(db, path, now):
                                     (registry.latest_vehicle(),)).fetchone()[0]
         except sqlite3.Error:
             pass
+    return (bucket, sum(r['records'] for r in coverage.values()) if coverage else None, fleet,
+            path.stat().st_size if path and path.exists() else None)
+
+
+def record_prepared_sample(db, sample, now):
+    if sample is None:return
+    bucket, observations, fleet, stored_bytes = sample
+    if db.execute('SELECT 1 FROM edge_dashboard_samples WHERE at=?', (bucket,)).fetchone():return
+    counts = dict(db.execute("SELECT state,count(*) FROM jobs WHERE state IN ('queued','leased') GROUP BY state"))
     db.execute('INSERT INTO edge_dashboard_samples VALUES(?,?,?,?,?,?)',
-               (bucket, counts.get('queued', 0), counts.get('leased', 0),
-                sum(r['records'] for r in coverage.values()) if coverage else None, fleet,
-                path.stat().st_size if path and path.exists() else None))
+               (bucket, counts.get('queued', 0), counts.get('leased', 0), observations, fleet, stored_bytes))
     cutoff = now - 32*86400
     db.execute('DELETE FROM edge_dashboard_device WHERE at<?', (cutoff,))
     db.execute('DELETE FROM edge_dashboard_samples WHERE at<?', (cutoff,))
+
+
+def record_sample(db, path, now):
+    # Compatibility for existing callers; production uses the two-phase form.
+    record_prepared_sample(db, prepare_sample(db,path,now),now)
 
 
 def desktop_status(path, now, *, snapshot=None):
@@ -262,6 +275,10 @@ def job_record(row, include_families=False):
 def live(db, root, feature_path, now, started):
     counts = dict(db.execute("""SELECT CASE WHEN state='leased' AND expires<=? THEN 'expired' ELSE state END,count(*)
         FROM jobs GROUP BY 1""", (now,)))
+    for state in ('queued', 'leased', 'finished',
+                  'failed', 'cancelled', 'expired',
+                  'superseded'):
+        counts.setdefault(state, 0)
     pipeline = dict(db.execute("""SELECT key,value FROM edge_science_state
         WHERE key NOT IN ('v9_accelerator_acceptance','intelligence_accelerator_acceptance')"""))
     workers = []
@@ -291,7 +308,12 @@ def live(db, root, feature_path, now, started):
                    for r in db.execute("""SELECT domain,model_name,horizon,state,evidence
                                           FROM intelligence_opportunities ORDER BY domain,model_name LIMIT 64""")]
         budget = intelligence.backlog(db,now)
+    supply = parse(pipeline.get('v4_supply_status'), {}) or {}
+    if (not isinstance(supply,dict) or type(supply.get('at')) not in (float,int)
+            or not 0 <= now-supply['at'] <= 180):
+        supply = {'state':'unknown_or_stale'}
     return {'at': now, 'started_at': started, 'counts': counts, 'workers': workers, 'jobs': jobs,
+            'research_supply':supply,
             'activity': receipts, 'desktop': desktop_status(root/'snapshot.json', now), 'shadow': dict(shadow),
             'telemetry': registry.status(feature_path) if feature_path else {}, 'pipeline': pipeline,
             'active_campaigns': queue_campaigns, 'health': health(root, now),
@@ -402,10 +424,12 @@ def history(db, now, period):
     series = [dict(row) for row in db.execute("""SELECT (CAST(submitted/? AS INTEGER)*?) at,count(*) jobs,
         sum(CASE WHEN json_extract(receipt,'$.validation')='PI_RIDGE_CERTIFIED'
             THEN coalesce(json_extract(receipt,'$.candidate_count'),0) ELSE 0 END) fits,
-        sum(CASE WHEN json_extract(receipt,'$.validation')='PI_REPLAY_VERIFIED'
+        sum(CASE WHEN json_extract(receipt,'$.validation')
+            IN ('PI_REPLAY_VERIFIED',
+                'PI_TRAJECTORY_REPLAY_VERIFIED')
             THEN coalesce(json_extract(receipt,'$.inferences'),0) ELSE 0 END) predictions,
         sum(json_extract(receipt,'$.backend')='ARM CPU') cpu,
-        sum(json_extract(receipt,'$.backend')='OpenGL ES GPU') gpu,
+        sum(json_extract(receipt,'$.backend') IN ('OpenGL ES GPU','NVIDIA CUDA')) gpu,
         avg(json_extract(receipt,'$.duration_ms')) compute_ms FROM jobs WHERE submitted>=? GROUP BY 1 ORDER BY 1""",
         (step,step,start))]
     for name, query in [('candidates','SELECT registered at FROM edge_shadow_models'),

@@ -31,9 +31,13 @@ import edge_dense
 import edge_failures
 import v9_replay
 import genesis_neural
+import live_mobile
+import adaptive_research as adaptive
+import specialist_campaign
 import intelligence_research as intelligence
 import edge_exploration
 import edge_scheduling as scheduling
+import ghost_research_alerts as research_alerts
 from ghost_tesla_ai import telemetry_registry as registry
 
 VERSION = 'edge-thermal-relu-v1'
@@ -157,9 +161,27 @@ CREATE TABLE IF NOT EXISTS jobs(
  expires REAL, attempts INTEGER NOT NULL DEFAULT 0, checkpoint INTEGER NOT NULL DEFAULT 0,
  parent TEXT, result TEXT, submitted REAL, receipt TEXT);
 CREATE INDEX IF NOT EXISTS jobs_next ON jobs(state, priority);
+CREATE TABLE IF NOT EXISTS edge_worker_recovery_v1(job TEXT NOT NULL, worker TEXT NOT NULL, until_ts REAL NOT NULL, PRIMARY KEY(job,worker));
 CREATE TABLE IF NOT EXISTS edge_job_timing (
  job TEXT PRIMARY KEY REFERENCES jobs(id), first_claim_at REAL NOT NULL);
 """
+
+
+def initialize_schema(path, schema, *, timeout=6, deadline_seconds=45):
+    # Schema creation is additive and idempotent. Allow a competing writer to
+    # finish at boot; never swallow non-contention errors or reset the database.
+    deadline = time.monotonic() + deadline_seconds
+    while True:
+        try:
+            with closing(sqlite3.connect(path, timeout=timeout)) as db:
+                db.execute('PRAGMA journal_mode=WAL')
+                db.executescript(schema)
+            return
+        except sqlite3.OperationalError as error:
+            if not any(word in str(error).lower() for word in ('locked', 'busy')) or time.monotonic() >= deadline:
+                raise
+            logging.warning('EDGE schema initialization waiting for database writer')
+            time.sleep(min(1, max(0, deadline-time.monotonic())))
 
 
 def create_app(root=ROOT, peer_check=enrolled, clock=time.time, *, continuous=False, ledger_path=science.LEDGER,
@@ -175,18 +197,37 @@ def create_app(root=ROOT, peer_check=enrolled, clock=time.time, *, continuous=Fa
         if 'locked' not in str(error).lower() and 'busy' not in str(error).lower():
             logging.error('EDGE SQLite operation failed: %s',type(error).__name__)
             return jsonify(error='research state unavailable'),500
+        logging.warning("EDGE database contention: endpoint=%s error=%s", request.endpoint, error)
         return jsonify(error='research state busy'),503,{'Retry-After':'2'}
 
+    # GHOST_WRITER_TIMING_V1
     @contextmanager
-    def connect(write=False):
-        with closing(sqlite3.connect(root/'edge.sqlite3', timeout=3)) as db, db:
-            db.row_factory = sqlite3.Row
-            db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
-            yield db
+    def connect(write=False, *, owner=None):
+        from flask import has_request_context
+        started = time.monotonic()
+        acquired = None
+        try:
+            with closing(sqlite3.connect(root/'edge.sqlite3', timeout=6)) as db, db:
+                db.row_factory = sqlite3.Row
+                db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
+                acquired = time.monotonic()
+                yield db
+        finally:
+            if write:
+                finished = time.monotonic()
+                wait = (acquired or finished) - started
+                held = finished - acquired if acquired else 0
+                if wait >= 1 or held >= 1:
+                    label = owner or (
+                        request.endpoint if has_request_context()
+                        else 'background'
+                    )
+                    logging.warning(
+                        'EDGE writer timing: owner=%s wait_ms=%.0f held_ms=%.0f',
+                        label, wait*1000, held*1000
+                    )
 
-    with closing(sqlite3.connect(root/'edge.sqlite3')) as db:
-        db.execute('PRAGMA journal_mode=WAL')
-        db.executescript(DATABASE + science.SCHEMA + dashboard.SCHEMA + intelligence.SCHEMA)
+    initialize_schema(root/'edge.sqlite3', DATABASE + science.SCHEMA + dashboard.SCHEMA + intelligence.SCHEMA + scheduling.SCHEMA + live_mobile.SCHEMA + adaptive.SCHEMA)
 
     @contextmanager
     def archives():
@@ -313,24 +354,30 @@ def create_app(root=ROOT, peer_check=enrolled, clock=time.time, *, continuous=Fa
         supports_studies = data.get('study_protocol') == science.PROTOCOL
         expanded = supports_studies and data.get('feature_schema') == registry.VERSION
         trajectory_replay=data.get('replay_protocol')==v9_replay.PROTOCOL
-        intelligence_class=('desktop' if worker=='titan-v10' else 'mobile') if (
-            data.get('intelligence_protocol')==intelligence.POLICY and (expanded or worker=='titan-v10')) else ''
+        laptop = worker.startswith('rtx-laptop-')
+        intelligence_class=('desktop' if worker=='titan-v10' or laptop else 'mobile') if (
+            data.get('intelligence_protocol')==intelligence.POLICY and (expanded or worker=='titan-v10' or laptop)) else ''
+        live_capable=(data.get('live_mobile_protocol')==live_mobile.POLICY and trajectory_replay and intelligence_class=='mobile')
         def compatible(job):
+            if not live_capable and (db.execute('SELECT 1 FROM edge_live_mobile_jobs WHERE job=?',(job['id'],)).fetchone() or db.execute('SELECT 1 FROM edge_adaptive_jobs WHERE job=?',(job['id'],)).fetchone()):
+                return False
             model=spec(db,job)['model'] if job['kind']=='study' else {}
             if model.get('protocol')==intelligence.POLICY:
                 return model.get('worker_class')==intelligence_class
-            if worker=='titan-v10':
+            if worker=='titan-v10' or laptop:
                 return False
             if job['kind']=='replay' and not trajectory_replay:
                 return db.execute("""SELECT 1 FROM edge_studies WHERE id=?
                    AND json_extract(spec,'$.model.protocol')=?""",(job['id'],v9_replay.PROTOCOL)).fetchone() is None
             return job['kind']!='study' or (supports_studies and
                 (expanded or model.get('protocol')!=campaign.PROTOCOL))
-        capabilities = {'device': device, 'tier': tier, 'version': VERSION, 'training': 'CPU',
+        capabilities = {'device': device, 'tier': tier, 'version': VERSION, 'training': 'CUDA' if laptop else 'CPU',
                         'study_protocol': science.PROTOCOL if supports_studies else None,
                         'feature_schema': registry.VERSION if expanded else None,
                         'replay_protocol':v9_replay.PROTOCOL if trajectory_replay else None,
                         'intelligence_class':intelligence_class or None}
+        if live_capable:
+            capabilities.update(live_mobile_protocol=live_mobile.POLICY, live_gpu=data.get('live_gpu') is True, live_htp=data.get('live_htp') is True, live_battery_htp=data.get('live_battery_htp') is True)
         metrics = dashboard.safe_metrics(data.get('monitoring'))
         if metrics:
             capabilities['monitoring'] = metrics
@@ -372,6 +419,7 @@ def create_app(root=ROOT, peer_check=enrolled, clock=time.time, *, continuous=Fa
                 job = scheduling.next_job(db,worker,capabilities)
                 if not job:
                     return jsonify(job=None)
+                scheduling.shared.route(db,job,capabilities)
                 proof = secrets.token_hex(32)
                 db.execute("""UPDATE jobs SET state='leased', worker=?,lease=?,expires=?,attempts=attempts+1
                             WHERE id=?""", (worker, proof, now+LEASE, job['id']))
@@ -409,10 +457,15 @@ def create_app(root=ROOT, peer_check=enrolled, clock=time.time, *, continuous=Fa
             if (data.get('dataset') != job['dataset'] or data.get('version') != VERSION
                     or data.get('sha256') != digest(encode(study))):
                 abort(409)
+            if worker.startswith('rtx-laptop-') and job['kind']!='study':
+                abort(403)
             if job['kind']=='study':
                 model_count=len(study['model']['families'])
                 policy=study['model'].get('protocol')
-                backend='Desktop CPU' if policy==intelligence.POLICY and worker=='titan-v10' else 'ARM CPU'
+                laptop = worker.startswith('rtx-laptop-')
+                if laptop and (policy!=intelligence.POLICY or study['model'].get('worker_class')!='desktop'):
+                    abort(403)
+                backend='NVIDIA CUDA' if laptop else ('Desktop CPU' if policy==intelligence.POLICY and worker=='titan-v10' else 'ARM CPU')
                 if (data.get('backend')!=backend or type(data.get('duration_ms')) is not int
                         or not 1<=data['duration_ms']<=60000 or type(data.get('steps')) is not int
                         or data['steps']!=model_count or type(data.get('inferences')) is not int
@@ -431,6 +484,11 @@ def create_app(root=ROOT, peer_check=enrolled, clock=time.time, *, continuous=Fa
                                  candidate_count=model_count)
                 if type(data.get('compute_ns')) is int and 0<data['compute_ns']<=60_000_000_000:
                     submitted['compute_ns'] = data['compute_ns']
+            elif study['model'].get('campaign')==live_mobile.POLICY:
+                try:
+                    submitted=live_mobile.verify(study,data,calculate,now)
+                except (ValueError,TypeError,KeyError,OverflowError):
+                    abort(422)
             elif study['model'].get('protocol')==v9_replay.PROTOCOL:
                 stored=db.execute('SELECT calibration FROM edge_studies WHERE id=?',(job['id'],)).fetchone()
                 try:
@@ -462,6 +520,9 @@ def create_app(root=ROOT, peer_check=enrolled, clock=time.time, *, continuous=Fa
             else:
                 _, (train, calibration, holdout), _ = cohort(manifest(job['dataset']))
                 submitted = validate_result(job, data, study, train, calibration, holdout)
+            if study['model'].get('campaign') in (adaptive.TRAIN,adaptive.REPLAY):
+                try:submitted=adaptive.annotate(study['model'],submitted)
+                except (ValueError,TypeError,KeyError):abort(422)
         with connect(True) as db:
             job = leased(db, worker, data['job'], data.get('lease'), clock())
             if job['state'] == 'finished':
@@ -495,9 +556,34 @@ def create_app(root=ROOT, peer_check=enrolled, clock=time.time, *, continuous=Fa
                 db.execute('''INSERT OR IGNORE INTO jobs(id,dataset,kind,profile,priority,parent)
                               VALUES(?,?,?,?,?,?)''', (replay, job['dataset'], 'replay', job['profile'], 110, job['id']))
             parameters = {'solutions':data['solutions']} if job['kind']=='study' else {'weights':data.get('weights')}
+            if submitted.get('campaign')==live_mobile.POLICY:
+                parameters={'predictions_f32':data['predictions_f32'],'live_sensitivity':submitted['live_sensitivity']}
             db.execute("""UPDATE jobs SET state='finished',result=?,submitted=?,receipt=?,checkpoint=? WHERE id=?""",
                        (encode(parameters), now, encode(receipt), data['steps'], job['id']))
             return jsonify(receipt=receipt)
+
+    @app.post('/api/edge/v1/abandon')
+    def abandon():
+        worker, data, now = auth(), body(), clock()
+        with connect(True) as db:
+            job = leased(db, worker, data.get('job'), data.get('lease'), now)
+            if job['state'] == 'finished':
+                return jsonify(state='finished', receipt=json.loads(job['receipt']))
+            # A rejecting worker cannot reclaim this job for one hour. Other workers retain eligibility.
+            state = 'failed' if job['attempts'] >= MAX_ATTEMPTS else 'queued'
+            db.execute("DELETE FROM edge_worker_recovery_v1 WHERE until_ts<=?",(now,))
+            db.execute("INSERT OR REPLACE INTO edge_worker_recovery_v1 VALUES(?,?,?)",(job['id'],worker,now+3600))
+            db.execute("UPDATE jobs SET state=?,worker=NULL,lease=NULL,expires=NULL,checkpoint=0 WHERE id=?",(state,job['id']))
+            return jsonify(state=state)
+
+    @app.get('/api/edge/v1/research-alerts')
+    def research_alert_feed():
+        auth()
+        try:
+            with connect() as db:
+                return jsonify(research_alerts.snapshot(db,clock()))
+        except (OSError,sqlite3.Error,RuntimeError,ValueError):
+            return jsonify(error='research alerts temporarily unavailable'),503
 
     @app.get('/api/edge/v1/status')
     def status():
@@ -533,6 +619,61 @@ def create_app(root=ROOT, peer_check=enrolled, clock=time.time, *, continuous=Fa
         return jsonify(workers=workers, active=active, results=results, counts=counts, research=research,
                        desktop=dashboard.desktop_status(root/'snapshot.json', now),telemetry=registry.status(feature_path) if feature_path else {})
 
+    def live_mobile_cycle():
+        from ghost_tesla_ai.research_lab import live_pi
+        now=clock()
+        payload,quality=live_pi.qualified(now)
+        obs=live_mobile.observation(payload,quality,now)
+        with connect() as db:
+            targets=adaptive.live_targets(db,now)
+            obs,cases,reason=live_mobile.prepare(db,obs,now,VERSION,SCHEMA,archive.predict,targets=targets)
+            expired=db.execute("SELECT 1 FROM edge_live_mobile_jobs l JOIN jobs j ON j.id=l.job WHERE j.state='queued' AND (? OR l.expires_at<=?) LIMIT 1",(obs is None,now)).fetchone()
+        if cases:
+            import shutil
+            if shutil.disk_usage(root).free < 5*1024**3:
+                cases=[];reason='Low research storage headroom'
+        added=0
+        if cases or expired:
+            with connect(True,owner='live_mobile_admission') as db:
+                added=live_mobile.admit(db,obs,cases,reason,clock())
+            if added: logging.warning('Live mobile: %s assignments, anchor=%s',added,obs['anchor'])
+        if root==ROOT:
+            live_mobile.runtime_status(root, {'checked_at':clock(),'pid':os.getpid(),'observation':obs,'quality_reason':quality.get('reason'),'reason':reason,'prepared':len(cases),'admitted':added,'target_rows':targets})
+        return reason
+
+    app.extensions['edge_live_mobile_cycle']=live_mobile_cycle
+
+    def adaptive_cycle():
+        import shutil
+        now=clock()
+        if shutil.disk_usage(root).free<5*1024**3:return {'reason':'Low research storage headroom'}
+        with connect() as db:
+            lanes=adaptive.worker_lanes(db,now)
+            deficits,room,status=adaptive.pending(db,now,lanes)
+        if room and any(deficits.values()):
+            # Sealed evidence is checked fail-closed on each refill. Do not hold
+            # the EDGE writer while reading archive evidence or constructing candidates.
+            with archives() as arc:
+                reserved=set().union(*(edge_exploration.sealed_days(arc,'level1',h,86400) for h in ('h1','h3','h6')))
+            with connect() as db:
+                cases,status=adaptive.prepare(db,reserved,now,VERSION,SCHEMA)
+            if cases:
+                with connect(True,owner='adaptive_mobile_backlog') as db:
+                    status['admitted']=adaptive.admit(db,cases,clock())
+        with connect() as db:
+            status['runtime']=adaptive.runtime_metrics(db,clock())
+        status.update(checked_at=clock(),pid=os.getpid(),policy=adaptive.POLICY)
+        if root==ROOT:
+            # Atomic local status, independent of live observation availability.
+            fd,path=tempfile.mkstemp(prefix='.adaptive-backlog-',dir=root)
+            try:
+                with os.fdopen(fd,'w') as stream:json.dump(status,stream,allow_nan=False)
+                os.replace(path,root/'adaptive-mobile-backlog.json')
+            finally:
+                if os.path.exists(path):os.unlink(path)
+        return status
+
+    app.extensions['edge_adaptive_cycle']=adaptive_cycle
     intelligence_day=None
     intelligence_cache=None
 
@@ -581,28 +722,65 @@ def create_app(root=ROOT, peer_check=enrolled, clock=time.time, *, continuous=Fa
                             logging.exception('Unable to plan sealed trajectory replays')
             recovery_cases=intelligence.prepare_recovery(archive_db,now)
             twin_cases=intelligence.prepare_twin(archive_db,now)
-            with connect(True) as db:
+            twin_replay_cases = list(v9_replay.twin_inputs(archive_db))
+            with connect(True, owner='science_recovery') as db:
                 recycle_leases(db,now)
                 intelligence.plan_recovery(db,recovery_cases,now,VERSION,SCHEMA)
                 intelligence.plan_recovery(db,twin_cases,now,VERSION,SCHEMA,twin=True)
-                science.cycle(db,archive_db,ledger,now,VERSION,SCHEMA,features=features,vehicle=vehicle,
-                              sparse_path=root/sparse.FILENAME,failure_evidence=evidence)
+            science.cycle(None,archive_db,ledger,now,VERSION,SCHEMA,features=features,vehicle=vehicle,
+                          sparse_path=root/sparse.FILENAME,failure_evidence=evidence,
+                          writer=lambda owner:connect(True,owner=owner))
+            with connect(True, owner='science_replay') as db:
                 if replay_cases is not None:
                     v9_replay.add(db,replay_cases,VERSION,SCHEMA,now)
                     db.execute("INSERT OR REPLACE INTO edge_science_state VALUES('v9_replay_planned_at',?)",(str(now),))
-                v9_replay.add(db,v9_replay.twin_inputs(archive_db),VERSION,SCHEMA,now)
+                v9_replay.add(db,twin_replay_cases,VERSION,SCHEMA,now)
+            with connect(True, owner='science_intelligence') as db:
                 if intelligence_cases is not None:
                     intelligence.plan(db,intelligence_cases,now,VERSION,SCHEMA)
                     db.execute("INSERT OR REPLACE INTO edge_science_state VALUES('intelligence_planned_at',?)",(str(now),))
+            # GHOST_FINAL_RESEARCH_V1
+            neural_prepared=[]
+            try:
+                with connect() as db:
+                    neural_prepared=genesis_neural.prepare(db)
+            except (ValueError,TypeError,KeyError,sqlite3.Error,OverflowError):
+                logging.exception('GENESIS neural preparation deferred')
+            with connect(True, owner='genesis_neural') as db:
                 db.execute('SAVEPOINT genesis_neural_extension')
                 try:
-                    genesis_neural.plan(db, now, VERSION, SCHEMA, v9_replay.add)
+                    genesis_neural.plan(db, now, VERSION, SCHEMA, v9_replay.add, prepared=neural_prepared, max_new=16)
                 except (ValueError, TypeError, KeyError, sqlite3.Error, OverflowError):
                     db.execute('ROLLBACK TO genesis_neural_extension')
                     logging.exception('GENESIS neural planning deferred')
                 finally:
                     db.execute('RELEASE genesis_neural_extension')
-                dashboard.record_sample(db, feature_path, clock())
+            with connect(True, owner='rtx_grid') as db:
+                # rtx-development-grid-v1: isolate extension failures from base planner.
+                db.execute('SAVEPOINT rtx_grid_extension')
+                try:
+                    intelligence.plan_rtx_grid(db,now)
+                except (ValueError,TypeError,KeyError,sqlite3.Error,OverflowError):
+                    db.execute('ROLLBACK TO rtx_grid_extension')
+                    logging.exception('RTX development grid deferred')
+                finally:
+                    db.execute('RELEASE rtx_grid_extension')
+            with connect(True, owner='specialist') as db:
+                if root==ROOT:
+                    db.execute('SAVEPOINT specialist_extension')
+                    try:
+                        specialist_campaign.plan(db,now,VERSION,SCHEMA)
+                    except Exception:
+                        db.execute('ROLLBACK TO specialist_extension')
+                        logging.exception('Specialist campaign planning deferred')
+                    finally:
+                        db.execute('RELEASE specialist_extension')
+            sample_now=clock()
+            with connect() as db:
+                sample=dashboard.prepare_sample(db,feature_path,sample_now)
+            if sample is not None:
+                with connect(True, owner='dashboard_sample') as db:
+                    dashboard.record_prepared_sample(db,sample,sample_now)
 
     app.extensions['edge_science_cycle'] = science_cycle
 
@@ -797,6 +975,7 @@ def main():
         parser.error('service must bind to the Pi Tailnet address')
     from waitress import serve
     app = create_app(args.root, continuous=True)
+    logging.warning("GHOST LIVE MOBILE STARTUP: schema initialized at %s", args.root)
     def research_loop():
         delay = threading.Event()
         while True:
@@ -806,6 +985,33 @@ def main():
                 logging.warning('EDGE science cycle deferred (%s)',type(error).__name__)
             delay.wait(45)
     threading.Thread(target=research_loop,name='edge-science',daemon=True).start()
+    def live_mobile_loop():
+        delay=threading.Event()
+        prior=None
+        while True:
+            try:
+                reason=app.extensions['edge_live_mobile_cycle']()
+                if reason!=prior:
+                    logging.warning('Live mobile planner: %s',reason)
+                    prior=reason
+            except (OSError,sqlite3.Error,ValueError,TypeError,KeyError,ImportError) as error:
+                logging.warning('Live mobile planner deferred (%s)',type(error).__name__)
+                try:live_mobile.runtime_status(args.root, {'checked_at':time.time(),'pid':os.getpid(),'reason':'Planner deferred: '+type(error).__name__,'error':True})
+                except OSError:logging.warning('Live mobile runtime status unavailable')
+            delay.wait(20)
+    if args.root==ROOT:
+        threading.Thread(target=live_mobile_loop,name='edge-live-mobile',daemon=True).start()
+        def adaptive_loop():
+            delay=threading.Event()
+            while True:
+                try:
+                    status=app.extensions['edge_adaptive_cycle']()
+                    if status.get('admitted'):logging.warning('Adaptive mobile backlog: %s',status)
+                except (OSError,sqlite3.Error,ValueError,TypeError,KeyError,OverflowError) as error:
+                    logging.warning('Adaptive mobile backlog deferred (%s)',type(error).__name__)
+                delay.wait(15)
+        threading.Thread(target=adaptive_loop,name='edge-adaptive-mobile',daemon=True).start()
+
     serve(app, host=str(args.bind), port=args.port, threads=3,
           max_request_body_size=64 * 1024, channel_timeout=20, clear_untrusted_proxy_headers=False)
 

@@ -25,7 +25,7 @@ class EdgeService : Service() {
         }
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "GHOST EDGE research", NotificationManager.IMPORTANCE_LOW))
-        startForeground(NOTIFICATION, notification("Preparing thermal research"))
+        startForeground(NOTIFICATION, notification("Preparing project research"))
         if (!started) {
             started = true
             running = true

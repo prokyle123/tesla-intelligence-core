@@ -57,13 +57,33 @@ object Snapshot {
         val rawForecast = w.optJSONArray("hourly_pack_forecast")
         val rows = (0 until (rawForecast?.length() ?: 0)).mapNotNull { rawForecast?.optJSONObject(it) }
         val forecast = JSONArray()
+        // GHOST_DUAL_FORECAST_V1: display-only candidate; never overwrite official forecast.
+        val chargingForecast = JSONArray()
+        // GHOST_STATE_OUTLOOK_V2: display metadata only; official rows remain unchanged.
+        val forecastModels = JSONObject()
         rows.sortedBy { it.number("target_ts") ?: Double.MAX_VALUE }.take(24).forEach { row ->
             row.number("target_ts")?.let { ts ->
                 forecast.put(JSONArray().put(ts).put(row.number("pack_f") ?: JSONObject.NULL)
                     .put(row.number("hours") ?: JSONObject.NULL).put(row.number("outside_f") ?: JSONObject.NULL))
+                row.number("hours")?.takeIf { it in 1.0..12.0 && it == it.toInt().toDouble() }?.let { h ->
+                    forecastModels.put(h.toInt().toString(), JSONObject()
+                        .put("model", row.text("model") ?: JSONObject.NULL)
+                        .put("generation", row.text("generation") ?: JSONObject.NULL)
+                        .put("confidence", row.child("range_evidence").text("confidence") ?: JSONObject.NULL))
+                }
+                val candidate = row.child("charging_model")
+                val candidatePack = candidate.number("candidate_pack_f")
+                val candidateGeneration = candidate.text("candidate_generation")
+                if (candidatePack != null && candidateGeneration != null) {
+                    chargingForecast.put(JSONArray().put(ts).put(candidatePack)
+                        .put(row.number("hours") ?: JSONObject.NULL).put(row.number("outside_f") ?: JSONObject.NULL)
+                        .put(candidateGeneration).put(candidate.child("range_evidence").text("confidence") ?: JSONObject.NULL))
+                }
             }
         }
         put("forecast", forecast)
+        put("chargingForecast", chargingForecast)
+        put("forecastModels", forecastModels)
         return out
     }
     fun load(c: Context): JSONObject = try { JSONObject(c.getSharedPreferences("ghost", 0).getString("snapshot", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }

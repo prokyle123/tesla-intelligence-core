@@ -92,6 +92,48 @@ internal class EdgeRunner(private val context: Context) {
         }
         if (job == null && prefs.getBoolean("finishThenStandby", false)) enterStandby()
         if (job == null && prefs.getBoolean("benchmarkRequested", false)) runBenchmark(decision)
+        // Optional matched hardware comparison runs only without an existing lease.
+        // A comparison does not create a job, a certified result, or a fake utilization sample.
+        if (job == null && prefs.getBoolean(EdgeAdaptiveCompute.REQUEST, false) && decision.tier >= 3 && edgePower(context).plugged &&
+            runCatching { telemetry.getRecord("benchmark-spec") != null }.getOrDefault(false)) {
+            prefs.edit().putBoolean(EdgeAdaptiveCompute.REQUEST,false).apply()
+            val probeStart = SystemClock.elapsedRealtime()
+            val probeLock = context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "GHOST:AdaptiveCompare")
+            probeLock.acquire(30_000L)
+            try {
+                EdgeAdaptiveCompute.compare(context,telemetry) {
+                    check(EdgePreferences.active(context) && edgePower(context).plugged &&
+                        decide(SystemClock.elapsedRealtime()).tier >= 3 && SystemClock.elapsedRealtime()-probeStart < 25_000L)
+                }
+            } catch (error: Exception) {
+                android.util.Log.w("GhostAdaptive", "Comparison stopped: ${error.javaClass.simpleName}")
+                runCatching { telemetry.putRecord("adaptive-compare-error-v1",JSONObject().put("at",System.currentTimeMillis()).put("status",error.javaClass.simpleName)) }
+            } finally { if (probeLock.isHeld) probeLock.release() }
+        }
+        val rejected = job?.takeIf { it.optBoolean("releasePending", false) }
+        if (rejected != null) {
+            if (tailnet == null || (tailnet.metered && !prefs.getBoolean("cellular", false)))
+                return status("Workload isolated; waiting for private connection", 15_000)
+            try {
+                val response = call("abandon", JSONObject().put("job",rejected.getString("job"))
+                    .put("lease",rejected.getString("lease")), credential, tailnet)
+                val state = response.getString("state")
+                if (state == "finished") accept(response.getJSONObject("receipt"))
+                else {
+                    check(state in setOf("queued", "failed"))
+                    cache.delete(); telemetry.work = null
+                    runCatching { ResearchAlerts.recovered(context,rejected.getString("job"),state) }
+                }
+                heartbeat = 0L; retry = 0L
+                return status("Workload released; requesting new research", 0)
+            } catch (error: Exception) {
+                if (error is EdgeHttpError && error.code == 409) {
+                    cache.delete(); telemetry.work = null; heartbeat = 0L; retry = 0L
+                    return status("Previous lease ended; requesting new research", 0)
+                }
+                return status("Workload isolated; release pending", 15_000)
+            }
+        }
         if (tailnet != null && (!tailnet.metered || prefs.getBoolean("cellular", false))) {
             if (now >= retry && (job?.has("result") == true || now >= heartbeat)) {
                 try {
@@ -103,6 +145,10 @@ internal class EdgeRunner(private val context: Context) {
                     val request = JSONObject().put("version", EdgeModel.VERSION).put("study_protocol", EdgeStudy.PROTOCOL)
                         .put("feature_schema", EdgeStudy.FEATURE_SCHEMA)
                         .put("replay_protocol", EdgeAcceleratorBenchmark.PROTOCOL)
+                        .put("live_mobile_protocol", EdgeLiveCompute.POLICY)
+                        .put("live_gpu", true)
+                        .put("live_htp", File(context.filesDir,"genesis-htp-enabled").isFile)
+                        .put("live_battery_htp", decision.tier>=2 && EdgeLiveCompute.batteryHtpAllowed(context))
                         .put("intelligence_protocol", EdgeStudy.INTELLIGENCE)
                         .put("device", Build.MODEL.replace(Regex("[^a-zA-Z0-9 ._/-]"), "_").take(80))
                         .put("tier", if (job == null && (prefs.getBoolean("finishThenStandby", false) ||
@@ -143,7 +189,12 @@ internal class EdgeRunner(private val context: Context) {
         }
         if (expired(job)) return status("Lease expired, waiting for recovery", 15_000)
         val kind = job.getString("kind")
-        val title = "$kind · ${job.optString("scope")} · ${job.getJSONObject("study").optString("horizon")}"
+        val live = job.getJSONObject("study").getJSONObject("model").optJSONObject("live_mobile")
+        if (live!=null && !job.has("result") && live.optDouble("expires_at",0.0)<=System.currentTimeMillis()/1000.0) {
+            job.put("releasePending",true); save(job); heartbeat=0L
+            return status("Live observation expired; awaiting newer assignment",1000)
+        }
+        val title = "${if(live!=null) "Live sensitivity" else kind} · ${job.optString("scope")} · ${job.getJSONObject("study").optString("horizon")}"
         if (!job.has("startedAt")) job.put("startedAt", System.currentTimeMillis())
         publishWork(job, if (job.has("result")) "Submitting" else "Checkpointed")
         if (job.has("result")) return status("$title · awaiting synchronization", 15_000)
@@ -156,10 +207,17 @@ internal class EdgeRunner(private val context: Context) {
         try {
             publishWork(job, "Computing")
             compute(job, latest.tier)
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            android.util.Log.w("GhostEdgeStudy", "Local workload failed: ${error.javaClass.simpleName}", error)
             recordFailure(job, "Local error")
-            publishWork(job, "Checkpointed")
-            return status("Local checkpoint or workload error", 30_000)
+            val failures = job.optInt("localFailures",0) + 1
+            job.put("localFailures",failures)
+            val permanent = error is IllegalArgumentException
+            if (permanent || failures >= 2) job.put("releasePending",true)
+            save(job)
+            publishWork(job, if (job.optBoolean("releasePending")) "Isolated" else "Checkpointed")
+            val detail = (error.message ?: error.javaClass.simpleName).take(100)
+            return status(if (job.optBoolean("releasePending")) "Workload isolated: $detail" else "Retrying workload: $detail", 1_000)
         } finally {
             if (wakeLock.isHeld) wakeLock.release()
         }
@@ -222,12 +280,13 @@ internal class EdgeRunner(private val context: Context) {
         val kind = study.getString("kind")
         val trajectoryReplay=kind=="replay" && model.optString("protocol")==EdgeAcceleratorBenchmark.PROTOCOL
         val expanded = kind == "study" && model.optString("protocol") in setOf(EdgeStudy.EXPANDED, EdgeStudy.INTELLIGENCE)
-        val columns = when (kind) { "study" -> if (expanded) 17 else 9; "train" -> 5; "replay" -> 4; else -> error("Unknown job type") }
+        val specialistWidth = if (kind == "study") EdgeStudy.specialistWidth(model) else null
+        val columns = when (kind) { "study" -> if (specialistWidth != null) specialistWidth + 1 else if (expanded) 17 else 9; "train" -> 5; "replay" -> 4; else -> error("Unknown job type") }
         val rows = study.getJSONArray("rows").let { array ->
             require(array.length() in 5..(if (trajectoryReplay) 8192 else 1024))
             Array(array.length()) {
                 val row = array.getJSONArray(it)
-                require(row.length() == columns)
+                require(row.length() == columns) { "Row width ${row.length()} does not match $columns" }
                 if (expanded) DoubleArray(columns) { index ->
                     if (row.isNull(index)) Double.NaN else row.getDouble(index).also { v -> require(v.isFinite()) }
                 } else row.doubles(columns)
@@ -246,7 +305,7 @@ internal class EdgeRunner(private val context: Context) {
             val limit = when (tier) { 1 -> 1; 2 -> 4; else -> plan.size }
             for ((family, fit) in pending.take(limit)) {
                 if (Thread.currentThread().isInterrupted || !EdgePreferences.active(context)) break
-                solutions.put(family, JSONArray(EdgeStudy.fit(rows, fit.indices, fit.ridge).toList()))
+                solutions.put(family, JSONArray(EdgeStudy.fit(rows, fit.indices, fit.ridge, specialist = specialistWidth != null).toList()))
             }
             val count = solutions.length()
             job.put("steps", count).put("solutions", solutions)
@@ -293,13 +352,20 @@ internal class EdgeRunner(private val context: Context) {
                 check(EdgePreferences.active(context) && !Thread.currentThread().isInterrupted &&
                     decide(SystemClock.elapsedRealtime()).tier>=3 && edgePower(context).plugged)
             }
-            val npu = if (genesis && tier>=3 && edgePower(context).plugged &&
+            val live = model.optJSONObject("live_mobile")
+            val npu = if (live==null && genesis && tier>=3 && edgePower(context).plugged &&
                 File(context.filesDir,"genesis-htp-enabled").isFile) {
                 telemetry.work = telemetry.work?.copy(backend="Qualcomm HTP",phase="Experimental neural replay")
                 GenesisHtpClient.evaluate(context,rows,weights,guard)
             } else null
             check(EdgePreferences.active(context) && !Thread.currentThread().isInterrupted && decide(SystemClock.elapsedRealtime()).tier>0)
-            val (replay,reason,compute)=npu ?: EdgeAcceleratorBenchmark.dispatch(rows,weights,tier>=3,
+            val (replay,reason,compute)=if(live!=null) EdgeLiveCompute.execute(context,rows,weights,live.optString("lane"),tier,
+                guard, { check(EdgePreferences.active(context) && !Thread.currentThread().isInterrupted && (
+                    (decide(SystemClock.elapsedRealtime()).tier>=3 && edgePower(context).plugged) ||
+                    (decide(SystemClock.elapsedRealtime()).tier>=2 && EdgeLiveCompute.batteryHtpAllowed(context)))) },
+                { check(EdgePreferences.active(context) && !Thread.currentThread().isInterrupted && decide(SystemClock.elapsedRealtime()).tier>0) },
+                { selected -> telemetry.work=telemetry.work?.copy(backend=selected,phase="Live sensitivity") })
+                else npu ?: EdgeAdaptiveCompute.dispatch(context,telemetry,rows,weights,tier>=3,
                 calibrated?.optJSONArray("batches")) {
                 check(EdgePreferences.active(context) && decide(SystemClock.elapsedRealtime()).tier>=3)
             }
@@ -308,7 +374,7 @@ internal class EdgeRunner(private val context: Context) {
                 .put("predictions_f32",EdgeAcceleratorBenchmark.pack(replay.predictions))
                 .put("backend_reason",reason).put("replay_compute_ns",compute)
                 .put("accelerator_timing",replay.benchmark)
-            prefs.edit().putString("progress","${rows.size} measured charging windows replayed").apply()
+            prefs.edit().putString("progress",if(live!=null) "${rows.size} live sensitivity scenarios evaluated" else "${rows.size} measured charging windows replayed").apply()
             complete=true
         } else {
             val weights = model.getJSONArray("weights").doubles(EdgeModel.PARAMETERS)
@@ -342,7 +408,7 @@ internal class EdgeRunner(private val context: Context) {
         runCatching {
             telemetry.record(receipt, localResult = load()?.optJSONObject("result"))
             val study = load()?.optJSONObject("study")
-            if (study?.optString("kind") == "replay") telemetry.putRecord("benchmark-spec", study)
+            if (study?.optString("kind") == "replay" && study.optJSONObject("model")?.optJSONObject("live_mobile")==null) telemetry.putRecord("benchmark-spec", study)
         }
         val history = JSONArray(prefs.getString("history", "[]"))
         if ((0 until history.length()).none { history.getJSONObject(it).getString("job") == receipt.getString("job") }) {
@@ -362,7 +428,7 @@ internal class EdgeRunner(private val context: Context) {
         val study = job.optJSONObject("study")
         val result = job.optJSONObject("result")
         telemetry.work = ComputeWork(job.getString("job"),
-            listOf(job.optString("kind"), job.optString("scope"), study?.optString("horizon").orEmpty()).joinToString(" · "),
+            listOf(if(study?.optJSONObject("model")?.optJSONObject("live_mobile")!=null) "Live sensitivity" else job.optString("kind"), job.optString("scope"), study?.optString("horizon").orEmpty()).joinToString(" · "),
             result?.optString("backend") ?: if (job.optString("kind") != "replay") "ARM CPU" else "Auto · inference",
             job.optLong("startedAt"), job.optInt("steps"), if (job.optString("kind") == "study") study?.optJSONObject("model")?.optJSONObject("families")?.length() ?: 0
             else study?.optJSONObject("model")?.optInt("epochs") ?: 0,

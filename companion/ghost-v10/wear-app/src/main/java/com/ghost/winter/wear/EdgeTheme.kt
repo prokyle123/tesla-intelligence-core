@@ -74,15 +74,27 @@ internal fun edgeColor(r:EdgeReading,c:EdgeConfig):Int {
         else -> 0xff50d5ea.toInt()
     }
 }
-@Composable internal fun EdgeRing(metric:EdgeMetric,c:EdgeConfig,modifier:Modifier=Modifier,ambient:Boolean=false) {
+@Composable internal fun EdgeRing(metric:EdgeMetric,c:EdgeConfig,modifier:Modifier=Modifier,ambient:Boolean=false,motion:Boolean=true,charging:Boolean=false) {
     val r=metric.reading
-    val fraction by animateFloatAsState(r.fraction?:0f,animationSpec=tween(if(c.animate&&!ambient) 550 else 0),label="edge progress")
-    val pulsing=c.enabled && c.pulse && !ambient && r.state==EdgeState.LOW && (r.fraction ?: 0f)>0f
+    val animate=c.enabled && c.animate && !ambient && motion
+    val fraction by animateFloatAsState(r.fraction?:0f,animationSpec=tween(if(animate) 700 else 0),label="edge progress")
+    val pulsing=animate && c.pulse && r.state in setOf(EdgeState.LOW,EdgeState.CAUTION) && (r.fraction ?: 0f)>0f
     val alpha=if(pulsing) {
         val transition=rememberInfiniteTransition(label="warning pulse")
         val animatedAlpha by transition.animateFloat(initialValue=0.55f,targetValue=1f,animationSpec=infiniteRepeatable(tween(1000),RepeatMode.Reverse),label="warning alpha")
         animatedAlpha
     } else 1f
+    val live=animate && (r.fraction ?: 0f)>0f && r.state !in setOf(EdgeState.STALE,EdgeState.UNKNOWN,EdgeState.OFF)
+    val phase=if(live && charging) {
+        val transition=rememberInfiniteTransition(label="charge flow")
+        val p by transition.animateFloat(0f,1f,infiniteRepeatable(tween(2400,easing=androidx.compose.animation.core.LinearEasing),RepeatMode.Restart),label="energy sweep")
+        p
+    } else 0f
+    val glow=if(live && !charging) {
+        val transition=rememberInfiniteTransition(label="quiet glow")
+        val g by transition.animateFloat(.08f,.20f,infiniteRepeatable(tween(2400),RepeatMode.Reverse),label="glow")
+        g
+    } else .12f
     val color=Color(edgeColor(r,c)).copy(alpha=if(ambient) 0.20f else alpha)
     Canvas(modifier) {
         val stroke=(if(ambient) 2 else c.thickness).dp.toPx()
@@ -95,8 +107,17 @@ internal fun edgeColor(r:EdgeReading,c:EdgeConfig):Int {
                 else -> Color(0xff253641).copy(alpha=if(ambient) 0.25f else 1f)
             },radius,style=Stroke(stroke))
             if(r.fraction!=null && fraction>0f) {
+                val sweep=360f*fraction.coerceIn(0f,1f)
+                if(live) drawArc(color.copy(alpha=glow),-90f,sweep,false,topLeft=pos,size=bounds,style=Stroke(stroke+5.dp.toPx(),cap=StrokeCap.Round))
                 if(fraction>=0.999f) drawCircle(color,radius,style=Stroke(stroke))
                 else drawArc(color,-90f,360f*fraction,false,topLeft=pos,size=bounds,style=Stroke(stroke,cap=StrokeCap.Round))
+                // Highlight travels inside the measured arc; never adds progress.
+                if(live && charging) {
+                    val segment=minOf(24f,sweep)
+                    val start=(sweep+segment)*phase-segment
+                    val lo=start.coerceIn(0f,sweep); val hi=(start+segment).coerceIn(0f,sweep)
+                    if(hi>lo) drawArc(Color.White.copy(alpha=.55f),-90f+lo,hi-lo,false,topLeft=pos,size=bounds,style=Stroke(stroke*.55f,cap=StrokeCap.Butt))
+                }
             }
         }
         if(c.ticks&&!ambient) {

@@ -11,7 +11,7 @@ import java.net.URL
 import java.util.concurrent.TimeUnit
 
 object SyncEngine {
-    private fun get(context: Context, base: String, path: String): JSONObject {
+    internal fun get(context: Context, base: String, path: String): JSONObject {
         val url = URL(base + path)
         val conn = (if (url.protocol == "http") {
             val network = edgeNetwork(context,url.host) ?: error("Connect the private Tailnet before using HTTP")
@@ -30,6 +30,8 @@ object SyncEngine {
             val w = get(applicationContext, base, "/api/v3/winter")
             val worker = runCatching { get(applicationContext, base, "/api/v5/ghost-ai-status") }.getOrNull()
             val data = Snapshot.fromWinter(w, worker, System.currentTimeMillis())
+            data.put("proactive", runCatching { ProactiveBridge.packet(applicationContext, base, w) }
+                .getOrElse { JSONObject().put("fresh", false) })
             // Recorder failures must never block the live telemetry bridge.
             try {
                 val recorder=ForecastRecorder(applicationContext)

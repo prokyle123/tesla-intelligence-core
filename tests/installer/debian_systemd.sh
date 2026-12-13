@@ -40,6 +40,20 @@ for _ in {1..20}; do
   if docker exec "$name" curl -fsS --max-time 2 "$release_url" -o /dev/null; then break; fi
   sleep 1
 done
+if [[ -e "$assets_parent/assets/SHA256SUMS.sig" ]]; then
+  docker exec "$name" bash -euc '
+    cd "$1"
+    mv SHA256SUMS.sig original-signature
+    trap "mv -f original-signature SHA256SUMS.sig" EXIT
+    printf "corrupt signature\n" > SHA256SUMS.sig
+    curl -fsS "$2" -o /tmp/ghost-test-bootstrap.sh
+    if bash /tmp/ghost-test-bootstrap.sh --noninteractive; then
+      echo "Installer accepted an invalid signature" >&2
+      exit 1
+    fi
+    test ! -e /opt/ghost-tesla-ai/VERSION
+  ' _ "/opt/release/prokyle123$release_path" "$release_url"
+fi
 if [[ "$source_mode" == tessie ]]; then
   docker exec "$name" bash -euc '
   cert=/usr/local/share/ca-certificates/tic-fixture.crt
@@ -78,6 +92,9 @@ curl -fsS http://127.0.0.1:8766/api/health
 test "$(curl -so /dev/null -w "%{http_code}" http://127.0.0.1:8766/api/research-lab)" = 200
 test "$(curl -s -o /dev/null -w "%{http_code}" -H "X-Forwarded-For: 192.0.2.1" http://127.0.0.1:8766/api/research-lab)" = 404
 systemctl is-active --quiet ghost-preconditioning-shadow.timer
+if [[ $(cat /opt/ghost-tesla-ai/VERSION) == 2.0.0-preview.8 ]]; then
+  systemctl is-active --quiet ghost-winter-score-sampler.timer
+fi
 systemctl is-active --quiet ghost-tessie-history.timer
 getent passwd tesla-core >/dev/null
 ' 2>&1

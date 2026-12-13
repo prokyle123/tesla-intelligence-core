@@ -13,7 +13,8 @@ from ghost_tesla_ai import thermal_recovery
 POLICY = "intelligence-residual-v1"
 DAY = 86400
 SOURCE = Path("/var/lib/ghost-tesla-ai/ghost_ai.sqlite3")
-TRIPS = Path("/var/lib/ghost-tesla-ai/trip-shadow/prediction-eval-v3.sqlite3")
+TRIPS = Path(os.environ.get("GHOST_TRIP_EVIDENCE_DB",
+                            "/var/lib/ghost-tesla-ai/trip-sequence/prediction-eval-v3.sqlite3"))
 TARGETS = {
     "battery_level": ("soc", "percentage points", 20.0, 50.0, 0.0, 100.0),
     "usable_battery_level": ("soc", "percentage points", 20.0, 50.0, 0.0, 100.0),
@@ -178,7 +179,7 @@ def prepare(groups, now):
               "production_mae":statistics.mean(map(abs,errors)) if errors else None,
               "actual_minus_forecast_bias":statistics.mean(errors) if errors else None,
               "latest_generation":registry.get("latest"),"promoted_generation":registry.get("promoted"),
-              "backends":["ARM CPU","Desktop CPU"],"tier":"A",
+              "backends":["ARM CPU","Desktop CPU","NVIDIA CUDA"],"tier":"A",
               "verify":"Pi stationarity certificate and day-balanced replay",
               "stop":"One chronological comparison and one distinct shrinkage follow-up per qualifying cohort"}
         valid=len({r[3] for r in train})>=3 and info["evaluation_days"]>=2 and len(train)>=5
@@ -410,6 +411,8 @@ def reassign(db, now):
           AND coalesce(json_extract(s.spec,'$.model.reassigned_at'),0)<=?""",(now-300,POLICY,now-300)).fetchall():
         spec=json.loads(raw)
         model=spec["model"]
+        if model.get("campaign")==RTX_GRID:
+            continue
         source=model["worker_class"]
         target="mobile" if source=="desktop" else "desktop"
         if source in online or target not in accepting:
@@ -428,7 +431,7 @@ def backlog(db, now):
         group=worker.get("intelligence_class")
         if group not in classes:
             continue
-        classes[group]["eligible"]=worker.get("tier",0)>0
+        classes[group]["eligible"]=classes[group].get("eligible",False) or worker.get("tier",0)>0
         if group=="mobile":
             power_state=worker.get("monitoring",{}).get("charging","")
             external=power_state in ("Charging","Full") or power_state.startswith("Connected")
@@ -442,7 +445,7 @@ def backlog(db, now):
         units=receipt.get("work_units") or 0
         timing=receipt.get("compute_ns") or 0
         if units>0 and timing>0:
-            estimates["desktop" if receipt["backend"]=="Desktop CPU" else "mobile"].append(timing/1e9/units)
+            estimates["desktop" if receipt["backend"] in ("Desktop CPU","NVIDIA CUDA") else "mobile"].append(timing/1e9/units)
     remaining=defaultdict(list)
     for raw,checkpoint in db.execute("""SELECT s.spec,j.checkpoint FROM jobs j JOIN edge_studies s USING(id)
           WHERE j.state IN ('queued','leased') AND json_extract(s.spec,'$.model.protocol')=?""",(POLICY,)):
@@ -464,3 +467,74 @@ def backlog(db, now):
                 pass
         data["high_s"]=max(data["low_s"],data["high_s"])
     return classes
+
+
+# GHOST RTX development grid v1: bounded exploration, no production promotion.
+RTX_GRID = "rtx-development-grid-v1"
+
+def plan_rtx_grid(db, now):
+    # Do not manufacture work unless a CUDA desktop is online and accepting.
+    if not db.execute("""SELECT 1 FROM workers WHERE id LIKE 'rtx-laptop-%'
+        AND seen>=? AND json_extract(capabilities,'$.tier')>0
+        AND json_extract(capabilities,'$.training')='CUDA' LIMIT 1""",(now-120,)).fetchone():
+        return 0
+    pending=db.execute("""SELECT count(*) FROM jobs j JOIN edge_studies s USING(id)
+        WHERE j.state IN ('queued','leased') AND json_extract(s.spec,'$.model.campaign')=?""",(RTX_GRID,)).fetchone()[0]
+    capacity=min(4,8-pending)
+    if capacity<=0:
+        return 0
+    created=0
+    # Only previously certified desktop development studies; never load a holdout.
+    cursor=db.execute("""SELECT j.id,j.dataset,s.scope,s.horizon,s.train_end,s.cutoff,s.spec,s.calibration
+        FROM jobs j JOIN edge_studies s USING(id) WHERE j.state='finished'
+        AND json_extract(j.receipt,'$.validation')='PI_INTELLIGENCE_CERTIFIED'
+        AND json_extract(j.receipt,'$.prospective_eligible')=0
+        AND json_extract(s.spec,'$.model.protocol')=?
+        AND json_extract(s.spec,'$.model.worker_class')='desktop'
+        AND json_extract(s.spec,'$.model.campaign') IN ('intelligence-initial','genesis-feature-ablation-v1',
+             'post-drive-feature-discovery','thermal-twin-residual-v1','specialist-residual-v1')
+        AND length(s.spec)<=2000000 AND length(s.calibration)<=2000000
+        AND NOT EXISTS (SELECT 1 FROM jobs child JOIN edge_studies cs ON cs.id=child.id
+            WHERE child.parent=j.id AND json_extract(cs.spec,'$.model.campaign')=?)
+        ORDER BY CASE WHEN json_extract(s.spec,'$.model.campaign')='specialist-residual-v1' THEN 0 ELSE 1 END,s.created DESC,j.id LIMIT 64""",(POLICY,RTX_GRID))
+    for parent,dataset,scope,horizon,train_end,cutoff,raw,calibration in cursor:
+        original=json.loads(raw); model=original['model']; rows=original['rows']; cal=json.loads(calibration)
+        if not (5<=len(rows)<=4096 and 4<=len(cal)<=4096 and len({r[3] for r in cal})>=2):
+            continue
+        width=len(rows[0])-1
+        if not 1<=width<=32 or any(len(r)!=width+1 or finite(r[-1]) is None for r in rows):
+            continue
+        # Fix the candidate grid in advance; use only issue-time feature availability.
+        # Do not select features or penalties from evaluation errors.
+        if any(len(r)!=5 or not isinstance(r[0],list) for r in cal):
+            continue
+        indices=[i for i in range(width) if all(finite(r[i]) is not None for r in rows)
+                 and all(i<len(r[0]) and finite(r[0][i]) is not None for r in cal)
+                 and (i==0 or len({r[i] for r in rows})>1)][:12]
+        if not indices or indices[0]!=0 or len(indices)<2:
+            continue
+        panel=identifier([RTX_GRID,scope,horizon,model.get('columns'),model.get('units'),rows,cal])
+        if db.execute('SELECT 1 FROM jobs WHERE id=?',(panel,)).fetchone():
+            continue
+        old={(tuple(f['indices']),float(f['ridge'])) for f in model['families'].values()}
+        definitions={}; seen=set(old)
+        arms=[('full',indices),('bias',[0])]+[(f'omit_{i}',[k for k in indices if k!=i]) for i in indices[1:]]
+        for name,cols in arms:
+            for penalty in (.35,1.0,2.0):
+                signature=(tuple(cols),penalty)
+                if signature in seen: continue
+                seen.add(signature)
+                definitions[f'{name}_r{str(penalty).replace(".","_")}']={'indices':cols,'ridge':penalty}
+                if len(definitions)>=32: break
+            if len(definitions)>=32: break
+        if len(definitions)<2: continue
+        extension=dict(original)
+        extension['model']=dict(model,campaign=RTX_GRID,worker_class='desktop',families=definitions,
+            parent=parent,purpose='exploratory',tier='A',
+            question='Predeclared feature ablations and ridge sensitivity on a previously used chronological development panel; not independent validation.')
+        db.execute("INSERT INTO jobs(id,dataset,kind,profile,priority,parent) VALUES(?,?,'study',0,145,?)",(panel,dataset,parent))
+        db.execute("INSERT INTO edge_studies VALUES(?,?,?,?,?,?,?,?,?,?,?)",(panel,scope,horizon,now,train_end,cutoff,panel,
+                    encode(extension),calibration,'[]','{}'))
+        created+=1
+        if created>=capacity: break
+    return created

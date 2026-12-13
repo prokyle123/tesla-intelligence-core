@@ -1,0 +1,10 @@
+[Unit]
+Description=Record fresh Winter Readiness scores
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+Unit=ghost-winter-score-sampler.service
+
+[Install]
+WantedBy=timers.target

@@ -3,6 +3,14 @@
 
 [Home](../README.md) · [User manual](GHOST_V2_USER_MANUAL.md) · [Architecture](ARCHITECTURE.md) · [Contributing](../CONTRIBUTING.md)
 
+## Measured-only v3.0 readiness
+
+`ghost_tesla_ai/readiness_now_v2.py` implements the deployed `measured-only-v3.0` kernel. It interpolates nonlinear policy curves and adds up to 55 points for charge, 35 for pack temperature and 10 for observed vehicle conditions. The lowest applicable charge, temperature or vehicle ceiling caps the score. Full component credit uses 80% charge and a 50°F pack as policy references. The breakdown records points lost to the ceiling separately.
+
+Next Departure uses the same kernel with estimated charge and pack temperature. Current vehicle constraints carry through as a provisional baseline. The API and `ghost-winter-score-sampler.timer` record fresh scores in `now_score_samples_v3` and `score_samples_shared_v2`. Earlier tables are retained. Missing required inputs leave the score unavailable. Stale measurements add no history samples.
+
+Forecast evidence separates replay from prospective scoring. Prospective evaluation freezes each issue before its target observation. User-facing Fahrenheit differences and prediction errors scale by 1.8 when converted from Celsius differences, without a 32-degree offset.
+
 ## Architecture and ownership
 The Pi owns production forecast selection, telemetry, local history, scientific governance and job acceptance. Optional desktop and phone accelerators investigate scoped development questions. The Wear OS client displays synchronized data. The Core must operate when external workers disconnect.
 

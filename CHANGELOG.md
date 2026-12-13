@@ -1,3 +1,10 @@
+## 2.0.0-preview.8 — Nonlinear readiness and native companions
+
+- Reconciled the deployed `measured-only-v3.0` engine, shared scoring policy, critical-condition ceilings and versioned readiness histories.
+- Updated the native phone and Wear OS sources and integrated current EDGE protocols and the optional Windows RTX worker.
+- Added signed package verification, archive validation and a managed Winter score sampling timer.
+- Kept this release in preview while independent ARM64 and device acceptance remain outstanding.
+
 ## 2.0.0-preview.7 — December reference integration (candidate)
 
 - Conditional parked thermal recovery, corrected departure timing and expanded research source.
