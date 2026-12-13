@@ -23,6 +23,10 @@ import java.util.Date
 import java.util.concurrent.Executors
 
 class ComputeActivity : Activity() {
+    override fun onPostCreate(savedInstanceState: android.os.Bundle?) {
+        super.onPostCreate(savedInstanceState)
+        EdgeAdaptivePanel.attach(this)
+    }
     private val sampler = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
     private val store by lazy { ComputeTelemetry.get(this) }
@@ -217,7 +221,7 @@ class ComputeActivity : Activity() {
         system.addView(dials)
         backendCard()
         chartCard(listOf(ComputeMetric.CUMULATIVE_TIME, ComputeMetric.CHECKPOINT_TIME, ComputeMetric.CPU_TIME, ComputeMetric.GPU_TIME, ComputeMetric.NPU_TIME,
-            ComputeMetric.CONTRIBUTIONS, ComputeMetric.JOBS, ComputeMetric.TEMPERATURE, ComputeMetric.BATTERY, ComputeMetric.CPU))
+            ComputeMetric.CONTRIBUTIONS, ComputeMetric.JOBS, ComputeMetric.INFERENCE_COUNT, ComputeMetric.TEMPERATURE, ComputeMetric.BATTERY, ComputeMetric.CPU))
     }
 
     private fun energy() {
@@ -297,7 +301,7 @@ class ComputeActivity : Activity() {
         line(counts, "Cumulative research contributions", "contributions")
         backendCard()
         chartCard(listOf(ComputeMetric.JOBS, ComputeMetric.CPU_JOBS, ComputeMetric.GPU_JOBS, ComputeMetric.NPU_JOBS, ComputeMetric.CHECKPOINT_TIME, ComputeMetric.CPU_TIME, ComputeMetric.GPU_TIME, ComputeMetric.NPU_TIME, ComputeMetric.SIMULATIONS,
-            ComputeMetric.CUMULATIVE_TIME, ComputeMetric.CONTRIBUTIONS, ComputeMetric.SUCCESS, ComputeMetric.JOB_TIME, ComputeMetric.TRAINING, ComputeMetric.INFERENCES))
+            ComputeMetric.CUMULATIVE_TIME, ComputeMetric.CONTRIBUTIONS, ComputeMetric.SUCCESS, ComputeMetric.JOB_TIME, ComputeMetric.TRAINING, ComputeMetric.INFERENCE_COUNT, ComputeMetric.INFERENCES))
         jobsPanel = card("Persistent research history", "Tap a receipt for its model, cohort and duration.")
     }
 
@@ -373,6 +377,26 @@ class ComputeActivity : Activity() {
         actions.addView(label("Concurrency · one checkpointed job per phone", 13f, ComputeColors.muted))
         actions.addView(label("Android thermal protection always applies. Conservative mode derates 2°F earlier.", 12f, ComputeColors.muted))
         line(actions, "Current policy", "health")
+        val alerts = card("Research intelligence alerts", "Private Pi governance and research evidence; separate from vehicle alerts.")
+        fun alertSwitch(title: String, checked: Boolean, update: (Boolean) -> Unit) {
+            alerts.addView(Switch(this).apply {
+                text=title; setTextColor(ComputeColors.ink); thumbTintList=ColorStateList.valueOf(ComputeColors.accent)
+                isChecked=checked; setOnCheckedChangeListener { _, value -> update(value) }
+            }, LinearLayout.LayoutParams(-1,dp(46)))
+        }
+        alertSwitch("Enable research notifications", ResearchAlerts.enabled(this)) { ResearchAlerts.setEnabled(this,it) }
+        for (category in ResearchAlerts.categories) {
+            alertSwitch(category.title,ResearchAlerts.enabled(this,category)) { ResearchAlerts.setEnabled(this,category,it) }
+        }
+        alerts.addView(action("Research alert history") {
+            android.app.AlertDialog.Builder(this).setTitle("Research alert history")
+                .setMessage(ResearchAlerts.history(this)).setPositiveButton("Close",null).show()
+        })
+        alerts.addView(action("Android notification settings") {
+            startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,packageName))
+        })
+        alerts.addView(action("Refresh research alerts") { ResearchAlertWorker.request(this); showMessage("Research alert refresh requested") })
     }
 
     private fun backendCard() {
@@ -402,6 +426,7 @@ class ComputeActivity : Activity() {
         }
         markRange()
         group.addView(strip)
+        group.addView(label("Job and inference count trends use accepted receipts. Inference throughput requires measured replay timing; zero recorded is not a hardware utilization reading.",11f,ComputeColors.muted))
         chartSummary = label("Awaiting observations", 11f, ComputeColors.muted, mono = true)
         group.addView(chartSummary)
         chart = ComputeChart(this).apply {
@@ -648,7 +673,7 @@ class ComputeActivity : Activity() {
             observations.isEmpty() -> if(metric.chartStyle()==ChartStyle.BARS) "No recorded values in selected interval" else "Awaiting observations"
             metric.chartStyle()==ChartStyle.STEP -> "RECORDED TOTAL ${preciseNumber(observations.last())} ${metric.unit} · selected interval"
             metric in setOf(ComputeMetric.CPU_TIME,ComputeMetric.GPU_TIME,ComputeMetric.NPU_TIME,ComputeMetric.CHECKPOINT_TIME,
-                ComputeMetric.JOBS,ComputeMetric.CPU_JOBS,ComputeMetric.GPU_JOBS,ComputeMetric.NPU_JOBS,ComputeMetric.SIMULATIONS) ->
+                ComputeMetric.JOBS,ComputeMetric.CPU_JOBS,ComputeMetric.GPU_JOBS,ComputeMetric.NPU_JOBS,ComputeMetric.SIMULATIONS,ComputeMetric.INFERENCE_COUNT) ->
                 "RECORDED SUM ${preciseNumber(observations.sum())} ${metric.unit} · ${observations.size} populated buckets"
             else -> "MIN ${preciseNumber(d.history.mapNotNull { it.low }.minOrNull())} · MAX ${preciseNumber(d.history.mapNotNull { it.high }.maxOrNull())} ${metric.unit}"
         }

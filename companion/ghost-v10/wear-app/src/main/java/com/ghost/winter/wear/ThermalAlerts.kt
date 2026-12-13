@@ -6,7 +6,7 @@ import org.json.JSONObject
 
 internal object ThermalAlerts {
     val options=listOf("rapidCooling" to "Rapid cooling","batteryWarming" to "Battery warming","predictedCold" to "Predicted cold pack","thermalStable" to "Thermal stabilization","moduleSpreadAlert" to "Module temperature spread","heaterStarted" to "Heater activation","thermalRecovery" to "Thermal recovery")
-    fun evaluate(c:Context,d:JSONObject,now:Long):List<String> {
+    fun evaluate(c:Context,d:JSONObject,now:Long):List<ThermalEvent> {
         if(dataAge(d,now)?.let { it<=5 }!=true) return emptyList()
         val p=AlertSettings.prefs(c)
         val old=runCatching { JSONObject(p.getString("thermalVoiceState","{}") ?: "{}") }.getOrDefault(JSONObject())
@@ -31,7 +31,7 @@ internal object ThermalAlerts {
         val edit=p.edit().putString("thermalVoiceState",saved.toString())
         val messages=result.events.filter { event ->
             AlertSettings.flag(c,event.id,false) && now-p.getLong("last_${event.id}",0)>=1800000L
-        }.map { event -> edit.putLong("last_${event.id}",now); event.message }
+        }.map { event -> edit.putLong("last_${event.id}",now); event }
         edit.apply()
         return messages
     }

@@ -29,6 +29,7 @@ class BridgeService : Service() {
         if (!enabled(this)) { stopSelf(); return }
         prefs.edit().putLong("bridgeLastAttempt",System.currentTimeMillis()).apply()
         val ok = SyncEngine.sync(applicationContext)
+        runCatching { ResearchAlertWorker.request(applicationContext) }
         val interval = prefs.getInt("bridgeInterval", 120).coerceIn(60,300)
         if (!executor.isShutdown) runCatching { executor.schedule({ tick() }, if(ok) interval.toLong() else maxOf(120, interval).toLong(), TimeUnit.SECONDS) }
     }
@@ -47,6 +48,7 @@ class BridgeBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         SyncWorker.schedule(context)
+        runCatching { ResearchAlertWorker.schedule(context) }
         SyncWorker.request(context)
         EdgeService.configure(context)
         if (BridgeService.enabled(context)) runCatching { BridgeService.start(context) }

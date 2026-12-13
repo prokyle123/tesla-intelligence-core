@@ -8,7 +8,7 @@ android {
     compileSdk = 35
     defaultConfig {
         minSdk = 30
-        applicationId = "com.ghost.winter"; targetSdk = 34; versionCode = 10; versionName = "0.8.0"
+        applicationId = "com.ghost.winter"; targetSdk = 34; versionCode = 12; versionName = "0.10.0-proactive"
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }

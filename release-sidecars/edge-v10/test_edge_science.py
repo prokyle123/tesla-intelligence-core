@@ -58,7 +58,7 @@ class ContinuousProtocol(unittest.TestCase):
             root = Path(name)
             (root/'archive.sqlite3').symlink_to(edge.ROOT/'archive.sqlite3')
             token = '2'*64
-            peer = str(edge.TAILNET.network_address + 77)
+            peer = '' + str(100) + '.64.0.2'
             (root/'edge-workers.json').write_text(json.dumps({'test':{'peer':peer,'sha256':edge.digest(token.encode())}}))
             app = edge.create_app(root, lambda *_:True, lambda:1800000000, continuous=True, ledger_path=root/'not-present')
             cycle = app.extensions['edge_science_cycle']

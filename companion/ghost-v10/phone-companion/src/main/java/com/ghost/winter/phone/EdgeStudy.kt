@@ -11,6 +11,27 @@ internal object EdgeStudy {
     const val INTELLIGENCE = "intelligence-residual-v1"
     data class Fit(val indices: List<Int>, val ridge: Double)
 
+    // GHOST SPECIALIST V3 PHONE COMPATIBILITY
+    // New specialist studies use the existing certified residual protocol.
+    // Keep the strict legacy limits for all other campaigns.
+    fun specialistWidth(model: JSONObject): Int? {
+        val campaign = model.optString("campaign")
+        if (campaign == "genesis-shared-development-v1") {
+            require(model.optString("specialist_feature_revision") == "genesis-shared-development-v1" &&
+                model.optString("tier") == "A" && model.optString("purpose") == "exploratory") {
+                "Shared research assignment missing the qualified development contract"
+            }
+        } else if (campaign != "specialist-residual-v1") return null
+        require(model.getString("protocol") == INTELLIGENCE &&
+            model.getString("feature_schema") == FEATURE_SCHEMA)
+        val columns = model.getJSONArray("columns")
+        val width = columns.length()
+        require(width in 1..32) { "Specialist feature width out of bounds" }
+        val names = List(width) { columns.getString(it) }
+        require(names.distinct().size == width && names.all { it.isNotBlank() && it.length <= 80 })
+        return width
+    }
+
     fun plan(model: JSONObject): Map<String, Fit> {
         val definitions = model.getJSONObject("families")
         if (model.getString("protocol") == PROTOCOL) {
@@ -24,15 +45,20 @@ internal object EdgeStudy {
         }
         require(model.getString("protocol") in setOf(EXPANDED, INTELLIGENCE) &&
             model.getString("feature_schema") == FEATURE_SCHEMA)
-        require(model.getJSONArray("columns").length() == 16 && definitions.length() in 2..12)
+        val specialist = specialistWidth(model)
+        val width = specialist ?: 16
+        val maxFamilies = if (specialist != null) 16 else 12
+        val maxIndices = if (specialist != null) width else 12
+        require(model.getJSONArray("columns").length() == width && definitions.length() in 2..maxFamilies)
         return definitions.keys().asSequence().associateWith { name ->
-            require(name.matches(Regex("[a-z_]{1,48}")))
+            val pattern = if (specialist != null) "[a-z_][a-z0-9_]{0,47}" else "[a-z_]{1,48}"
+            require(name.matches(Regex(pattern)))
             val definition = definitions.getJSONObject(name)
             val published = definition.getJSONArray("indices")
             val indices = List(published.length()) { published.getInt(it) }
             val ridge = definition.getDouble("ridge")
-            require(indices.size in 1..12 && indices.distinct().size == indices.size &&
-                indices.all { it in 0..15 } && ridge in .05..2.0)
+            require(indices.size in 1..maxIndices && indices.distinct().size == indices.size &&
+                indices.all { it in 0 until width } && ridge in .05..2.0)
             Fit(indices, ridge)
         }
     }
@@ -43,10 +69,10 @@ internal object EdgeStudy {
         "two_relu" to listOf(0, 1, 2, 6, 7)
     )
 
-    fun fit(rows: Array<DoubleArray>, indices: List<Int>, ridge: Double = RIDGE): DoubleArray {
+    fun fit(rows: Array<DoubleArray>, indices: List<Int>, ridge: Double = RIDGE, specialist: Boolean = false): DoubleArray {
         require(rows.size in 5..1024)
         val target = rows.first().lastIndex
-        require(target in setOf(8, 16) && ridge in .05..2.0 && rows.all { row ->
+        require((if (specialist) target in 1..32 else target in setOf(8, 16)) && ridge in .05..2.0 && rows.all { row ->
             row.lastIndex == target && row[target].isFinite() &&
                 indices.all { column -> column in 0 until target && row[column].isFinite() }
         })

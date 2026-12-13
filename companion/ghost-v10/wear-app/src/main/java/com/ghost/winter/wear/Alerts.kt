@@ -42,6 +42,11 @@ internal object Voice {
         engine?.stop(); engine?.shutdown(); engine=null
         val callback=completion; completion=null; callback?.invoke(false)
     }
+    fun stop(c:Context) { handler.post { generation++; release(); status(c.applicationContext,"Voice stopped") } }
+    fun manual(c:Context,text:String) {
+        if(VoiceControl.blocked(c,System.currentTimeMillis())) { status(c,"Voice muted or Do not disturb active"); return }
+        say(c,text)
+    }
     fun say(c: Context, text: String, skipIfBusy:Boolean=false, onFinished:(Boolean)->Unit={}) {
         val app=c.applicationContext
         handler.post {
@@ -67,6 +72,7 @@ internal object Voice {
                         if(fallback==null || t.setLanguage(fallback)<0) { finish("Speech language unavailable. Install voice data."); return@init }
                     }
                     runCatching { t.voices?.firstOrNull { !it.isNetworkConnectionRequired && it.locale.language=="en" && !it.features.orEmpty().contains("notInstalled") }?.let { t.voice=it } }
+                    t.setSpeechRate(VoiceControl.speed(app))
                     t.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                     t.setOnUtteranceProgressListener(object:android.speech.tts.UtteranceProgressListener() {
                         override fun onStart(id:String?) { handler.post { if(current==generation) status(app,"Speaking / ${t.defaultEngine}") } }
@@ -81,25 +87,8 @@ internal object Voice {
         }
     }
 }
-internal fun briefing(c:Context):String {
-    val d=Snapshot.load(c)
-    if(dataAge(d,System.currentTimeMillis())?.let { it<=5 }!=true) return "GHOST briefing. Vehicle telemetry is not fresh. Please synchronize with the phone."
-    fun n(key:String,unit:String)=d.number(key)?.let { "${it.toInt()} $unit" } ?: "unavailable"
-    val base="GHOST winter briefing. Current readiness ${n("now","out of 100")}. Battery temperature ${n("pack","degrees Fahrenheit")}. Charge ${n("soc","percent")}."
-    if(AlertSettings.flag(c,"shortBriefing")) return base
-    val rate=d.number("rate")
-    val window=d.number("rateWindow")
-    val observation=thermalRateSpeech(rate,window)
-    val cause=if(observation!=null) thermalCauseSpeech(rate,d.number("pack"),d.number("outside"),d.text("observedThermalState"),d.text("charging"),d.opt("heater") as? Boolean,d.opt("preconditioning") as? Boolean) else ""
-    val forecast=d.optJSONArray("forecast")
-    val points=(0 until (forecast?.length() ?: 0)).mapNotNull { i ->
-        val row=forecast?.optJSONArray(i) ?: return@mapNotNull null
-        val t=row.optDouble(0).takeIf { it.isFinite() } ?: return@mapNotNull null
-        ThermalForecastPoint(t,row.optDouble(2).takeIf { it.isFinite() },row.optDouble(1).takeIf { it.isFinite() })
-    }
-    val outlook=thermalOutlookSpeech(System.currentTimeMillis()/1000.0,d.number("generatedAt"),d.number("pack"),d.text("confidence"),points)
-    return listOfNotNull(base,"Departure readiness ${n("departure","out of 100")}. Outside temperature ${n("outside","degrees Fahrenheit")}.",observation,cause,outlook).filter { it.isNotBlank() }.joinToString(" ")
-}
+internal fun briefing(c:Context):String = BriefingMemory.plan(c,Snapshot.load(c),System.currentTimeMillis(),false).text
+
 internal object Alerts {
     fun schedule(c: Context) {
         val job=PeriodicWorkRequestBuilder<AlertWorker>(15,TimeUnit.MINUTES).build()
@@ -109,8 +98,7 @@ internal object Alerts {
         if (!AlertSettings.flag(c,"enabled")) return
         val now=System.currentTimeMillis()
         if (AlertSettings.prefs(c).getLong("muteUntil",0L)>now) return
-        val hour=Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        if (AlertSettings.flag(c,"quiet") && (hour>=22 || hour<7)) return
+        if (VoiceControl.quiet(c,now)) return
         val nm=c.getSystemService(NotificationManager::class.java)
         if (!nm.areNotificationsEnabled()) return
         val p=AlertSettings.prefs(c)
@@ -144,11 +132,11 @@ internal object Alerts {
             Triple("departure",fresh && dep!=null && dep<readiness && AlertSettings.flag(c,"departure",true),"Departure readiness is ${dep?.toInt()} out of 100."),
             Triple("stale",hasData && (age==null || age>15) && AlertSettings.flag(c,"stale",true),"GHOST telemetry is stale or its timestamp is unavailable.")
         )
-        val messages=mutableListOf<String>()
+        val messages=mutableListOf<ThermalEvent>()
         for ((id,active,message) in conditions) {
             val last=p.getLong("last_$id",0)
             if (active && !p.getBoolean("active_$id",false) && now-last>=30*60*1000L) {
-                messages.add(message)
+                messages.add(ThermalEvent(id,message))
                 p.edit().putLong("last_$id",now).apply()
                 if(id=="chargeInterrupted") p.edit().putBoolean("interruptionPending",false).apply()
             }
@@ -156,15 +144,19 @@ internal object Alerts {
             if (id=="stale" || fresh) p.edit().putBoolean("active_$id",active).apply()
         }
         messages.addAll(ThermalAlerts.evaluate(c,d,now))
-        if (messages.isEmpty()) return
+        if (messages.isEmpty()) { Proactive.dispatch(c,d,now,emptySet()); return }
         val vibrate=AlertSettings.flag(c,"vibrate",true)
         val channel=if(vibrate) "ghost_alert_vibrate" else "ghost_alert_silent"
         nm.createNotificationChannel(NotificationChannel(channel,if(vibrate) "GHOST alerts (vibration)" else "GHOST alerts (silent)",NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null,null); enableVibration(vibrate); if(vibrate) vibrationPattern=longArrayOf(0,180,100,250) })
         val launch=PendingIntent.getActivity(c,0,Intent(c,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val message=messages.joinToString(" ")
+        val message=messages.joinToString(" ") { it.message }
         val notification=Notification.Builder(c,channel).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("GHOST Winter alert").setContentText(message).setStyle(Notification.BigTextStyle().bigText(message)).setContentIntent(launch).setAutoCancel(true).setLocalOnly(true).build()
         runCatching { nm.notify(701,notification) }
-        if (AlertSettings.flag(c,"voice") && nm.currentInterruptionFilter==NotificationManager.INTERRUPTION_FILTER_ALL) Voice.say(c,"GHOST alert. $message")
+        if (AlertSettings.flag(c,"voice") && nm.currentInterruptionFilter==NotificationManager.INTERRUPTION_FILTER_ALL) {
+            val spoken=messages.mapNotNull { VoiceControl.eventSpeech(c,it.id,it.message,d,now) }
+            if(spoken.isNotEmpty()) Voice.say(c,"GHOST alert. "+spoken.joinToString(" "),skipIfBusy=!AlertSettings.flag(c,"localAlertInterrupt",true))
+        }
+        Proactive.dispatch(c,d,now,messages.map { it.id }.toSet())
     }
 }
 class AlertWorker(c: Context,p: WorkerParameters): Worker(c,p) {

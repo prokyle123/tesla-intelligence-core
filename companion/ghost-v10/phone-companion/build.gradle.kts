@@ -10,7 +10,7 @@ android {
     ndkVersion = "27.2.12479018"
     defaultConfig {
         minSdk = 26
-        applicationId = "com.ghost.winter"; targetSdk = 34; versionCode = 19; versionName = "0.9.7"
+        applicationId = "com.ghost.winter"; targetSdk = 34; versionCode = 29; versionName = "0.10.5-proactive"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64") }
         if (edgeQnnProbe) testInstrumentationRunner = "com.ghost.winter.phone.EdgeQnnProbe"
     }
@@ -45,4 +45,9 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 
 
+}
+
+// GHOST specialist JVM test runtime (not packaged in APK)
+dependencies {
+    testImplementation("org.json:json:20240303")
 }

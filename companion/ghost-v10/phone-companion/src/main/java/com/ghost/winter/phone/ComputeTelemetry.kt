@@ -22,7 +22,7 @@ internal enum class ComputeMetric(val title: String, val unit: String) {
     ENERGY("Sampled discharge energy", "Wh"), CPU("Sampled companion CPU · one core = 100%", "%"),
     MEMORY("Available RAM", "MiB"), PSS("App memory PSS", "MiB"), STORAGE("Available storage", "GiB"),
     LATENCY("Core request latency", "ms"), JOBS("Accepted jobs per bucket", "jobs"),
-    INFERENCES("Verified inference throughput", "inferences/s"), TRAINING("Verified training throughput", "steps/s"),
+    INFERENCE_COUNT("Verified inference count", "inferences"), INFERENCES("Verified inference throughput", "inferences/s"), TRAINING("Verified training throughput", "steps/s"),
     JOB_TIME("Average recorded job elapsed time", "ms"), SUCCESS("Observed submission acceptance", "%"),
     CONTRIBUTIONS("Cumulative accepted jobs", "jobs"), CPU_JOBS("ARM CPU jobs per bucket", "jobs"),
     GPU_JOBS("OpenGL GPU jobs per bucket", "jobs"), SIMULATIONS("Reported simulations per bucket", "simulations"),
@@ -276,7 +276,7 @@ internal class ComputeTelemetry private constructor(private val context: Context
         val copy = JSONObject()
         for (key in listOf("job", "scope", "horizon", "kind", "model", "dataset", "validation", "decision", "duration_ms",
             "compute_ns", "backend", "steps", "inferences", "simulations", "device_benchmark", "loss",
-            "row_gradient_updates", "candidate_count", "replay_compute_ns", "accelerator_timing", "benchmark", "backend_reason", "execution_timing")) {
+            "row_gradient_updates", "candidate_count", "replay_compute_ns", "accelerator_timing", "benchmark", "backend_reason", "execution_timing", "verification_ms", "first_queue_wait_s", "creation_to_submission_s", "campaign", "live_anchor", "live_sensitivity", "lane", "stale_at_submission", "research_only", "post_drive")) {
             if (receipt.has(key)) copy.put(key, receipt.get(key))
         }
         // Enrich only from the matching locally completed job. Never overwrite Pi acceptance fields.
@@ -386,7 +386,7 @@ internal class ComputeTelemetry private constructor(private val context: Context
             } + ComputePoint(end, cumulative)
         }
         val grouped = rows.groupBy { (it.at - start).coerceAtMost((end-start-1).coerceAtLeast(0)) / width }
-        val counts = metric in setOf(ComputeMetric.JOBS,ComputeMetric.CPU_JOBS,ComputeMetric.GPU_JOBS,ComputeMetric.NPU_JOBS)
+        val counts = metric in setOf(ComputeMetric.JOBS,ComputeMetric.CPU_JOBS,ComputeMetric.GPU_JOBS,ComputeMetric.NPU_JOBS,ComputeMetric.INFERENCE_COUNT)
         val buckets = if (counts) (0L..((end-start-1)/width)).toList() else grouped.keys.sorted()
         return buckets.map { bucket ->
             val records = grouped[bucket].orEmpty()
@@ -410,6 +410,7 @@ internal class ComputeTelemetry private constructor(private val context: Context
                 }
                 ComputeMetric.SIMULATIONS -> accepted.filter { it.has("simulations") }.takeIf { it.isNotEmpty() }?.sumOf { it.optDouble("simulations", 0.0) }
                 ComputeMetric.CONTRIBUTIONS -> cumulative
+                ComputeMetric.INFERENCE_COUNT -> accepted.filter { it.optString("kind")=="replay" }.sumOf { it.optLong("inferences",0).coerceAtLeast(0) }.toDouble()
                 ComputeMetric.INFERENCES -> rate("inferences", "replay")
                 ComputeMetric.TRAINING -> rate("steps", "train")
                 ComputeMetric.JOB_TIME -> accepted.mapNotNull(::measuredJobMillis).takeIf { it.isNotEmpty() }?.average()

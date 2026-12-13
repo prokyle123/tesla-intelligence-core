@@ -50,10 +50,11 @@ class GenesisHtpService : Service() {
         fun guard() {
             val power = edgePower(this)
             check(SystemClock.elapsedRealtime() < deadline && !Thread.currentThread().isInterrupted)
-            check(power.plugged && power.healthy && !power.saver && !power.lowMemory &&
-                power.systemThermal == 0 && (power.fahrenheit ?: 999.0) < 100.0 && !power.discharging &&
-                (power.averageCurrentUa ?: power.currentUa ?: -999999) >= -150000 &&
-                (power.currentUa ?: -999999) >= -450000)
+            val ac=power.plugged && !power.discharging && (power.averageCurrentUa ?: power.currentUa ?: -999999)>=-150000 &&
+                (power.currentUa ?: -999999)>=-450000
+            val battery=input.getBoolean("liveBattery",false) && EdgeLiveCompute.batterySafe(power)
+            check((ac || battery) && power.healthy && !power.saver && !power.lowMemory &&
+                power.systemThermal==0 && (power.fahrenheit ?: 999.0)<100.0)
         }
         guard()
         val rows = Array(flat.size/4) { i -> DoubleArray(4) { j -> flat[i*4+j] } }
@@ -88,7 +89,7 @@ internal object GenesisHtpClient {
     private const val tolerance = .002
     /** The service remains bound throughout an assignment; fixed-shape chunks reuse the interpreter. */
     fun evaluate(context: Context, rows: Array<DoubleArray>, weights: DoubleArray,
-                 guard: () -> Unit): Triple<EdgeEvaluation,String,Long>? {
+                 guard: () -> Unit, liveBattery: Boolean = false): Triple<EdgeEvaluation,String,Long>? {
         if (rows.size !in 256..8192) return null
         check(Looper.myLooper() != Looper.getMainLooper())
         val start=SystemClock.elapsedRealtimeNanos()
@@ -119,7 +120,7 @@ internal object GenesisHtpClient {
             val message=Message.obtain().apply {
                 what=1; replyTo=reply
                 data=Bundle().apply { putDoubleArray("rows",flat); putDoubleArray("weights",weights)
-                    putLong("deadline",SystemClock.elapsedRealtime()+7000) }
+                    putLong("deadline",SystemClock.elapsedRealtime()+7000); putBoolean("liveBattery",liveBattery) }
             }
             service.send(message)
             if (!completed.await(8,TimeUnit.SECONDS)) return null

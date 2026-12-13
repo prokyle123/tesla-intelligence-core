@@ -25,11 +25,12 @@ internal object ComputeColors {
 internal fun computeNumber(value: Double?, digits: Int = 1): String =
     value?.takeIf(Double::isFinite)?.let { String.format(Locale.US, "%.${digits}f", it) } ?: "Unavailable"
 
-internal enum class ChartStyle { SIGNAL, BARS, STEP }
+internal enum class ChartStyle { SIGNAL, BARS, STEP, TREND }
 
 internal fun ComputeMetric.chartStyle(): ChartStyle = when(this) {
     ComputeMetric.CONTRIBUTIONS, ComputeMetric.CUMULATIVE_TIME, ComputeMetric.ENERGY -> ChartStyle.STEP
-    ComputeMetric.JOBS, ComputeMetric.CPU_JOBS, ComputeMetric.GPU_JOBS, ComputeMetric.NPU_JOBS,
+    ComputeMetric.JOBS, ComputeMetric.INFERENCE_COUNT -> ChartStyle.TREND
+    ComputeMetric.CPU_JOBS, ComputeMetric.GPU_JOBS, ComputeMetric.NPU_JOBS,
     ComputeMetric.CPU_TIME, ComputeMetric.GPU_TIME, ComputeMetric.NPU_TIME, ComputeMetric.CHECKPOINT_TIME,
     ComputeMetric.SIMULATIONS, ComputeMetric.INFERENCES, ComputeMetric.TRAINING, ComputeMetric.JOB_TIME,
     ComputeMetric.GPU_LATENCY, ComputeMetric.SUCCESS, ComputeMetric.EFFICIENCY -> ChartStyle.BARS
@@ -47,6 +48,60 @@ internal fun preciseNumber(v: Double?): String {
     if (v == null || !v.isFinite()) return "Unavailable"
     if (v != 0.0 && abs(v) < .001) return String.format(Locale.US, "%.2e", v)
     return computeNumber(v, if (abs(v) < 1) 4 else if (abs(v) < 10) 2 else 1)
+}
+
+internal class ComputeChartFrame(width: Int, height: Int, private val density: Float) {
+    val left = 58 * density
+    val right = width - 12 * density
+    val top = 24 * density
+    val bottom = height - 32 * density
+    val usable = right > left && bottom > top
+
+    fun x(fraction: Double) = left + fraction.toFloat() * (right - left)
+    fun y(fraction: Double) = bottom - fraction.toFloat() * (bottom - top)
+
+    fun draw(
+        canvas: Canvas, paint: Paint, unit: String, low: Double, high: Double,
+        available: Boolean, ticks: List<Pair<Double, String>>, grid: Int = ComputeColors.border,
+        format: (Double) -> String = {
+            if (abs(it) >= 1000) "${computeNumber(it / 1000, 1)}k" else preciseNumber(it)
+        }
+    ) {
+        paint.style = Paint.Style.FILL
+        paint.typeface = Typeface.MONOSPACE
+        paint.textSize = 9 * density
+        paint.strokeWidth = .7f * density
+        paint.color = ComputeColors.muted
+        canvas.drawText(unit, 4 * density, 13 * density, paint)
+        for (i in 0..4) {
+            val level = i / 4.0
+            val yy = y(1 - level)
+            paint.color = grid
+            canvas.drawLine(left, yy, right, yy, paint)
+            if (available) {
+                val label = format(high - (high - low) * level)
+                paint.color = ComputeColors.muted
+                canvas.drawText(label, max(2 * density, left - 6 * density - paint.measureText(label)), yy + 3 * density, paint)
+            }
+        }
+        for ((fraction, label) in ticks) {
+            val xx = x(fraction)
+            paint.color = grid
+            canvas.drawLine(xx, top, xx, bottom, paint)
+            if (label.isNotEmpty()) {
+                paint.color = ComputeColors.muted
+                val textWidth = paint.measureText(label)
+                canvas.drawText(label, (xx - textWidth / 2).coerceIn(0f, max(0f, right + 12 * density - textWidth)), bottom + 18 * density, paint)
+            }
+        }
+    }
+
+    fun empty(canvas: Canvas, paint: Paint, text: String) {
+        paint.color = ComputeColors.muted
+        paint.typeface = Typeface.DEFAULT
+        paint.textSize = 12 * density
+        canvas.drawText(text, (left + right - paint.measureText(text)) / 2, (top + bottom) / 2, paint)
+    }
 }
 
 internal class ComputeChart(context: Context) : View(context) {
@@ -69,8 +124,9 @@ internal class ComputeChart(context: Context) : View(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
-        val left = 58*d; val right = width-12*d; val top = 24*d; val bottom = height-32*d
-        if (right <= left || bottom <= top) return
+        val frame = ComputeChartFrame(width, height, d)
+        if (!frame.usable) return
+        val left = frame.left; val right = frame.right; val top = frame.top; val bottom = frame.bottom
         val style = metric.chartStyle()
         val available = points.filter { it.value?.isFinite() == true }
         val lo = available.minOfOrNull { it.low?.takeIf(Double::isFinite) ?: it.value!! } ?: 0.0
@@ -82,31 +138,16 @@ internal class ComputeChart(context: Context) : View(context) {
         fun x(t: Long) = left + ((t-start).toDouble()/(end-start)).coerceIn(0.0,1.0).toFloat()*(right-left)
         fun y(v: Double) = bottom-((v-minY)/(maxY-minY)).toFloat()*(bottom-top)
         val color = metricColor(metric)
-        brush.style=Paint.Style.FILL; brush.typeface=Typeface.MONOSPACE; brush.textSize=9*d; brush.strokeWidth=.7f*d
-        brush.color=ComputeColors.muted; canvas.drawText(metric.unit, 4*d, 13*d, brush)
-        for(i in 0..4) {
-            val f=i/4f; val yy=top+(bottom-top)*f
-            brush.color=ComputeColors.border; canvas.drawLine(left,yy,right,yy,brush)
-            if(available.isNotEmpty()) {
-                brush.color=ComputeColors.muted
-                val v=maxY-(maxY-minY)*f
-                val label=if(abs(v)>=1000) "${computeNumber(v/1000,1)}k" else preciseNumber(v)
-                canvas.drawText(label, max(2*d,left-6*d-brush.measureText(label)), yy+3*d,brush)
-            }
-        }
         val fmt=if(end-start>86_400_000) java.text.SimpleDateFormat("MMM d", Locale.US)
                 else if(end-start<=900_000) java.text.SimpleDateFormat("HH:mm:ss", Locale.US)
                 else java.text.SimpleDateFormat("HH:mm", Locale.US)
-        for(i in 0..4) {
-            val t=start+(end-start)*i/4; val xx=x(t)
-            brush.color=ComputeColors.border; canvas.drawLine(xx,top,xx,bottom,brush)
-            if(i%2==0) { brush.color=ComputeColors.muted; val label=fmt.format(Date(t));
-                canvas.drawText(label,(xx-brush.measureText(label)/2).coerceIn(0f,max(0f,width-brush.measureText(label))),bottom+18*d,brush) }
+        val ticks = (0..4).map { i ->
+            i / 4.0 to if (i % 2 == 0) fmt.format(Date(start + (end - start) * i / 4)) else ""
         }
+        frame.draw(canvas, brush, metric.unit, minY, maxY, available.isNotEmpty(), ticks)
         if(available.isEmpty()) {
-            brush.color=ComputeColors.muted; brush.typeface=Typeface.DEFAULT; brush.textSize=12*d
-            val text=if(style==ChartStyle.BARS) "No recorded values" else "Awaiting observations"
-            canvas.drawText(text,(width-brush.measureText(text))/2,(top+bottom)/2,brush); return
+            frame.empty(canvas, brush, if(style==ChartStyle.BARS) "No recorded values" else "Awaiting observations")
+            return
         }
         if(style==ChartStyle.BARS) {
             val bucket=researchBucketWidth(start,end)
@@ -127,7 +168,7 @@ internal class ComputeChart(context: Context) : View(context) {
                 if(v==null) { prev=null; continue }
                 val xx=x(point.time); val yy=y(v)
                 val before=prev
-                if(before!=null && (style==ChartStyle.STEP || point.time-before.time<=gap)) {
+                if(before!=null && (style==ChartStyle.STEP || style==ChartStyle.TREND || point.time-before.time<=gap)) {
                     brush.color=color; brush.strokeWidth=2*d
                     if(style==ChartStyle.STEP) { canvas.drawLine(x(before.time),y(before.value!!),xx,y(before.value!!),brush); canvas.drawLine(xx,y(before.value!!),xx,yy,brush) }
                     else canvas.drawLine(x(before.time),y(before.value!!),xx,yy,brush)
@@ -151,7 +192,7 @@ internal class ComputeChart(context: Context) : View(context) {
         parent.requestDisallowInterceptTouchEvent(event.actionMasked!=MotionEvent.ACTION_UP)
         val at=start+(((event.x-58*d)/(width-70*d)).coerceIn(0f,1f).toDouble()*(end-start)).toLong()
         selected=if(metric.chartStyle()==ChartStyle.BARS) points.lastOrNull { it.time<=at && at-it.time<researchBucketWidth(start,end) }
-                 else points.minByOrNull { abs(it.time-at) }?.takeIf { metric.chartStyle()==ChartStyle.STEP || abs(it.time-at)<=max(125_000L,(end-start)/110*3) }
+                 else points.minByOrNull { abs(it.time-at) }?.takeIf { metric.chartStyle()==ChartStyle.STEP || metric.chartStyle()==ChartStyle.TREND || abs(it.time-at)<=max(125_000L,(end-start)/110*3) }
         onInspect(selected); selected?.let { contentDescription="${Date(it.time)}: ${preciseNumber(it.value)} ${metric.unit}" }
         if(event.actionMasked==MotionEvent.ACTION_UP) performClick()
         invalidate(); return true

@@ -16,7 +16,7 @@ class RecoveryDispatch(unittest.TestCase):
             root = Path(directory)
             now = [1_800_000_000.]
             key = 'b'*64
-            peer = str(edge.TAILNET.network_address + 48)
+            peer = '' + str(100) + '.64.0.2'
             (root/'edge-workers.json').write_text(json.dumps(
                 {'phone':{'peer':peer,'sha256':edge.digest(key.encode())}}))
             app = edge.create_app(root, lambda *_: True, lambda: now[0], continuous=True)

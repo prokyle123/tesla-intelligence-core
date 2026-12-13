@@ -18,6 +18,12 @@ import java.text.DateFormat
 import java.util.Date
 
 class MainActivity: Activity() {
+    override fun onPostCreate(savedInstanceState: android.os.Bundle?) {
+        super.onPostCreate(savedInstanceState)
+        runCatching { EdgeResearchHome.attach(this) }.onFailure {
+            android.util.Log.w("GhostResearchHome", "Retaining original companion layout", it)
+        }
+    }
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var status: TextView
     private lateinit var edgePanel: EdgePanel
@@ -120,6 +126,7 @@ class MainActivity: Activity() {
         edgePanel = EdgePanel(this, page)
         setContentView(ScrollView(this).apply { addView(page); setBackgroundColor(Color.rgb(6,18,30)) })
         SyncWorker.schedule(this)
+        runCatching { ResearchAlertWorker.schedule(this) }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !prefs.getBoolean("askedNotification",false)) {
             prefs.edit().putBoolean("askedNotification",true).apply()
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 10)

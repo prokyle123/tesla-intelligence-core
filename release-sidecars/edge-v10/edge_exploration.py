@@ -67,13 +67,33 @@ def prefetch(db, now):
 
 
 def sealed_days(archives, scope, label, day):
+    """Read sealed evidence with bounded SQLite contention recovery."""
+    import sqlite3
+    import time
+
+    for attempt in range(3):
+        try:
+            manifests = archives.execute(
+                "SELECT manifest FROM archive_replays WHERE scope=? AND label=?",
+                (scope, label)
+            ).fetchall()
+            break
+        except sqlite3.OperationalError as error:
+            message = str(error).lower()
+            if attempt == 2 or not (
+                "locked" in message or "busy" in message
+            ):
+                raise
+            time.sleep((0.15, 0.35)[attempt])
+
     sealed = set()
-    for manifest, in archives.execute('SELECT manifest FROM archive_replays WHERE scope=? AND label=?',
-                                      (scope,label)):
+    for manifest, in manifests:
         split = thermal_fit.partitions(json.loads(manifest))
         if split:
             for row in split[2]:
-                sealed.update(range(int(row[0]//day),int(row[1]//day)+1))
+                sealed.update(
+                    range(int(row[0]//day), int(row[1]//day)+1)
+                )
     return sealed
 
 

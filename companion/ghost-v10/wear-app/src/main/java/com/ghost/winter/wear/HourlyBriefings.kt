@@ -18,8 +18,9 @@ internal object HourlyBriefings {
         val p=AlertSettings.prefs(c)
         val nm=c.getSystemService(NotificationManager::class.java)
         val fresh=dataAge(Snapshot.load(c),now)?.let { it<=5 }==true
+        if(VoiceControl.quiet(c,now)) return false
         return briefingAllowed(now,ZoneId.systemDefault(),p.getLong("briefAttemptHour",Long.MIN_VALUE),
-            p.getBoolean("hourlyBriefing",false),p.getBoolean("quiet",false),p.getLong("muteUntil",0),
+            p.getBoolean("hourlyBriefing",false),false,p.getLong("muteUntil",0),
             nm.currentInterruptionFilter!=NotificationManager.INTERRUPTION_FILTER_ALL,
             fresh,p.getBoolean("briefStale",false))
     }
@@ -37,12 +38,11 @@ internal object HourlyBriefings {
         if(!p.getBoolean("hourlyBriefing",false)) return "Hourly voice disabled"
         val last=p.getLong("briefLastSpoken",0)
         val now=System.currentTimeMillis()
-        val hour=java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
         val nm=c.getSystemService(NotificationManager::class.java)
         val fresh=dataAge(Snapshot.load(c),now)?.let { it<=5 }==true
         val result=when {
             p.getLong("muteUntil",0)>now -> "Muted"
-            p.getBoolean("quiet",false) && (hour>=22 || hour<7) -> "Quiet hours"
+            VoiceControl.quiet(c,now) -> "Quiet hours"
             nm.currentInterruptionFilter!=NotificationManager.INTERRUPTION_FILTER_ALL -> "Do not disturb / interruption filter"
             !fresh && !p.getBoolean("briefStale",false) -> "Waiting for fresh data"
             p.getLong("briefAttemptHour",Long.MIN_VALUE)<briefingHour(now,ZoneId.systemDefault()) -> "Waiting for hourly check"
@@ -56,13 +56,14 @@ class HourlyBriefingWorker(c:Context,p:WorkerParameters):Worker(c,p) {
         val c=applicationContext
         if(!HourlyBriefings.claim(c)) return Result.success()
         val latch=CountDownLatch(1)
-        Voice.say(c,briefing(c),skipIfBusy=true,onFinished={ success ->
+        val plan=BriefingMemory.plan(c,Snapshot.load(c),System.currentTimeMillis())
+        Voice.say(c,plan.text,skipIfBusy=true,onFinished={ success ->
             val edit=AlertSettings.prefs(c).edit().putString("briefResult",if(success) "Hourly speech completed" else "Speech skipped or failed; see voice status")
-            if(success) edit.putLong("briefLastSpoken",System.currentTimeMillis())
+            if(success) { edit.putLong("briefLastSpoken",System.currentTimeMillis()); BriefingMemory.completed(c,plan) }
             edit.apply(); latch.countDown()
         })
-        // Keep the worker alive until TTS reports completion or its own 30-second timeout fires.
-        if(!latch.await(35,TimeUnit.SECONDS)) AlertSettings.prefs(c).edit().putString("briefResult","Speech callback timed out").apply()
+        // TTS has a bounded 90-second maximum; allow callback cleanup.
+        if(!latch.await(95,TimeUnit.SECONDS)) AlertSettings.prefs(c).edit().putString("briefResult","Speech callback timed out").apply()
         return Result.success()
     }
 }
