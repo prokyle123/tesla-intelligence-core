@@ -81,7 +81,7 @@ class DepartureAvailability(unittest.TestCase):
         self.assertIsNone(driving['score'])
         self.assertEqual(driving['score_history_24h'], later['score_history_24h'])
         with closing(sqlite3.connect(self.history)) as con:
-            self.assertEqual(con.execute('SELECT count(*) FROM score_samples_shared_v1').fetchone()[0], 2)
+            self.assertEqual(con.execute('SELECT count(*) FROM score_samples_shared_v2').fetchone()[0], 2)
 
     def test_empty_database_returns_null_and_has_no_score_history(self):
         board = self.winter(self.now)

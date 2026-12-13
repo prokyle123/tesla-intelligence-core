@@ -66,19 +66,21 @@ def attach_now_score(board):
         board['now_score']['data_age_minutes'] = round(max(0, age)/60.0,1) if math.isfinite(age) else None
         if not fresh:
             board['now_score']['state'] = 'LAST KNOWN'
+            board['now_score']['status'] = 'LAST KNOWN'
+            board['now_score']['action'] = 'Current telemetry is stale; this is the last measured score.'
             board['now_score']['headline'] = 'LAST KNOWN VEHICLE CONDITION'
             board['now_score_history_status'] = 'STALE TELEMETRY'
         HISTORY.parent.mkdir(parents=True,exist_ok=True)
         with closing(sqlite3.connect(str(HISTORY), timeout=5.0)) as conn, conn:
             conn.execute('PRAGMA busy_timeout=5000')
-            conn.execute('CREATE TABLE IF NOT EXISTS now_score_samples_v2 (ts REAL PRIMARY KEY, score REAL NOT NULL CHECK(score >= 0 AND score <= 100))')
+            conn.execute('CREATE TABLE IF NOT EXISTS now_score_samples_v3 (ts REAL PRIMARY KEY, score REAL NOT NULL CHECK(score >= 0 AND score <= 100))')
             conn.execute('BEGIN IMMEDIATE')
-            prev=conn.execute('SELECT ts,score FROM now_score_samples_v2 ORDER BY ts DESC LIMIT 1').fetchone()
+            prev=conn.execute('SELECT ts,score FROM now_score_samples_v3 ORDER BY ts DESC LIMIT 1').fetchone()
             score=current['score']
             if fresh and (prev is None or now-prev[0]>=60 or (now-prev[0]>=10 and abs(score-prev[1])>=.05)):
-                conn.execute('INSERT OR REPLACE INTO now_score_samples_v2(ts,score) VALUES (?,?)',(now,score))
-            conn.execute('DELETE FROM now_score_samples_v2 WHERE ts < ?', (now-8*DAY,))
-            rows=conn.execute('SELECT ts,score FROM now_score_samples_v2 WHERE ts>=? AND ts<=? ORDER BY ts',(now-43200,now+1)).fetchall()
+                conn.execute('INSERT OR REPLACE INTO now_score_samples_v3(ts,score) VALUES (?,?)',(now,score))
+            conn.execute('DELETE FROM now_score_samples_v3 WHERE ts < ?', (now-8*DAY,))
+            rows=conn.execute('SELECT ts,score FROM now_score_samples_v3 WHERE ts>=? AND ts<=? ORDER BY ts',(now-43200,now+1)).fetchall()
         board['now_score_history_12h']=[{'ts':round(float(ts),2),'score':round(float(sc),2)} for ts,sc in rows]
         if fresh:
             board['now_score_history_status']='LIVE' if rows else 'COLLECTING'

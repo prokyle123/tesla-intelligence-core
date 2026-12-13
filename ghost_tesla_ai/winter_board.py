@@ -322,6 +322,9 @@ def build_winter_board(now=None, *, record=False):
                     and candidate['pack_f'] == card['pack_f'] and candidate['target_ts'] == card['target_ts']):
                 candidate.update(range_f=card['range_f'], range_evidence=card['range_evidence'])
             model.update(range_f=candidate.get('range_f'), range_evidence=candidate.get('range_evidence'))
+    # GHOST_MOBILE_GOVERNANCE_V1: exact horizon only, after legacy range logic.
+    from . import mobile_governance
+    mobile_governance.decorate(cards, trajectory, latest, now, cold.get("pack_f"))
     if record:
         audits = dict(cards)
         if trajectory.level1_fit is not None:
@@ -387,6 +390,9 @@ def build_winter_board(now=None, *, record=False):
         score_parts=score_breakdown['components']
         score_unrounded=float(score_breakdown['score_unrounded'])
         score=int(round(score_unrounded))
+        # Preserve integer API, but never round across a classification boundary.
+        if score_unrounded < 75 <= score: score=74
+        if score_unrounded < 55 <= score: score=54
         # The shared measured/projected kernel owns cold-pack status overrides.
         state=str(projected.get('state') or 'WATCH')
         if state=='READY': headline='WINTER READY FOR DEPARTURE'
@@ -463,6 +469,15 @@ def build_winter_board(now=None, *, record=False):
         })
 
     parts_by_key={x.get('key'):x for x in score_parts}
+    if projected.get('available'):
+        policy_penalty=float(score_breakdown.get('policy_penalty') or 0.0)
+        policy_ceiling=score_breakdown.get('policy_ceiling') or {}
+        if policy_penalty > 0:
+            _diag('score_policy_ceiling','READINESS POLICY CEILING','PENALTY',
+                  'bad' if score_unrounded < 55 else 'warn',
+                  policy_ceiling.get('reason') or 'Readiness policy ceiling applied.',
+                  f"{policy_ceiling.get('score', 100):.2f}/100",policy_penalty,
+                  policy_ceiling.get('key') or 'policy_ceiling')
     therm_pen=float((parts_by_key.get('thermal') or {}).get('penalty') or 0.0)
     charge_pen=float((parts_by_key.get('departure_charge') or {}).get('penalty') or 0.0)
     condition_pen=float((parts_by_key.get('vehicle_state') or {}).get('penalty') or 0.0)
@@ -470,12 +485,12 @@ def build_winter_board(now=None, *, record=False):
     if therm_pen >= .05:
         severity='bad' if dep_pack is not None and dep_pack<40 else 'warn'
         _diag('score_pack_temp','DEPARTURE PACK TEMPERATURE','PENALTY',severity,
-              f'Predicted departure pack {dep_pack:.1f}°F; full thermal credit starts at 50°F.',
+              f'Predicted departure pack {dep_pack:.1f}°F; nonlinear thermal credit; full credit starts at 50°F.',
               f'{dep_pack:.1f}°F',therm_pen,'thermal')
     if charge_pen >= .05:
         _diag('score_departure_charge','DEPARTURE SOC BELOW REFERENCE','PENALTY',
               'bad' if dep_soc is not None and dep_soc < 35 else 'warn',
-              f'Predicted departure SOC {dep_soc:.1f}% versus the fixed 80% reference. Same 55-point weight as Right Now.',
+              f'Predicted departure SOC {dep_soc:.1f}%; nonlinear charge reserve credit with full credit at the 80% reference.',
               f'{dep_soc:.1f}% / 80%',charge_pen,'departure_charge')
     if condition_pen >= .05:
         _diag('score_vehicle_state','CURRENT VEHICLE LIMITATION','PENALTY','warn',

@@ -7,7 +7,7 @@ This file is intentionally pure; Ghost database access is in the wrapper.
 from __future__ import annotations
 import math
 
-VERSION = 'measured-only-v2.0'
+VERSION = 'measured-only-v3.0'
 SOC_FULL_CREDIT = 80.0  # Fixed day-to-day readiness reference, not departure target.
 
 
@@ -27,6 +27,21 @@ def _is_true(v):
     return v is True or v == 1 or str(v).lower() in ('true','yes','on')
 
 
+# Provisional policy curves; not calibrated probabilities or Tesla safety limits.
+SOC_CREDIT = ((0,0),(10,3),(20,10),(30,22),(40,37),(50,52),(60,68),(66,78),(80,100),(100,100))
+THERMAL_CREDIT = ((-76,0),(20,0),(25,15),(32,35),(40,68),(50,100),(212,100))
+SOC_CEILING = ((0,0),(5,15),(10,30),(20,54.9),(30,70),(40,85),(60,100),(100,100))
+THERMAL_CEILING = ((-76,0),(-20,15),(0,30),(20,54.9),(32,74.9),(50,100),(212,100))
+
+def _curve(x, knots):
+    if x <= knots[0][0]:
+        return float(knots[0][1])
+    for (x0,y0),(x1,y1) in zip(knots, knots[1:]):
+        if x <= x1:
+            return y0 + (y1-y0)*(x-x0)/(x1-x0)
+    return float(knots[-1][1])
+
+
 def score_measured(m):
     """m contains only a *single measured Tesla telemetry row*."""
     m = m or {}
@@ -42,12 +57,12 @@ def score_measured(m):
             'score_breakdown': {'human_penalties': [], 'human_checks': []}
         }
 
-    pack_f = 32.0 + pack_c * 1.8
+    pack_f = round(32.0 + pack_c * 1.8, 9)
     outside_f = None if out_c is None else 32.0 + out_c * 1.8
 
     # Three physically distinct terms. No model forecasts or predicted arrival.
-    raw_soc = clamp(soc / SOC_FULL_CREDIT * 100)
-    raw_thermal = 100.0 if pack_f >= 50 else clamp((pack_f - 20.0) * 100.0 / 30.0)
+    raw_soc = _curve(soc, SOC_CREDIT)
+    raw_thermal = _curve(pack_f, THERMAL_CREDIT)
 
     system_penalties = []
     if _is_true(m.get('not_enough_power_to_heat')):
@@ -66,9 +81,9 @@ def score_measured(m):
 
     source_parts = [
         ('current_soc', 'Battery charge now', 55.0, raw_soc,
-         f'Measured {soc:.0f}% SOC; full charge-level credit at {SOC_FULL_CREDIT:.0f}% (reference, not forecast).'),
+         f'Measured {soc:.0f}% SOC; nonlinear charge reserve credit; full credit at {SOC_FULL_CREDIT:.0f}% (policy reference, not forecast).'),
         ('thermal', 'Battery temperature now', 35.0, raw_thermal,
-         f'Measured pack {pack_f:.1f}°F; full thermal credit at 50°F.'),
+         f'Measured pack {pack_f:.1f}°F; nonlinear cold-pack credit; full thermal credit at 50°F (policy reference).'),
         ('vehicle_state', 'Current vehicle conditions', 10.0, raw_system,
          'Measured heater-power constraints and pack module-temperature spread; no future-charge assumption.')
     ]
@@ -84,17 +99,24 @@ def score_measured(m):
                           'detail':reason,'severity':'bad' if penalty>=12 else 'warn',
                           'score_penalty':penalty,'score_source':key})
 
-    base = round(clamp(sum(x['points'] for x in components)),2)
+    uncapped = round(clamp(sum(x['points'] for x in components)),2)
+    ceilings = [('soc_ceiling', _curve(soc, SOC_CEILING), f'Charge reserve ceiling at {soc:.1f}% SOC.'),
+                ('thermal_ceiling', _curve(pack_f, THERMAL_CEILING), f'Cold-pack ceiling at {pack_f:.1f}°F.')]
+    if system_penalties:
+        heating_limited = any(key in ('heat_power','heater_power') for key,_,_ in system_penalties)
+        limit = 54.9 if heating_limited and pack_f <= 32 else 74.9
+        ceilings.append(('vehicle_ceiling', limit, 'Observed vehicle limitation; cold pack with insufficient heating power receives the stronger ceiling.' if limit < 55 else 'Observed vehicle limitation prevents READY.'))
+    cap_key, cap, cap_reason = min(ceilings, key=lambda item: item[1])
+    base = round(min(uncapped,cap),2)
+    policy_penalty = round(uncapped-base,2)
+    cap_entry = {'key':cap_key,'label':'Readiness policy ceiling','weight':0.0,
+                 'raw_score':None,'points':0.0,'penalty':policy_penalty,'reason':cap_reason}
+    if policy_penalty > 0:
+        human.append({'key':'now_'+cap_key,'label':'READINESS POLICY CEILING',
+                      'value':f'{cap:.2f}/100','detail':cap_reason,
+                      'severity':'bad' if base < 55 else 'warn',
+                      'score_penalty':policy_penalty,'score_source':cap_key})
     state = 'READY' if base >= 75 else 'WATCH' if base >= 55 else 'ACTION'
-    # State-only safety policy: the transparent 100-point weighted score is
-    # unchanged and remains directly comparable for NOW and NEXT DEPARTURE.
-    # This flags thermal limitations that charge alone can otherwise mask.
-    if pack_f <= 20 or soc < 20:
-        state = 'ACTION'
-    elif pack_f <= 32 and state == 'READY':
-        state = 'WATCH'
-    if system_penalties and state == 'READY':
-        state = 'WATCH'
     headline = 'CURRENT WINTER READY' if state=='READY' else 'CURRENT WINTER WATCH' if state=='WATCH' else 'CURRENT ACTION RECOMMENDED'
     # Missing optional Tesla telemetry is not evidence of healthy systems.
     missing_sensors=[key for key in ('not_enough_power_to_heat','battery_heater_no_power',
@@ -145,11 +167,14 @@ def score_measured(m):
         'reference_soc_drop_pp':None,'reference_arrival_soc':None,
         'reference_note':'This score does not predict trip consumption or future charging.',
         'data_basis':VERSION,
-        'score_breakdown':{'max_score':100.0,'base_score_unrounded':base,
+        'score_breakdown':{'max_score':100.0,'base_score_unrounded':uncapped,
+                            'score_version':VERSION,
+                            'policy_penalty':policy_penalty,
+                            'policy_ceiling':{'key':cap_key,'score':round(cap,2),'reason':cap_reason},
                            'rich_context_penalty':0.0,'score_unrounded':base,
                            'total_penalty':round(100.0-base,2),
                            'components':components,
-                           'active_penalties':[x for x in components if x['penalty']>=.025],
+                           'active_penalties':[x for x in components if x['penalty']>=.025] + ([cap_entry] if policy_penalty > 0 else []),
                            'execution_penalties':[{'key':key,'points':round(10*p/100,2),'reason':why}
                                                   for key,p,why in system_penalties],
                            'human_penalties':human,'human_checks':checks},
