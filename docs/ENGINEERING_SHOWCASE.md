@@ -60,7 +60,7 @@ A read-only request to the reference deployment’s EDGE history endpoint for `r
 | ARM CPU-tagged submitted rows | 4,591 | Submitted rows with `ARM CPU` in their receipt backend field. |
 | GPU-tagged submitted rows | 292 | Submitted rows with `OpenGL ES GPU` or `NVIDIA CUDA` in their receipt backend field. |
 
-The history endpoint sums receipt counts for those named CPU and GPU tags only. It exposes no equivalent HTP aggregate. It supplies bucket averages for job elapsed time without the per-bucket timing coverage needed to recover a total. No compatible 30-day aggregate was available for replay-job counts, training steps, simulation evaluations, gradient updates, execution time, or Pi verification timing. These observations describe a single historical reference deployment. They establish neither HIVE-wide activity nor expected throughput for another installation.
+The history endpoint provides exact receipt counts for the named CPU and GPU tags and bucket averages for job elapsed time. Exact HTP counts and whole-window totals for replay jobs, training steps, simulations, gradient updates, execution time, and Pi verification timing require additional aggregate coverage. The figures describe one historical reference deployment. Throughput depends on each installation’s hardware, workload, and scheduling policy.
 
 The [sanitized snapshot data](OPERATIONAL_RESEARCH_SNAPSHOT.json) and pinned engineering inventory reproduce the README asset:
 
